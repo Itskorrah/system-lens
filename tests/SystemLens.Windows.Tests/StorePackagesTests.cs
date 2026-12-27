@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using SystemLens.Core.Actions;
 using SystemLens.Core.Apps;
 using SystemLens.Core.History;
@@ -76,16 +77,24 @@ public class StorePackagesTests
             run = await executor.RunAsync(again.Approve(again.Fingerprint), null, default);
             Assert.True(run.Status == RunStatus.Completed, run.Steps[0].Result.Message);
 
-            // Windows holds on to its copy for longer than it needs, so take it away as an administrator would. It can refuse while it is busy.
+            // Windows holds on to its copy for longer than it needs, so take it away as an administrator would.
+            // It can refuse while it is busy, and it can clear the copy itself in between. Only what is left at the end counts.
             var manager = new PackageManager();
             string answers = "";
             for (int attempt = 0; attempt < 20 && manager.FindPackages(last.FamilyName).Any(); attempt++)
             {
                 await Task.Delay(attempt == 0 ? 0 : 1000, TestContext.Current.CancellationToken);
-                answers += "\nDeprovision: " + (await manager.DeprovisionPackageForAllUsersAsync(last.FamilyName)).ErrorText;
-                foreach (string copy in manager.FindPackages(last.FamilyName).Select(p => p.Id.FullName).ToArray())
+                try
                 {
-                    answers += "\nRemove: " + (await manager.RemovePackageAsync(copy, RemovalOptions.RemoveForAllUsers)).ErrorText;
+                    answers += "\nDeprovision: " + (await manager.DeprovisionPackageForAllUsersAsync(last.FamilyName)).ErrorText;
+                    foreach (string copy in manager.FindPackages(last.FamilyName).Select(p => p.Id.FullName).ToArray())
+                    {
+                        answers += "\nRemove: " + (await manager.RemovePackageAsync(copy, RemovalOptions.RemoveForAllUsers)).ErrorText;
+                    }
+                }
+                catch (COMException refusal)
+                {
+                    answers += "\nRefused: " + refusal.Message;
                 }
             }
 
