@@ -45,7 +45,7 @@ public sealed class StartupStepHandler(IStartupApprovals approvals, TimeProvider
         return new StepOutcome(Encode(before));
     }
 
-    public void Restore(PlanStep step, string restoreData)
+    public void Restore(PlanStep step, string restoreData, IProgress<string> activity, CancellationToken cancellation)
     {
         var startup = (StartupStep)step;
         if (!IsSatisfied(step, Observe(step)))

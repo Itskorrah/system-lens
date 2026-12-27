@@ -208,6 +208,16 @@
       "related": ["caches", "free-space"]
     },
     {
+      "id": "moving-files",
+      "title": "Moving and renaming files",
+      "summary": "A move gives a file or folder a new place, and a rename gives it a new name. Apps and shortcuts remember the old one, so they may need to be pointed to the new one.",
+      "normal": "Within one drive a move is instant, whatever the size, because the content stays where it is on the disk. To another drive everything has to be copied, which takes time and needs free space there.",
+      "options": ["Move large photos, videos and archives to another drive when the Windows drive is nearly full.", "Move an installed app with Windows Settings or its own launcher, never by hand.", "Undo a move from History while the items are unchanged and the old place is still free."],
+      "technical": "SystemLens never replaces an existing item. A move in one plan that meets a taken name gets a number. For another drive it copies under a temporary name that starts with \"SystemLens unfinished copy\", writes each file to the disk, compares every byte with the original, gives the copy its real name and only then removes the original. If the PC loses power, at least one complete version remains, and you can delete an unfinished copy yourself. Permissions follow the new folder. Drives with FAT32 or exFAT cannot keep alternate streams, which include the mark that a file came from the internet.",
+      "sources": [{ "title": "CopyFileExW function", "url": "https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-copyfileexw" }, { "title": "Naming files, paths and namespaces", "url": "https://learn.microsoft.com/windows/win32/fileio/naming-a-file" }],
+      "related": ["free-space", "recycle-bin"]
+    },
+    {
       "id": "duplicates",
       "title": "Duplicate files",
       "summary": "Files with exactly the same content, even if their names differ.",

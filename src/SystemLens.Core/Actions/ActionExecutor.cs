@@ -60,8 +60,11 @@ public interface IStepHandler
     /// </summary>
     StepOutcome Execute(PlanStep step, IProgress<string> activity, CancellationToken cancellation);
 
-    /// <summary>Puts back the earlier state. Throws when that is no longer possible, leaving things as they are.</summary>
-    void Restore(PlanStep step, string restoreData);
+    /// <summary>
+    /// Puts back the earlier state. Throws when that is no longer possible, leaving things as they are, and throws
+    /// <see cref="OperationCanceledException"/> only when nothing was put back.
+    /// </summary>
+    void Restore(PlanStep step, string restoreData, IProgress<string> activity, CancellationToken cancellation);
 }
 
 /// <summary>Durable record of runs. Every call must be on disk before it returns.</summary>
@@ -216,13 +219,18 @@ public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJo
             StepResult result;
             try
             {
-                HandlerFor(record.Step).Restore(record.Step, data);
+                var activity = new Relay(text => progress?.Report(record with { Result = record.Result with { Status = StepStatus.Started, Message = text } }));
+                HandlerFor(record.Step).Restore(record.Step, data, activity, cancellation);
                 result = new StepResult(StepStatus.Restored, "Put back as it was.");
+            }
+            catch (OperationCanceledException)
+            {
+                result = record.Result with { Message = "Stopped before anything was put back." };
             }
             catch (Exception ex) when (ex is not (OutOfMemoryException or StackOverflowException))
             {
                 // Keep the data and status, so the user can fix the cause and try again.
-                result = record.Result with { Message = "Could not be put back: " + ex.Message };
+                result = record.Result with { Message = "Undo did not finish. " + ex.Message };
             }
 
             records[i] = record with { Result = result };

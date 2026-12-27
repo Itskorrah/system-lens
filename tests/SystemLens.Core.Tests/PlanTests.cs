@@ -70,6 +70,6 @@ public class PlanTests
         public bool IsSatisfied(PlanStep step, StepState state) => state.Token == "missing";
         public string? Refuse(PlanStep step) => Refused.Contains(step.Target) ? "Windows needs it." : null;
         public StepOutcome Execute(PlanStep step, IProgress<string> activity, CancellationToken cancellation) => throw new InvalidOperationException("Planning must not change anything.");
-        public void Restore(PlanStep step, string restoreData) => throw new InvalidOperationException();
+        public void Restore(PlanStep step, string restoreData, IProgress<string> activity, CancellationToken cancellation) => throw new InvalidOperationException();
     }
 }

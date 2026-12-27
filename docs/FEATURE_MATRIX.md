@@ -22,6 +22,8 @@ What each word means:
 | Folder growth between scans | Verified | Compares with the previous scan of the same place. |
 | Duplicates | Verified | Full SHA-256 match. Hard links and online-only files are excluded. |
 | Move to the Recycle Bin and undo | Verified in CI | Real Recycle Bin on a temporary machine. Not run on a personal PC by the developers. |
+| Moving and renaming files within a drive, and undo | Verified | Real files in temporary folders, including files in use, taken names and changes after the review. |
+| Moving files to another drive, and undo | Partly verified | CI moves a folder to a real exFAT disk image and back. Stopping, files in use and changes during the copy are tested with real files on one drive. Real USB drives, hard disks and losing power have not been tried. Many small files are slow: 3,000 took about 11 seconds on one PC, and a 1 GB file took 1.2. |
 | Clean-up of temporary files, crash dumps and shader cache | Partly verified | Measuring is verified on a real PC. The move uses the same step as above. |
 | Clean-up guidance for npm, pip, NuGet and Windows files | Verified | Measures and explains only. |
 | Startup apps on and off for the current user | Verified in CI | Real registry on a temporary machine. |
@@ -34,8 +36,8 @@ What each word means:
 | Uninstalling apps | Planned | Opens Windows Settings. |
 | Crash and shutdown history | Verified | Last 30 days of the Windows event log. |
 | Free space over time | Verified | One reading for each day the app is opened. |
-| Explanations | Verified | 33 topics, checked for sources and valid links between topics. |
+| Explanations | Verified | 34 topics, checked for sources and valid links between topics. |
 | Light and dark themes, scaling, keyboard | Partly verified | Contrast, names and table keys are tested. A screen reader has not been tried. |
-| File management, debloating, Windows settings, gaming, profiles | Planned | See the [roadmap](ROADMAP.md). |
+| Debloating, Windows settings, gaming, profiles | Planned | See the [roadmap](ROADMAP.md). |
 
 Supported systems: 64-bit Windows 11, and Windows 10 version 2004 or later. Development and checks so far used Windows 11. Windows 10 and Arm are untested.

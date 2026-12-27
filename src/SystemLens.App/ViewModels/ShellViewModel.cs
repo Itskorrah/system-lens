@@ -90,7 +90,16 @@ public sealed partial class ShellViewModel : ObservableObject
 
     /// <summary>The review dialog, when open. It covers the window until the user decides.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLayer))]
     public partial PlanDialogViewModel? Dialog { get; set; }
+
+    /// <summary>A question that comes before a review, such as a new name.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLayer))]
+    public partial PlacePromptViewModel? Prompt { get; set; }
+
+    /// <summary>True while the page behind must wait for an answer.</summary>
+    public bool HasLayer => Dialog is not null || Prompt is not null;
 
     [ObservableProperty]
     public partial string? Notice { get; set; }
@@ -98,7 +107,7 @@ public sealed partial class ShellViewModel : ObservableObject
     [RelayCommand]
     public void OpenSettings()
     {
-        if (Dialog is null)
+        if (!HasLayer)
         {
             SelectedPage = Settings;
         }
@@ -288,7 +297,7 @@ public sealed partial class SearchViewModel : ObservableObject
     [RelayCommand]
     public void Open()
     {
-        if (_shell.Dialog is not null)
+        if (_shell.HasLayer)
         {
             return; // A review must be answered before going anywhere else.
         }

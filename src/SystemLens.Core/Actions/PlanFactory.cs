@@ -20,7 +20,7 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
         IStepHandler handler = _handlers[typeof(RecycleStep)];
         var steps = new List<PlanStep>();
         var leftOut = new List<(string, string)>();
-        foreach (RecycleRequest request in WithoutNested(requests))
+        foreach (RecycleRequest request in WithoutNested(requests, r => r.Path, r => r.IsDirectory))
         {
             var draft = new RecycleStep(request.Path, request.IsDirectory, request.Bytes) { Before = new StepState("", "") };
 
@@ -54,6 +54,124 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
                 HowToReverse = "Put the items back from History or from the Recycle Bin, as long as the bin has not been emptied.",
             },
             leftOut);
+    }
+
+    /// <summary>Moves items into one folder. A taken name gets a number, so nothing there is ever replaced.</summary>
+    public ProposedPlan Move(string folder, IEnumerable<MoveRequest> requests)
+    {
+        if (!Path.IsPathFullyQualified(folder) || folder.StartsWith(@"\\", StringComparison.Ordinal) || folder.StartsWith("//", StringComparison.Ordinal))
+        {
+            throw new IOException(@"Type the full path of a folder on this PC, such as D:\Archive.");
+        }
+
+        folder = Path.TrimEndingDirectorySeparator(folder.Replace('/', '\\'));
+        var handler = (IMoveHandler)_handlers[typeof(MoveStep)];
+        var steps = new List<MoveStep>();
+        var leftOut = new List<(string, string)>();
+        var planned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        long needed = 0;
+        int renamed = 0;
+        foreach (MoveRequest request in WithoutNested(requests, r => r.Path, r => r.IsDirectory))
+        {
+            if (string.Equals(Path.GetDirectoryName(request.Path), folder, StringComparison.OrdinalIgnoreCase))
+            {
+                leftOut.Add((request.Path, "It is already in that folder."));
+                continue;
+            }
+
+            string name = Path.GetFileName(request.Path);
+            string destination = MoveRules.FreePath(folder, name, request.IsDirectory, p => planned.Contains(p) || handler.Exists(p));
+            (MoveStep? step, string? reason) = Propose(handler, request, destination);
+            long size = step is { Copies: true } ? handler.SpaceNeeded(step) : 0;
+            if (size > 0 && handler.FreeBytes(folder) - needed is var left && size > left)
+            {
+                reason = $"It needs {Format.Bytes(size)}, and only {Format.Bytes(Math.Max(0, left))} would be free there.";
+            }
+
+            if (step is null || reason is not null)
+            {
+                leftOut.Add((request.Path, reason!));
+                continue;
+            }
+
+            needed += size;
+            renamed += Path.GetFileName(destination).Equals(name, StringComparison.Ordinal) ? 0 : 1;
+            planned.Add(destination);
+            steps.Add(step);
+        }
+
+        MoveStep[] copied = [.. steps.Where(s => s.Copies)];
+        string drive = Path.GetPathRoot(folder)?.TrimEnd('\\') ?? folder;
+        var effects = new List<string> { "Apps, shortcuts and lists of recent files that point to the old place will no longer find these items." };
+        if (renamed > 0)
+        {
+            effects.Add($"{Format.Plural(renamed, "name is", "names are")} already taken there, so a number is added. Nothing is replaced.");
+        }
+
+        if (copied.Length > 0)
+        {
+            effects.Add($"{drive} is another drive. SystemLens copies each item, compares the copy with the original, and only then removes the original. It does not go to the Recycle Bin.");
+            effects.Add("You can stop during the copy. The unfinished copy is then removed and the original stays.");
+            if (!handler.KeepsDetails(folder))
+            {
+                effects.Add($"{drive} cannot hold everything Windows stores with a file. Permissions and the mark that a file came from the internet are lost.");
+            }
+        }
+
+        effects.Add("In a folder that syncs with OneDrive or a similar service, your other devices see the change too.");
+        return new ProposedPlan(
+            new ActionPlan
+            {
+                Title = steps.Count == 1 ? $"Move {Path.GetFileName(steps[0].Path)} to {folder}" : $"Move {Format.Count(steps.Count)} items to {folder}",
+                Why = "You chose these items and the new place. SystemLens has not judged whether an app needs them where they are.",
+                Steps = steps,
+                ExpectedBenefit = copied.Length == 0
+                    ? "The items are where you want them. A move within one drive does not free any space."
+                    : $"About {Format.Bytes(copied.Sum(s => s.Bytes))} becomes free where the items are now. {drive} will have about {Format.Bytes(Math.Max(0, handler.FreeBytes(folder) - needed))} left.",
+                SideEffects = effects,
+                Reversibility = Reversibility.Conditional,
+                HowToReverse = "Undo it here or in History. That works while the items are unchanged in the new place and the old place is still free.",
+            },
+            leftOut);
+    }
+
+    public ProposedPlan Rename(MoveRequest item, string newName)
+    {
+        var handler = (IMoveHandler)_handlers[typeof(MoveStep)];
+        string oldName = Path.GetFileName(item.Path);
+        (MoveStep? step, string? reason) = Propose(handler, item, Path.GetDirectoryName(item.Path) + '\\' + newName);
+        var effects = new List<string> { "Apps, shortcuts and lists of recent files that use the old name will no longer find it." };
+        if (!item.IsDirectory && !Path.GetExtension(oldName).Equals(Path.GetExtension(newName), StringComparison.OrdinalIgnoreCase))
+        {
+            effects.Insert(0, $"The ending changes from {Ending(oldName)} to {Ending(newName)}. Windows uses it to choose which app opens the file. The content is not converted.");
+        }
+
+        effects.Add("In a folder that syncs with OneDrive or a similar service, your other devices see the change too.");
+        return new ProposedPlan(
+            new ActionPlan
+            {
+                Title = $"Rename {oldName} to {newName}",
+                Why = item.IsDirectory ? "Only the name of the folder changes. Everything inside stays as it is." : "Only the name changes. The content stays as it is.",
+                Steps = step is null ? [] : [step],
+                ExpectedBenefit = "The name you chose. A rename does not free any space.",
+                SideEffects = effects,
+                Reversibility = Reversibility.Conditional,
+                HowToReverse = "Undo it here or in History. That works while the item is unchanged and the old name is still free.",
+            },
+            step is null ? [(item.Path, reason!)] : []);
+
+        static string Ending(string name) => Path.GetExtension(name) is { Length: > 0 } ending ? ending : "no ending";
+    }
+
+    private static (MoveStep? Step, string? Reason) Propose(IMoveHandler handler, MoveRequest request, string destination)
+    {
+        var draft = new MoveStep(request.Path, destination, request.IsDirectory, request.Bytes) { Before = new StepState("", "") };
+        if (Path.GetDirectoryName(destination) is { } folder && !draft.IsRename)
+        {
+            draft = draft with { Copies = handler.IsOtherDrive(request.Path, folder) };
+        }
+
+        return handler.Refuse(draft) is { } reason ? (null, reason) : (draft with { Before = handler.Observe(draft) }, null);
     }
 
     public ProposedPlan Startup(StartupEntry entry, bool enable)
@@ -167,13 +285,13 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
     }
 
     /// <summary>When a folder is selected together with something inside it, the folder already covers it.</summary>
-    private static IEnumerable<RecycleRequest> WithoutNested(IEnumerable<RecycleRequest> requests)
+    private static IEnumerable<T> WithoutNested<T>(IEnumerable<T> requests, Func<T, string> path, Func<T, bool> isDirectory)
     {
-        RecycleRequest[] all = [.. requests.DistinctBy(r => r.Path, StringComparer.OrdinalIgnoreCase)];
-        var folders = all.Where(r => r.IsDirectory).Select(r => Path.TrimEndingDirectorySeparator(r.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        T[] all = [.. requests.DistinctBy(path, StringComparer.OrdinalIgnoreCase)];
+        var folders = all.Where(isDirectory).Select(r => Path.TrimEndingDirectorySeparator(path(r))).ToHashSet(StringComparer.OrdinalIgnoreCase);
         return all.Where(r =>
         {
-            for (string? parent = Path.GetDirectoryName(r.Path); parent is not null; parent = Path.GetDirectoryName(parent))
+            for (string? parent = Path.GetDirectoryName(path(r)); parent is not null; parent = Path.GetDirectoryName(parent))
             {
                 if (folders.Contains(parent))
                 {

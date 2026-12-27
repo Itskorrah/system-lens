@@ -91,6 +91,25 @@ public partial class ScreenTests
             await Press(Key.Enter);
             Assert.Equal(file.FullPath, Assert.Single(shell.Storage.Selection).Path);
 
+            // F2 asks for a name with the ending left out of the selection, Enter reviews, and Cancel has the focus there.
+            folders.CurrentCell = new DataGridCellInfo(file, folders.Columns[0]);
+            folders.Focus();
+            await Idle();
+            IInputElement start = Keyboard.FocusedElement;
+            KeyBinding rename = Find<Views.StoragePage>(window, _ => true).InputBindings.OfType<KeyBinding>().Single(b => b.Key == Key.F2);
+            rename.Command.Execute(null);
+            await Idle();
+            TextBox entry = Assert.IsType<TextBox>(Keyboard.FocusedElement);
+            Assert.Equal(System.IO.Path.GetFileNameWithoutExtension(file.Name), entry.SelectedText);
+            entry.Text = "renamed.sys";
+            await Press(Key.Return);
+            await Ui.Until(() => shell.Dialog is not null || shell.Prompt!.Problem.Length > 0);
+            Assert.Contains("Windows manages this itself", shell.Prompt!.Problem); // A file such as pagefile.sys.
+            await Press(Key.Escape);
+            Assert.False(shell.HasLayer);
+            await Idle();
+            Assert.Same(start, Keyboard.FocusedElement);
+
             // Enter in the search box searches, and Space on a row chooses the app.
             AppsViewModel apps = shell.Pages.OfType<AppsViewModel>().Single();
             shell.SelectedPage = apps;

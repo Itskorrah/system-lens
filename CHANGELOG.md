@@ -4,6 +4,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Move and Rename in Storage. Taken names and free space are checked before the review, nothing is ever replaced, and both can be undone. A move to another drive is copied, compared with the original and only then removed from the old place, and you can stop it halfway.
+- F2 renames and Delete reviews a move to the Recycle Bin for what is selected in Storage.
+- An explanation of what happens when files move.
+
+### Changed
+
+- An undo that takes long now shows its progress and can be stopped.
+- In a narrow window the buttons for a selection sit below its path, so the path stays readable.
+
 ## [0.1.0-alpha.3] - 2026-12-27
 
 ### Added

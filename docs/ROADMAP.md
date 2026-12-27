@@ -8,7 +8,6 @@ Overview, activity, storage, clean-up, startup apps, installed apps, app updates
 
 ## 0.2: manage apps and files
 
-- Moving and renaming files, with conflicts and free space checked first.
 - Saving an app list and installing it on another PC.
 
 ## 0.3: explain change over time

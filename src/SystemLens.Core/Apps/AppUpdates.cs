@@ -34,5 +34,5 @@ public sealed class UpdateStepHandler(IAppSource source) : IStepHandler
         return new StepOutcome(null, source.Update(update.PackageId, update.NewVersion, activity, cancellation));
     }
 
-    public void Restore(PlanStep step, string restoreData) => throw new NotSupportedException("An app update cannot be undone here.");
+    public void Restore(PlanStep step, string restoreData, IProgress<string> activity, CancellationToken cancellation) => throw new NotSupportedException("An app update cannot be undone here.");
 }

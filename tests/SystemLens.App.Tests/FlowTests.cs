@@ -46,6 +46,103 @@ public class FlowTests
     });
 
     [Fact]
+    public Task Items_move_to_another_drive_and_come_back() => Ui.WithDemo(async (shell, services) =>
+    {
+        StorageViewModel storage = shell.Storage;
+        await storage.StartScanAsync(@"C:\");
+        long before = storage.Scan!.Root.AllocatedBytes;
+        const string edits = DemoDisk.Profile + @"\Videos\Edits";
+        long size = storage.Scan.Root.Find(edits)!.AllocatedBytes;
+        long free = services.Machine.ReadVolumes()[0].FreeBytes;
+        storage.Selection = [(edits, true, size)];
+        await storage.MoveSelectionAsync();
+        PlacePromptViewModel prompt = shell.Prompt!;
+        Assert.True(shell.HasLayer);
+        Assert.Equal(@"D:\", Assert.Single(prompt.Drives).Root);
+
+        // Each reason stays with the text that caused it, and nothing opens.
+        foreach ((string text, string reason) in new[] { ("", "full path"), ("Archive", "full path"), (@"D:\Missing", "is not there"), (edits + @"\Old", "inside itself"), (DemoDisk.Profile + @"\Videos", "already in that folder"), (@"C:\Windows", "cannot go to") })
+        {
+            prompt.Text = text;
+            await prompt.AcceptAsync();
+            Assert.Contains(reason, prompt.Problem);
+            Assert.Null(shell.Dialog);
+        }
+
+        prompt.Text = "\"D:\\Archive\"";
+        await prompt.AcceptAsync();
+        Assert.Null(shell.Prompt);
+        PlanDialogViewModel review = shell.Dialog!;
+        Assert.Equal(@"To D:\Archive\Edits", Assert.Single(review.Steps).Detail);
+        Assert.Equal("Stop", review.StopLabel);
+        await review.ConfirmAsync();
+        Assert.Equal("Done and checked.", review.Summary);
+        review.Cancel();
+        Assert.False(shell.HasLayer);
+        Assert.Equal(before - size, storage.Scan.Root.AllocatedBytes);
+        Assert.Equal(free + size, services.Machine.ReadVolumes()[0].FreeBytes);
+
+        HistoryViewModel history = shell.Pages.OfType<HistoryViewModel>().Single();
+        shell.SelectedPage = history;
+        RunViewModel run = Assert.Single(history.Runs);
+        Assert.Equal(@"To D:\Archive\Edits", Assert.Single(run.Steps).Detail);
+        history.Restore(run);
+        Assert.Equal(@"Back from D:\Archive\Edits", Assert.Single(shell.Dialog!.Steps).Detail);
+        await shell.Dialog.ConfirmAsync();
+        Assert.Equal("Everything is back as it was.", shell.Dialog.Summary);
+        shell.Dialog.Cancel();
+        Assert.Equal(free, services.Machine.ReadVolumes()[0].FreeBytes);
+    });
+
+    [Fact]
+    public Task A_rename_shows_in_the_scan_at_once() => Ui.WithDemo(async (shell, _) =>
+    {
+        StorageViewModel storage = shell.Storage;
+        await storage.StartScanAsync(@"C:\");
+        const string downloads = DemoDisk.Profile + @"\Downloads";
+        storage.Open(storage.Scan!.Root.Find(downloads)!);
+        StorageItem zip = storage.Items.Single(i => i.Name == "holiday-photos.zip");
+        storage.Selection = [(zip.FullPath, false, zip.Bytes)];
+        storage.RenameSelection();
+        PlacePromptViewModel prompt = shell.Prompt!;
+        Assert.Equal("holiday-photos".Length, prompt.SelectedLength);
+        foreach ((string text, string reason) in new[] { ("holiday-photos.zip", "already has"), ("a:b", "cannot contain"), ("PHOTOSTUDIO-setup.exe", "already there") })
+        {
+            prompt.Text = text;
+            await prompt.AcceptAsync();
+            Assert.Contains(reason, prompt.Problem);
+        }
+
+        prompt.Text = "Holiday 2025.zip";
+        Assert.Empty(prompt.Problem);
+        await prompt.AcceptAsync();
+        await shell.Dialog!.ConfirmAsync();
+        shell.Dialog.Cancel();
+        Assert.Contains(storage.Items, i => i.Name == "Holiday 2025.zip" && i.Bytes == zip.Bytes);
+        Assert.DoesNotContain(storage.Items, i => i.Name == zip.Name);
+        Assert.Equal(downloads, storage.Current!.FullPath);
+    });
+
+    [Fact]
+    public Task Closing_the_prompt_changes_nothing() => Ui.WithDemo(async (shell, services) =>
+    {
+        await shell.Storage.StartScanAsync(@"C:\");
+        shell.Storage.Selection = [(DemoDisk.Profile + @"\Music", true, 1)];
+        await shell.Storage.MoveSelectionAsync();
+        shell.Prompt!.Text = @"D:\Archive";
+        Task accepting = shell.Prompt.AcceptAsync();
+        shell.Prompt.Cancel();
+        await accepting;
+        Assert.False(shell.HasLayer);
+        Assert.Empty(services.History.Recent(10));
+
+        // Developer folders are found by their place, so they are never offered for a move.
+        shell.Storage.Tab = StorageTab.Developer;
+        shell.Storage.DeveloperSelection = [.. shell.Storage.DeveloperRows.Take(1)];
+        Assert.False(shell.Storage.CanMoveSelection || shell.Storage.CanRenameSelection);
+    });
+
+    [Fact]
     public Task Cancelling_a_review_changes_and_records_nothing() => Ui.WithDemo((shell, services) =>
     {
         StartupViewModel startup = shell.Pages.OfType<StartupViewModel>().Single();

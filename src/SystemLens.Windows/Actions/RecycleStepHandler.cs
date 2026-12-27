@@ -86,8 +86,8 @@ public sealed class RecycleStepHandler(PathGuard guard) : IStepHandler
     {
         var recycle = (RecycleStep)step;
         return guard.Check(recycle.Path)
-            ?? FindLink(recycle.Path)
-            ?? (recycle.KeptCopyPath is null ? null : FindLink(recycle.KeptCopyPath) ?? CheckDuplicate(recycle));
+            ?? Links.Find(recycle.Path)
+            ?? (recycle.KeptCopyPath is null ? null : Links.Find(recycle.KeptCopyPath) ?? CheckDuplicate(recycle));
     }
 
     public StepOutcome Execute(PlanStep step, IProgress<string> activity, CancellationToken cancellation)
@@ -97,7 +97,7 @@ public sealed class RecycleStepHandler(PathGuard guard) : IStepHandler
         return new StepOutcome(JsonSerializer.Serialize(new RestoreInfo(path, recycled)));
     }
 
-    public void Restore(PlanStep step, string restoreData)
+    public void Restore(PlanStep step, string restoreData, IProgress<string> activity, CancellationToken cancellation)
     {
         RestoreInfo info = JsonSerializer.Deserialize<RestoreInfo>(restoreData) ?? throw new IOException("The record of where the item went is damaged.");
         string original = ((RecycleStep)step).Path;
@@ -121,7 +121,7 @@ public sealed class RecycleStepHandler(PathGuard guard) : IStepHandler
             throw new IOException("It is no longer in the Recycle Bin.");
         }
 
-        if (FindLink(Path.GetDirectoryName(original)!) is { } link)
+        if (Links.Find(Path.GetDirectoryName(original)!) is { } link)
         {
             throw new IOException(link);
         }
@@ -160,21 +160,6 @@ public sealed class RecycleStepHandler(PathGuard guard) : IStepHandler
             && !parts[3].Contains("..", StringComparison.Ordinal) && !parts[3].Contains(':', StringComparison.Ordinal) && !parts[3].Contains('/', StringComparison.Ordinal);
     }
 
-    /// <summary>A link anywhere along the path means the item is really somewhere else, outside what the guard checked.</summary>
-    private static string? FindLink(string path)
-    {
-        for (string? current = path; current is not null; current = Path.GetDirectoryName(current))
-        {
-            // LinkTarget is set for symbolic links and junctions, but not for OneDrive folders.
-            FileSystemInfo info = Directory.Exists(current) ? new DirectoryInfo(current) : new FileInfo(current);
-            if (info.Exists && info.LinkTarget is not null)
-            {
-                return "The path goes through a link (" + current + "), so SystemLens will not move it.";
-            }
-        }
-
-        return null;
-    }
 
     private static string? CheckDuplicate(RecycleStep step)
     {

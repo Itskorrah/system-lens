@@ -4,7 +4,7 @@ SystemLens shows you what your Windows PC is doing, explains it in plain languag
 
 It runs entirely on your PC. There is no account and no telemetry. It uses the internet only when you look for apps or updates, or install one.
 
-> **Status: early alpha.** It works and is tested, but it is new software that can move files to the Recycle Bin. Read [what is verified and what is not](docs/FEATURE_MATRIX.md) before you rely on it. The builds are not digitally signed.
+> **Status: early alpha.** It works and is tested, but it is new software that can move your files. Read [what is verified and what is not](docs/FEATURE_MATRIX.md) before you rely on it. The builds are not digitally signed.
 
 ![The overview page, with findings, live readings, the busiest apps and drives](docs/images/overview-light.png)
 
@@ -14,7 +14,7 @@ It runs entirely on your PC. There is no account and no telemetry. It uses the i
 
 - **Overview.** Runs 11 checks on real evidence, such as crashes, drive health, memory pressure and a display running below its best refresh rate. Each finding shows what was seen, how sure it is, and how to check it yourself. There is no health score.
 - **Activity.** Processor, memory, disk, graphics and network, live and for the last 24 hours. Processes are grouped by app.
-- **Storage.** Scans a drive and shows it as a map and a table. Counts hard links once, separates online-only files, finds the largest files, and finds duplicates by comparing full content.
+- **Storage.** Scans a drive and shows it as a map and a table. Counts hard links once, separates online-only files, finds the largest files, and finds duplicates by comparing full content. You can rename items or move them to another folder or drive. Names and free space are checked first, and nothing is ever replaced.
 - **Clean up.** Measures known leftovers and says what you lose by removing them. Nothing is preselected. Items go to the Recycle Bin.
 - **Startup apps.** Turns your own startup entries on or off, the same way Task Manager does.
 - **Apps.** What is installed, and which apps have a newer version in the WinGet catalogue. You choose which to update and review them first. You can also search the catalogue for new apps, see who publishes them, and install several at once.

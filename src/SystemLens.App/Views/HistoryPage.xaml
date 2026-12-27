@@ -29,7 +29,10 @@
                         <DataTemplate>
                           <Grid Margin="0,3">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="220" /></Grid.ColumnDefinitions>
-                            <TextBlock Text="{Binding Target}" Style="{StaticResource Muted}" />
+                            <StackPanel>
+                              <TextBlock Text="{Binding Target}" Style="{StaticResource Muted}" />
+                              <TextBlock Text="{Binding Detail}" Style="{StaticResource Small}" Visibility="{Binding Detail, Converter={StaticResource NotEmpty}}" />
+                            </StackPanel>
                             <TextBlock Grid.Column="1" Text="{Binding Outcome}" TextWrapping="Wrap" Margin="12,0,0,0" FontSize="12" />
                           </Grid>
                         </DataTemplate>

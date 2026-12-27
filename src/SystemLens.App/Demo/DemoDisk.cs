@@ -9,12 +9,15 @@ internal sealed class DemoDisk : IDirectoryReader, IFileContent
 {
     public const string Profile = @"C:\Users\Alex";
     public const string LocalAppData = Profile + @"\AppData\Local";
+    public const long FreeOnC = 368L << 30;
+    private const long FreeOnD = 1204L << 30;
     private const long GB = 1L << 30;
     private const long MB = 1L << 20;
     private readonly Dictionary<string, List<RawEntry>> _folders = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _hidden = new(StringComparer.OrdinalIgnoreCase);
     private readonly Random _random = new(3);
     private ulong _nextId = 1;
+    private long _movedToD;
 
     public DemoDisk()
     {
@@ -82,25 +85,48 @@ internal sealed class DemoDisk : IDirectoryReader, IFileContent
         }
     }
 
-    public bool Exists(string path)
+    public bool Exists(string path, bool exact = false)
     {
         lock (_hidden)
         {
             return !_hidden.Contains(path) && Path.GetDirectoryName(path) is { } parent
                 && _folders.TryGetValue(parent, out List<RawEntry>? entries)
-                && entries.Exists(e => e.Name.Equals(Path.GetFileName(path), StringComparison.OrdinalIgnoreCase));
+                && entries.Exists(e => e.Name.Equals(Path.GetFileName(path), exact ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    public long FreeBytes(string path) => path.StartsWith('D') ? FreeOnD - Interlocked.Read(ref _movedToD) : FreeOnC + Interlocked.Read(ref _movedToD);
+
+    public void Move(string from, string to, long bytes)
+    {
+        lock (_hidden)
+        {
+            List<RawEntry> source = _folders[Path.GetDirectoryName(from)!];
+            RawEntry entry = source.First(e => e.Name.Equals(Path.GetFileName(from), StringComparison.OrdinalIgnoreCase));
+            source.Remove(entry);
+            _folders[Path.GetDirectoryName(to)!].Add(entry with { Name = Path.GetFileName(to) });
+            foreach (string folder in _folders.Keys.Where(k => k.Equals(from, StringComparison.OrdinalIgnoreCase) || k.StartsWith(from + '\\', StringComparison.OrdinalIgnoreCase)).ToList())
+            {
+                _folders.Remove(folder, out List<RawEntry>? entries);
+                _folders[to + folder[from.Length..]] = entries!;
+            }
+
+            if (from[0] != to[0])
+            {
+                Interlocked.Add(ref _movedToD, to[0] == 'D' ? bytes : -bytes);
+            }
         }
     }
 
     public void Read(string path, List<RawEntry> entries)
     {
-        if (!_folders.TryGetValue(path, out List<RawEntry>? found))
-        {
-            throw new DirectoryNotFoundException(path);
-        }
-
         lock (_hidden)
         {
+            if (!_folders.TryGetValue(path, out List<RawEntry>? found))
+            {
+                throw new DirectoryNotFoundException(path);
+            }
+
             entries.AddRange(found.Where(e => !_hidden.Contains(Path.Combine(path, e.Name))));
         }
     }

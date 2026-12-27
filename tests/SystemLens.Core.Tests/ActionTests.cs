@@ -271,7 +271,7 @@ public sealed class ActionTests : IDisposable
             return new StepOutcome("undo");
         }
 
-        public void Restore(PlanStep step, string restoreData)
+        public void Restore(PlanStep step, string restoreData, IProgress<string> activity, CancellationToken cancellation)
         {
             if (FailRestore)
             {

@@ -233,7 +233,7 @@ public sealed class RecycleTests : FixtureFolder
     public void Undo_of_something_already_put_back_succeeds()
     {
         string file = Write("back", 5);
-        _handler.Restore(Step(file), System.Text.Json.JsonSerializer.Serialize(new RecycleStepHandler.RestoreInfo(file, @"C:\$Recycle.Bin\S-1-5-0\$Rgone")));
+        _handler.Restore(Step(file), System.Text.Json.JsonSerializer.Serialize(new RecycleStepHandler.RestoreInfo(file, @"C:\$Recycle.Bin\S-1-5-0\$Rgone")), Silent, default);
         Assert.True(File.Exists(file));
     }
 
@@ -244,7 +244,7 @@ public sealed class RecycleTests : FixtureFolder
         RecycleStep step = Step(file);
         File.WriteAllText(file, "written since");
         string data = System.Text.Json.JsonSerializer.Serialize(new RecycleStepHandler.RestoreInfo(file, @"C:\$Recycle.Bin\S-1-5-0\$Rgone"));
-        Assert.Throws<IOException>(() => _handler.Restore(step, data));
+        Assert.Throws<IOException>(() => _handler.Restore(step, data, Silent, default));
         Assert.Equal("written since", File.ReadAllText(file));
     }
 
@@ -306,7 +306,7 @@ public sealed class RecycleTests : FixtureFolder
     public void Restore_data_for_another_file_is_rejected()
     {
         string file = Write("a", 1);
-        Assert.Throws<IOException>(() => _handler.Restore(Step(file), """{"OriginalPath":"C:\\x","RecycledPath":"C:\\$Recycle.Bin\\S-1-5\\$Rx"}"""));
+        Assert.Throws<IOException>(() => _handler.Restore(Step(file), """{"OriginalPath":"C:\\x","RecycledPath":"C:\\$Recycle.Bin\\S-1-5\\$Rx"}""", Silent, default));
     }
 
     [DisposableMachineFact]
@@ -322,11 +322,11 @@ public sealed class RecycleTests : FixtureFolder
             Assert.False(Path.Exists(path));
             Assert.True(File.Exists(companion), "Recycling page.htm must not take page_files with it.");
 
-            _handler.Restore(step, data);
+            _handler.Restore(step, data, Silent, default);
             Assert.Equal(step.Before, RecycleStepHandler.Observe(path));
 
             // A second undo finds the item already back and changes nothing.
-            _handler.Restore(step, data);
+            _handler.Restore(step, data, Silent, default);
             Assert.Equal(step.Before, RecycleStepHandler.Observe(path));
         }
     }
@@ -338,12 +338,12 @@ public sealed class RecycleTests : FixtureFolder
         RecycleStep step = Step(file);
         string data = _handler.Execute(step, Silent, default).RestoreData!;
         File.WriteAllText(file, "written since");
-        Assert.Throws<IOException>(() => _handler.Restore(step, data));
+        Assert.Throws<IOException>(() => _handler.Restore(step, data, Silent, default));
         Assert.Equal("written since", File.ReadAllText(file));
 
         // The recycled item is still there, so undo works once the place is free.
         File.Delete(file);
-        _handler.Restore(step, data);
+        _handler.Restore(step, data, Silent, default);
         Assert.Equal(step.Before, RecycleStepHandler.Observe(file));
     }
 
@@ -376,7 +376,7 @@ public class StartupHandlerTests
 
         string data = handler.Execute(step, Silent, default).RestoreData!;
         Assert.True(handler.IsSatisfied(step, handler.Observe(step)));
-        handler.Restore(step, data);
+        handler.Restore(step, data, Silent, default);
         Assert.Equal(Original, approvals.Value);
     }
 
@@ -388,7 +388,7 @@ public class StartupHandlerTests
         StartupStep step = Step(false, "none");
         string data = handler.Execute(step, Silent, default).RestoreData!;
         Assert.False(StartupApproval.IsEnabled(approvals.Value));
-        handler.Restore(step, data);
+        handler.Restore(step, data, Silent, default);
         Assert.Null(approvals.Value);
     }
 
@@ -400,9 +400,9 @@ public class StartupHandlerTests
         StartupStep step = Step(false, "none");
         string data = handler.Execute(step, Silent, default).RestoreData!;
         approvals.Value = StartupApproval.Enabled();
-        Assert.Throws<InvalidOperationException>(() => handler.Restore(step, data));
+        Assert.Throws<InvalidOperationException>(() => handler.Restore(step, data, Silent, default));
         approvals.Exists = false;
-        Assert.Throws<InvalidOperationException>(() => handler.Restore(step, data));
+        Assert.Throws<InvalidOperationException>(() => handler.Restore(step, data, Silent, default));
     }
 
     [Fact]
@@ -439,7 +439,7 @@ public class StartupHandlerTests
             Assert.Null(handler.Refuse(step));
             string data = handler.Execute(step, Silent, default).RestoreData!;
             Assert.False(StartupReader.Read(approvals).Single(e => e.Name == name).IsEnabled);
-            handler.Restore(step, data);
+            handler.Restore(step, data, Silent, default);
             Assert.Null(approvals.Read(StartupSource.UserRegistry, name));
         }
         finally

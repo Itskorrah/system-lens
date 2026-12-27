@@ -57,8 +57,9 @@
       </Border>
     </Grid>
 
-    <Grid x:Name="DialogLayer" Visibility="{Binding Dialog, Converter={StaticResource NotEmpty}}" Background="{DynamicResource Scrim}" KeyboardNavigation.TabNavigation="Cycle" FocusManager.IsFocusScope="True">
-      <v:PlanDialog DataContext="{Binding Dialog}" />
+    <Grid x:Name="DialogLayer" Visibility="{Binding HasLayer, Converter={StaticResource Visible}}" Background="{DynamicResource Scrim}" KeyboardNavigation.TabNavigation="Cycle" FocusManager.IsFocusScope="True">
+      <Grid Visibility="{Binding Dialog, Converter={StaticResource NotEmpty}}"><v:PlanDialog DataContext="{Binding Dialog}" /></Grid>
+      <Grid Visibility="{Binding Prompt, Converter={StaticResource NotEmpty}}"><v:PlacePrompt DataContext="{Binding Prompt}" /></Grid>
     </Grid>
 
     <Grid x:Name="SearchLayer" Visibility="{Binding Search.IsOpen, Converter={StaticResource Visible}}" Background="{DynamicResource Scrim}" KeyboardNavigation.TabNavigation="Cycle">

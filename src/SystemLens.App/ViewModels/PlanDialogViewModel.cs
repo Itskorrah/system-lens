@@ -9,7 +9,7 @@ namespace SystemLens.App.ViewModels;
 
 public enum PlanPhase { Review, Running, Done }
 
-public sealed partial class PlanStepViewModel(int index, PlanStep step, string before, string after) : ObservableObject
+public sealed partial class PlanStepViewModel(int index, PlanStep step, string before, string after, bool isUndo = false) : ObservableObject
 {
     public int Index { get; } = index;
     public string Target { get; } = step.Target;
@@ -18,6 +18,7 @@ public sealed partial class PlanStepViewModel(int index, PlanStep step, string b
     public string? Detail { get; } = step switch
     {
         RecycleStep { KeptCopyPath: { } kept } => "Keeping " + kept,
+        MoveStep move => isUndo ? "Back from " + move.Destination : move.IsRename ? "New name: " + System.IO.Path.GetFileName(move.Destination) : "To " + move.Destination,
         StartupStep startup => startup.Command,
         UpdateStep => "From the WinGet catalogue",
         InstallStep install => $"By {install.Publisher}, from the WinGet catalogue. Licence: {install.License ?? "not stated"}",
@@ -86,7 +87,7 @@ public sealed partial class PlanDialogViewModel : ObservableObject
         _reviewedFingerprint = "";
         IReadOnlyList<StepRecord> undoable = [.. restoring.Steps.Where(s => s.Result is { RestoreData: not null, Status: StepStatus.Succeeded or StepStatus.Unverified })];
         ConfirmLabel = undoable.Count == 1 ? "Put it back" : $"Put {Format.Count(undoable.Count)} items back";
-        Steps = [.. undoable.Select(s => new PlanStepViewModel(s.Index, s.Step, s.Step.ProposedState, s.Step.Before.Description))];
+        Steps = [.. undoable.Select(s => new PlanStepViewModel(s.Index, s.Step, s.Step.ProposedState, s.Step.Before.Description, isUndo: true))];
         Title = "Undo: " + Plan.Title;
         Why = "This reverses only what SystemLens changed at " + When.Text(restoring.StartedAt) + ". If something has changed since, that item is left alone.";
         Total = Steps.Count;
@@ -107,7 +108,7 @@ public sealed partial class PlanDialogViewModel : ObservableObject
         ? "Uses the internet. " + (Plan.RequiresAdmin ? "Windows may ask you to approve an installer as administrator. SystemLens itself does not get those rights." : "Does not need administrator rights.")
         : Plan.RequiresAdmin ? "Needs administrator rights." : "Does not need administrator rights.";
     public string Restart => Plan.RequiresRestart ? "Takes effect after a restart." : Plan.UsesInternet ? "An installer may ask for a restart to finish." : "No restart needed.";
-    public string StopLabel => Plan.UsesInternet ? "Stop after this app" : "Stop after this item";
+    public string StopLabel => Plan.UsesInternet ? "Stop after this app" : Plan.Steps.Any(s => s is MoveStep { Copies: true }) ? "Stop" : "Stop after this item";
 
     [ObservableProperty]
     public partial PlanPhase Phase { get; private set; }
@@ -203,7 +204,7 @@ public sealed partial class PlanDialogViewModel : ObservableObject
     {
         if (Steps.FirstOrDefault(s => s.Index == record.Index) is { } step)
         {
-            if (record.Result.Status == StepStatus.Started && step.Result is { Status: not (StepStatus.Started or StepStatus.NotRun) })
+            if (record.Result.Status == StepStatus.Started && _reported.Contains(record.Index))
             {
                 return; // Late news about a step that has already ended.
             }
