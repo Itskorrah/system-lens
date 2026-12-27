@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows.Threading;
+using Microsoft.Win32;
 using SystemLens.Core.Actions;
 using SystemLens.Core.Apps;
 using SystemLens.Core.Diagnostics;
@@ -37,6 +38,30 @@ internal sealed class WindowsMachineData(IStartupApprovals approvals) : IMachine
     public bool IsRestartPending() => MachineProfileReader.IsRestartPending();
 }
 
+/// <summary>Asks where a list of apps is or should go. Null when the user changes their mind.</summary>
+public interface IListPlaces
+{
+    string? ChooseNew(string suggestedName);
+    string? ChooseExisting();
+}
+
+internal sealed class ListDialogs : IListPlaces
+{
+    private const string Lists = "App list (*.json)|*.json";
+
+    public string? ChooseNew(string suggestedName)
+    {
+        var dialog = new SaveFileDialog { Title = "Save the list of apps", FileName = suggestedName, DefaultExt = ".json", Filter = Lists };
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+
+    public string? ChooseExisting()
+    {
+        var dialog = new OpenFileDialog { Title = "Open a list of apps", Filter = Lists + "|All files (*.*)|*.*" };
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+}
+
 /// <summary>Everything the interface needs, wired once at start-up.</summary>
 public sealed class AppServices : IDisposable
 {
@@ -46,6 +71,7 @@ public sealed class AppServices : IDisposable
     public required IDirectoryReader Directories { get; init; }
     public required IFileContent Content { get; init; }
     public required IAppSource AppSource { get; init; }
+    public required IListPlaces ListPlaces { get; init; }
     public required IReadOnlyDictionary<string, string> KnownFolders { get; init; }
     public required HistoryStore History { get; init; }
     public required ActionExecutor Executor { get; init; }
@@ -57,8 +83,12 @@ public sealed class AppServices : IDisposable
 
     public StorageScanner CreateScanner() => new(Directories);
 
-    /// <summary>The same services with other answers about the PC, so tests can make readings fail.</summary>
-    internal AppServices With(IMachineData machine) => new()
+    /// <summary>The same services with other answers, so tests can make readings fail.</summary>
+    internal AppServices With(IMachineData machine) => With(machine, ListPlaces);
+
+    internal AppServices With(IListPlaces places) => With(Machine, places);
+
+    private AppServices With(IMachineData machine, IListPlaces places) => new()
     {
         IsDemo = IsDemo,
         DataFolder = DataFolder,
@@ -66,6 +96,7 @@ public sealed class AppServices : IDisposable
         Directories = Directories,
         Content = Content,
         AppSource = AppSource,
+        ListPlaces = places,
         KnownFolders = KnownFolders,
         History = History,
         Executor = Executor,
@@ -91,6 +122,7 @@ public sealed class AppServices : IDisposable
             Directories = new WindowsDirectoryReader(),
             Content = new SharedFileContent(),
             AppSource = apps,
+            ListPlaces = new ListDialogs(),
             KnownFolders = Windows.Storage.KnownFolders.ForCatalog(),
             History = history,
             Executor = new ActionExecutor(handlers, history),

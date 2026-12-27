@@ -43,6 +43,7 @@ internal static class DemoMachine
             Directories = disk,
             Content = disk,
             AppSource = apps,
+            ListPlaces = new DemoListPlaces(folder),
             KnownFolders = new Dictionary<string, string> { ["LocalAppData"] = DemoDisk.LocalAppData, ["UserProfile"] = DemoDisk.Profile, ["Windows"] = @"C:\Windows", ["SystemDrive"] = "C:" },
             History = history,
             Executor = new ActionExecutor(handlers, history),
@@ -165,6 +166,17 @@ internal sealed class DemoApps : IAppSource
         new("ExampleMedia.VideoPlayer", "Video Player", "Example Media", "4.0.2") { License = "GPL-2.0", HomePage = "https://example.com/player", Description = "Plays most video and music files.", AsksForAdmin = true },
     ];
 
+    private readonly InstalledPackage[] _others =
+    [
+        new("ExampleSocial.Chat", "Chat", "1.0.9214", true),
+        new("ExampleCloud.CloudDrive", "Cloud Drive", "118.0.2", true),
+        new("ExampleWeb.WebBrowser", "Web Browser", "143.0", true),
+        new("Microsoft.VCRedist.2015+.x64", "Visual C++ 2015-2022 Redistributable (x64)", "14.44.35211", true),
+        new(@"ARP\Machine\X64\Star Courier", "Star Courier", "2.1.4", false),
+        new(@"MSIX\Example.Music_1.2.76.0_x64__example", "Music", "1.2.76", false),
+        new(@"MSIX\Example.Calculator_11.2508.4.0_x64__example", "Calculator", "11.2508.4.0", false),
+    ];
+
     private readonly Dictionary<string, string> _installed = [];
 
     public IEnumerable<AppOffer> Added() => _catalogue.Where(o => _installed.ContainsKey(o.PackageId) && !_available.ContainsKey(o.PackageId));
@@ -180,7 +192,7 @@ internal sealed class DemoApps : IAppSource
     {
         cancellation.WaitHandle.WaitOne(60);
         cancellation.ThrowIfCancellationRequested();
-        return _catalogue.Single(o => o.PackageId == packageId);
+        return _catalogue.FirstOrDefault(o => o.PackageId.Equals(packageId, StringComparison.OrdinalIgnoreCase)) ?? throw new AppSourceException("It is not in the WinGet catalogue.") { IsNotFound = true };
     }
 
     public UpdateCheck Check(CancellationToken cancellation)
@@ -190,8 +202,20 @@ internal sealed class DemoApps : IAppSource
         return new UpdateCheck([.. _available.Values.Where(u => InstalledVersion(u.PackageId) != u.NewVersion)], 8, 11, DateTimeOffset.Now);
     }
 
+    public IReadOnlyList<InstalledPackage> Installed(CancellationToken cancellation)
+    {
+        cancellation.WaitHandle.WaitOne(200);
+        cancellation.ThrowIfCancellationRequested();
+        return
+        [
+            .. _available.Values.Select(u => new InstalledPackage(u.PackageId, u.Name, InstalledVersion(u.PackageId)!, true)),
+            .. _others,
+            .. Added().Select(o => new InstalledPackage(o.PackageId, o.Name, o.Version, true)),
+        ];
+    }
+
     public string? InstalledVersion(string packageId) =>
-        _installed.GetValueOrDefault(packageId) ?? _available.GetValueOrDefault(packageId)?.InstalledVersion;
+        _installed.GetValueOrDefault(packageId) ?? _available.GetValueOrDefault(packageId)?.InstalledVersion ?? _others.FirstOrDefault(o => o.PackageId == packageId)?.Version;
 
     public string? Update(string packageId, string version, IProgress<string> activity, CancellationToken cancellation) => Install(packageId, version, activity, cancellation);
 
@@ -208,6 +232,43 @@ internal sealed class DemoApps : IAppSource
         Thread.Sleep(100);
         _installed[packageId] = version;
         return null;
+    }
+}
+
+/// <summary>Keeps lists in the demo's own folder and offers one that seems to come from another PC.</summary>
+internal sealed class DemoListPlaces(string folder) : IListPlaces
+{
+    public string? ChooseNew(string suggestedName) => Path.Combine(folder, suggestedName);
+
+    public string? ChooseExisting()
+    {
+        string path = Path.Combine(folder, "Apps from my old PC.json");
+        File.WriteAllText(path, """
+            {
+              "$schema": "https://aka.ms/winget-packages.schema.2.0.json",
+              "Sources": [
+                {
+                  "SourceDetails": { "Name": "winget", "Identifier": "Microsoft.Winget.Source_8wekyb3d8bbwe", "Argument": "https://cdn.winget.microsoft.com/cache", "Type": "Microsoft.PreIndexed.Package" },
+                  "Packages": [
+                    { "PackageIdentifier": "ExampleAudio.VoiceNotes" },
+                    { "PackageIdentifier": "ExampleDevTools.CodeEditor" },
+                    { "PackageIdentifier": "ExampleFinance.NoteReader" },
+                    { "PackageIdentifier": "ExampleLab.NoteSync" },
+                    { "PackageIdentifier": "ExampleMedia.VideoPlayer" },
+                    { "PackageIdentifier": "ExampleOffice.Notebook" },
+                    { "PackageIdentifier": "ExampleOld.PaintBox" },
+                    { "PackageIdentifier": "ExampleSoftware.NoteTaker" },
+                    { "PackageIdentifier": "ExampleWeb.WebBrowser" }
+                  ]
+                },
+                {
+                  "SourceDetails": { "Name": "msstore", "Identifier": "StoreEdgeFD", "Argument": "https://storeedgefd.dsx.mp.microsoft.com/v9.0", "Type": "Microsoft.Rest" },
+                  "Packages": [{ "PackageIdentifier": "9EXAMPLE0001" }]
+                }
+              ]
+            }
+            """);
+        return path;
     }
 }
 

@@ -76,6 +76,49 @@ public class WinGetTests
         Directory.Delete(folder, true);
     }
 
+    /// <summary>The whole way between two PCs on one machine: save, compare, install what is missing, and let WinGet read the file as well.</summary>
+    [DisposableMachineFact]
+    public async Task A_list_is_saved_opened_and_installed()
+    {
+        const string Here = "sharkdp.hexyl";
+        const string Missing = "sharkdp.hyperfine";
+        if (WinGet("install", "--id", Here, "--exact", "--source", "winget", "--accept-source-agreements", "--accept-package-agreements", "--disable-interactivity") is { } problem)
+        {
+            Assert.Skip("WinGet could not prepare the test: " + problem);
+        }
+
+        string folder = Directory.CreateTempSubdirectory("systemlens-test-").FullName;
+        var source = new WinGetSource();
+        IReadOnlyList<InstalledPackage> installed = source.Installed(default);
+        Assert.Contains(installed, p => p is { PackageId: Here, IsInCatalogue: true, Version.Length: > 0 });
+        Assert.All(installed.Where(p => p.IsInCatalogue), p => Assert.True(AppListFile.IsPackageId(p.PackageId), p.PackageId));
+
+        string path = Path.Combine(folder, "Apps.json");
+        AppListFile.Save(path, [Here, Missing, "SystemLens.DoesNotExist"], DateTimeOffset.UtcNow);
+        IReadOnlyList<ListedApp> listed = AppListCheck.Compare(AppListFile.Load(path), source, null, default);
+        Assert.Equal([(Missing, ListedState.CanInstall), ("SystemLens.DoesNotExist", ListedState.NotFound), (Here, ListedState.Installed)], listed.Select(a => (a.PackageId, a.State)));
+
+        var handler = new InstallStepHandler(source);
+        ActionPlan plan = new PlanFactory([handler]).Install([.. listed.Select(a => a.Offer).OfType<AppOffer>()]).Plan;
+        using (var history = new HistoryStore(Path.Combine(folder, "h.db")))
+        using (var executor = new ActionExecutor([handler], history))
+        {
+            StepResult result = Assert.Single((await executor.RunAsync(plan.Approve(plan.Fingerprint), null, default)).Steps).Result;
+            Assert.True(result.Status == StepStatus.Succeeded, result.Message);
+        }
+
+        // Both ways with WinGet itself: it accepts our file, and we read the one it writes.
+        AppListFile.Save(path, [Here, Missing], DateTimeOffset.UtcNow);
+        Assert.Null(WinGet("import", "--import-file", path, "--no-upgrade", "--accept-source-agreements", "--accept-package-agreements", "--disable-interactivity"));
+        string exported = Path.Combine(folder, "Exported.json");
+        Assert.Null(WinGet("export", "--output", exported, "--source", "winget", "--include-versions", "--accept-source-agreements", "--disable-interactivity"));
+        AppList theirs = AppListFile.Load(exported);
+        Assert.Contains(Here, theirs.PackageIds);
+        Assert.Contains(Missing, theirs.PackageIds);
+        Assert.Equal(0, theirs.Unreadable);
+        Directory.Delete(folder, true);
+    }
+
     private static string? WinGet(params string[] arguments)
     {
         try

@@ -7,6 +7,9 @@ public interface IAppSource
 {
     UpdateCheck Check(CancellationToken cancellation);
 
+    /// <summary>Everything installed on this PC, with the catalogue's own ID for each app that it knows.</summary>
+    IReadOnlyList<InstalledPackage> Installed(CancellationToken cancellation);
+
     /// <summary>Looks for apps by name, publisher or purpose, best match first.</summary>
     AppSearch Find(string words, CancellationToken cancellation);
 
@@ -26,12 +29,18 @@ public interface IAppSource
     string? Install(string packageId, string version, IProgress<string> activity, CancellationToken cancellation);
 }
 
+/// <param name="PackageId">For an app that the catalogue does not know, an ID that only means something on this PC.</param>
+public sealed record InstalledPackage(string PackageId, string Name, string Version, bool IsInCatalogue);
+
 /// <summary>An expected failure whose message can be shown as it is.</summary>
 public sealed class AppSourceException : InvalidOperationException
 {
     public AppSourceException() { }
     public AppSourceException(string message) : base(message) { }
     public AppSourceException(string message, Exception inner) : base(message, inner) { }
+
+    /// <summary>The source answered, and it does not have this app.</summary>
+    public bool IsNotFound { get; init; }
 }
 
 internal static class AppState

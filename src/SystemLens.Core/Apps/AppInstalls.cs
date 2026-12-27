@@ -52,6 +52,11 @@ public sealed record AppOffer(string PackageId, string Name, string Publisher, s
 
     /// <summary>False when no installer matches this processor or Windows version.</summary>
     public bool FitsThisPc { get; init; } = true;
+
+    /// <summary>Why SystemLens cannot install it, or null.</summary>
+    public string? Obstacle => NeedsAgreement ? "Its publisher wants you to accept an agreement first. Install it from the publisher's website."
+        : !FitsThisPc ? "WinGet has no installer of it for this PC."
+        : null;
 }
 
 public sealed class InstallStepHandler(IAppSource source) : IStepHandler

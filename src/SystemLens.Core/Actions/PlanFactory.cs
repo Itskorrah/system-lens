@@ -249,9 +249,7 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
             var draft = new InstallStep(offer.PackageId, offer.Name, offer.Publisher, offer.Version) { License = offer.License, Before = new StepState("", "") };
             StepState now = handler.Observe(draft);
             string? reason = now.Token != AppState.Missing ? $"It is already installed ({now.Description})."
-                : offer.NeedsAgreement ? "Its publisher wants you to accept an agreement first. Install it from the publisher's website."
-                : !offer.FitsThisPc ? "WinGet has no installer of it for this PC."
-                : handler.Refuse(draft);
+                : offer.Obstacle ?? handler.Refuse(draft);
             if (reason is null)
             {
                 steps.Add(draft with { Before = now });

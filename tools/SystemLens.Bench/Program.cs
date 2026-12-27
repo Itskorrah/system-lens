@@ -1,6 +1,7 @@
 // Read-only timings of the two costs users would notice: scanning and monitoring.
 // Prints totals only, never names or paths, so results can be shared.
 // "--updates" times the check for app updates instead, and "--find words" a search for new apps. Both use the internet, as they do in the app.
+// "--lists" makes an app list of this PC and compares it, together with any list files that follow.
 using System.Diagnostics;
 using SystemLens.Core.Apps;
 using SystemLens.Core.Storage;
@@ -37,6 +38,24 @@ if (args is ["--find", .. var searches])
             AppOffer offer = source.Describe(first.PackageId, CancellationToken.None);
             Console.WriteLine($"  {offer.Name} {offer.Version} by {offer.Publisher}, {offer.License}, {offer.HomePage}, approval {offer.AsksForAdmin}, agreement {offer.NeedsAgreement}, fits {offer.FitsThisPc}, {Stopwatch.GetElapsedTime(start).TotalSeconds:N1} s. {offer.Description}");
         }
+    }
+
+    return;
+}
+
+if (args is ["--lists", .. var files])
+{
+    // Makes a list of this PC in memory and compares it, then does the same with any list files that are given.
+    var source = new WinGetSource();
+    long start = Stopwatch.GetTimestamp();
+    IReadOnlyList<InstalledPackage> installed = source.Installed(CancellationToken.None);
+    string[] known = [.. installed.Where(p => p.IsInCatalogue).Select(p => p.PackageId)];
+    Console.WriteLine($"installed: {installed.Count} apps, {known.Length} in the catalogue, {known.Count(id => !AppListFile.IsPackageId(id))} with an ID that would be refused, {Stopwatch.GetElapsedTime(start).TotalSeconds:N1} s");
+    foreach ((string name, AppList list) in files.Select(f => ("file", AppListFile.Load(f))).Prepend(("this PC", AppListFile.Read(AppListFile.Write(known, DateTimeOffset.UtcNow)))))
+    {
+        start = Stopwatch.GetTimestamp();
+        IReadOnlyList<ListedApp> listed = AppListCheck.Compare(list, source, null, CancellationToken.None);
+        Console.WriteLine($"{name}: {list.PackageIds.Count} apps, {list.FromElsewhere.Count} from elsewhere, {list.Unreadable} unreadable. " + string.Join(", ", listed.GroupBy(a => a.State).Select(g => $"{g.Count()} {g.Key}")) + $", {Stopwatch.GetElapsedTime(start).TotalSeconds:N1} s");
     }
 
     return;

@@ -33,8 +33,8 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public void The_plan_leaves_out_what_changed_or_needs_an_agreement()
     {
-        _source.Installed["done"] = "2.0";
-        _source.Installed["moved"] = "1.5";
+        _source.Versions["done"] = "2.0";
+        _source.Versions["moved"] = "1.5";
         ProposedPlan plan = Plan(App("a"), App("done"), App("moved"), App("gone"), App("agree") with { NeedsAgreement = true }, App("b") with { AsksForAdmin = true });
         Assert.Equal(["a (a)", "b (b)"], plan.Plan.Steps.Select(s => s.Target));
         Assert.Equal(["done", "moved", "gone", "agree"], plan.LeftOut.Select(l => l.Target));
@@ -72,7 +72,7 @@ public sealed class UpdateTests : IDisposable
     {
         _source.OnInstall = () =>
         {
-            _source.Installed["a"] = "2.0";
+            _source.Versions["a"] = "2.0";
             throw new InvalidOperationException("The installer returned 1.");
         };
         ActionPlan plan = Plan(App("a")).Plan;
@@ -116,11 +116,11 @@ public sealed class UpdateTests : IDisposable
         var handler = new InstallStepHandler(_source);
         using var executor = new ActionExecutor([handler], _store);
         ActionPlan plan = new PlanFactory([handler]).Install([Offer("new"), Offer("raced")]).Plan;
-        _source.Installed["raced"] = "1.9"; // Someone installed it between the review and the confirmation.
+        _source.Versions["raced"] = "1.9"; // Someone installed it between the review and the confirmation.
         ActionRun run = await executor.RunAsync(plan.Approve(plan.Fingerprint), null, default);
         Assert.Equal([StepStatus.Succeeded, StepStatus.SkippedChanged], run.Steps.Select(s => s.Result.Status));
         Assert.Equal([("new", "2.0")], _source.Requests);
-        Assert.Equal("1.9", _source.Installed["raced"]);
+        Assert.Equal("1.9", _source.Versions["raced"]);
         Assert.False(run.CanRestore);
         Assert.IsType<InstallStep>(_store.Recent(1)[0].Plan.Steps[0]);
     }
@@ -169,21 +169,22 @@ public sealed class UpdateTests : IDisposable
 
     private sealed class FakeSource : IAppSource
     {
-        public Dictionary<string, string> Installed { get; } = new() { ["a"] = "1.0", ["b"] = "1.0", ["agree"] = "1.0" };
+        public Dictionary<string, string> Versions { get; } = new() { ["a"] = "1.0", ["b"] = "1.0", ["agree"] = "1.0" };
         public List<(string, string)> Requests { get; } = [];
         public Action? OnInstall { get; set; }
         public bool Ignore { get; set; }
         public string? Note { get; set; }
         public UpdateCheck Check(CancellationToken cancellation) => throw new InvalidOperationException("Nothing here may look online.");
+        public IReadOnlyList<InstalledPackage> Installed(CancellationToken cancellation) => throw new InvalidOperationException("Nothing here may look online.");
         public string? Brings { get; set; }
         public AppSearch Find(string words, CancellationToken cancellation) => throw new InvalidOperationException("Nothing here may look online.");
         public AppOffer Describe(string packageId, CancellationToken cancellation) => throw new InvalidOperationException("Nothing here may look online.");
-        public string? InstalledVersion(string packageId) => Installed.GetValueOrDefault(packageId);
+        public string? InstalledVersion(string packageId) => Versions.GetValueOrDefault(packageId);
 
         public string? Install(string packageId, string version, IProgress<string> activity, CancellationToken cancellation)
         {
             Requests.Add((packageId, version));
-            Installed.Add(packageId, Brings ?? version);
+            Versions.Add(packageId, Brings ?? version);
             return Note;
         }
 
@@ -192,7 +193,7 @@ public sealed class UpdateTests : IDisposable
             Requests.Add((packageId, version));
             activity.Report("Downloading");
             OnInstall?.Invoke();
-            Installed[packageId] = Ignore ? Installed[packageId] : version;
+            Versions[packageId] = Ignore ? Versions[packageId] : version;
             return Note;
         }
     }

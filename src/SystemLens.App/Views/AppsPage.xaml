@@ -12,6 +12,7 @@
         <RadioButton Content="Installed" Style="{StaticResource ViewTab}" GroupName="AppsTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Installed}" />
         <RadioButton Content="Updates" Style="{StaticResource ViewTab}" GroupName="AppsTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Updates}" />
         <RadioButton Content="Get apps" Style="{StaticResource ViewTab}" GroupName="AppsTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Find}" />
+        <RadioButton Content="App lists" Style="{StaticResource ViewTab}" GroupName="AppsTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Lists}" />
       </StackPanel>
     </Border>
 
@@ -39,6 +40,10 @@
 
       <Grid Visibility="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Find}">
         <v:FindAppsView DataContext="{Binding Find}" />
+      </Grid>
+
+      <Grid Visibility="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Lists}">
+        <v:AppListsView DataContext="{Binding Lists}" />
       </Grid>
 
       <Grid Visibility="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Updates}">

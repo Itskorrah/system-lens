@@ -1,0 +1,78 @@
+<UserControl x:Class="SystemLens.App.Views.AppListsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <DockPanel>
+    <TextBlock DockPanel.Dock="Top" Text="{Binding Problem}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,16,0,0" Visibility="{Binding Problem, Converter={StaticResource NotEmpty}}" AutomationProperties.LiveSetting="Assertive" />
+    <Grid>
+      <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Visibility="{Binding Phase, Converter={StaticResource Matches}, ConverterParameter=Ask}">
+        <StackPanel MaxWidth="600" HorizontalAlignment="Left" Margin="0,20,0,20">
+          <TextBlock Text="Save the apps on this PC" Style="{StaticResource SectionTitle}" />
+          <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" Text="Choose which apps go in a list and save it as a file. The file holds the names of their packages and the date. It does not hold settings, files or licence keys." />
+          <Button Content="Choose apps" Style="{StaticResource PrimaryButton}" Command="{Binding ChooseAppsCommand}" HorizontalAlignment="Left" Margin="0,14,0,0" MinWidth="112" />
+
+          <TextBlock Text="Install the apps from a list" Style="{StaticResource SectionTitle}" Margin="0,30,0,0" />
+          <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" Text="Open a list from another PC and see what is already here, what can be installed and what cannot. Nothing is installed until you have reviewed and confirmed it." />
+          <Button Content="Open a list" Command="{Binding OpenCommand}" HorizontalAlignment="Left" Margin="0,14,0,0" MinWidth="112" />
+
+          <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Margin="0,30,0,0" Padding="0,14,0,0">
+            <StackPanel>
+              <TextBlock Style="{StaticResource Muted}" Text="Both use the internet. WinGet, the package manager in Windows, downloads its catalogue from Microsoft to recognise apps. Opening a list also downloads the details of each app that is not here yet." />
+              <Button Content="How app lists work" Style="{StaticResource Term}" CommandParameter="app-lists" HorizontalAlignment="Left" Margin="0,10,0,0" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+
+      <StackPanel Visibility="{Binding Phase, Converter={StaticResource Matches}, ConverterParameter=Reading}" MaxWidth="600" HorizontalAlignment="Left" Margin="0,20,0,0">
+        <TextBlock Text="{Binding Activity}" TextWrapping="Wrap" />
+        <Grid Margin="0,12,0,16" Width="600">
+          <ProgressBar Maximum="{Binding Total, Mode=OneWay}" Value="{Binding Done, Mode=OneWay}" Visibility="{Binding IsCounting, Converter={StaticResource Visible}}" AutomationProperties.Name="Apps looked up" />
+          <ProgressBar IsIndeterminate="True" AutomationProperties.Name="Reading apps">
+            <ProgressBar.Style>
+              <Style TargetType="ProgressBar" BasedOn="{StaticResource {x:Type ProgressBar}}">
+                <Style.Triggers><DataTrigger Binding="{Binding IsCounting}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers>
+              </Style>
+            </ProgressBar.Style>
+          </ProgressBar>
+        </Grid>
+        <Button Content="Stop" Command="{Binding StopCommand}" HorizontalAlignment="Left" MinWidth="84" />
+      </StackPanel>
+
+      <DockPanel Visibility="{Binding Phase, Converter={StaticResource Matches}, ConverterParameter=Ready}">
+        <DockPanel DockPanel.Dock="Top" Margin="0,12,0,8">
+          <Button DockPanel.Dock="Right" Content="Back" Command="{Binding CloseCommand}" VerticalAlignment="Top" MinWidth="72" />
+          <TextBlock Text="{Binding Summary}" Style="{StaticResource Muted}" Margin="0,5,16,0" AutomationProperties.LiveSetting="Polite" />
+        </DockPanel>
+        <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,10">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Content="{Binding FinishLabel}" Style="{StaticResource PrimaryButton}" Command="{Binding FinishCommand}" IsEnabled="{Binding CanFinish}" Margin="16,0,0,0" />
+            <TextBlock Text="{Binding ChosenText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+          </DockPanel>
+        </Border>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,12" Visibility="{Binding HasCurrent, Converter={StaticResource Visible}}">
+          <Button DockPanel.Dock="Right" Content="Publisher's website" Command="{Binding OpenHomePageCommand}" Margin="16,0,0,0" VerticalAlignment="Top" Visibility="{Binding Current.HomePage, Converter={StaticResource NotEmpty}, FallbackValue=Collapsed}" ToolTip="{Binding Current.HomePage}" />
+          <StackPanel>
+            <TextBlock Text="{Binding Current.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{Binding Current.Detail}" Margin="0,2,0,0" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="38" ToolTip="{Binding Current.Detail}" />
+            <TextBlock Text="{Binding Current.Facts}" Style="{StaticResource Muted}" Margin="0,2,0,0" Visibility="{Binding Current.Facts, Converter={StaticResource NotEmpty}, FallbackValue=Collapsed}" />
+          </StackPanel>
+        </DockPanel>
+        <DataGrid x:Name="ListTable" ItemsSource="{Binding Rows}" SelectedItem="{Binding Current}" AutomationProperties.Name="Apps for the list">
+          <DataGrid.Columns>
+            <DataGridTemplateColumn Width="40" CanUserSort="False" CanUserResize="False">
+              <DataGridTemplateColumn.HeaderStyle><Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}"><Setter Property="AutomationProperties.Name" Value="Choose" /></Style></DataGridTemplateColumn.HeaderStyle>
+              <DataGridTemplateColumn.Header>
+                <CheckBox IsChecked="{Binding DataContext.AllChosen, RelativeSource={RelativeSource AncestorType=UserControl}}" IsEnabled="{Binding DataContext.CanChooseAny, RelativeSource={RelativeSource AncestorType=UserControl}}" AutomationProperties.Name="Choose every app that can be chosen" />
+              </DataGridTemplateColumn.Header>
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate><CheckBox IsChecked="{Binding IsChosen, UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding CanChoose, Converter={StaticResource Visible}}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat='Choose {0}'}" /></DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="3*" MinWidth="170" ElementStyle="{StaticResource CellText}" />
+            <DataGridTextColumn x:Name="PackageColumn" Header="Publisher and package" Binding="{Binding Package}" Width="3*" MinWidth="150" ElementStyle="{StaticResource CellMuted}" />
+            <DataGridTextColumn Header="Version" Binding="{Binding Version}" Width="130" ElementStyle="{StaticResource CellMuted}" CanUserSort="False" />
+            <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="170" ElementStyle="{StaticResource CellText}" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </DockPanel>
+    </Grid>
+  </DockPanel>
+</UserControl>

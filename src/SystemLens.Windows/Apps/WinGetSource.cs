@@ -32,6 +32,16 @@ public sealed class WinGetSource(TimeProvider? time = null) : IAppSource
         return new UpdateCheck([.. updates.OfType<AppUpdate>().OrderBy(u => u.Name, StringComparer.CurrentCultureIgnoreCase)], known, packages.Length, _time.GetUtcNow());
     });
 
+    public IReadOnlyList<InstalledPackage> Installed(CancellationToken cancellation) => Guard(() =>
+    {
+        CatalogPackage[] packages = Packages(Query(Connect(new PackageManager(), CompositeSearchBehavior.LocalCatalogs), new FindPackagesOptions()));
+        cancellation.ThrowIfCancellationRequested();
+        var installed = new InstalledPackage[packages.Length];
+        Parallel.For(0, packages.Length, new ParallelOptions { MaxDegreeOfParallelism = 6, CancellationToken = cancellation }, i =>
+            installed[i] = new InstalledPackage(packages[i].Id, packages[i].Name, packages[i].InstalledVersion?.Version ?? "", packages[i].AvailableVersions.Count > 0));
+        return installed;
+    });
+
     public AppSearch Find(string words, CancellationToken cancellation) => Guard(() =>
     {
         var options = new FindPackagesOptions { ResultLimit = MostResults };
@@ -170,7 +180,7 @@ public sealed class WinGetSource(TimeProvider? time = null) : IAppSource
     private static CatalogPackage? Installed(PackageManager manager, string packageId) => ById(manager, CompositeSearchBehavior.LocalCatalogs, packageId);
 
     private static CatalogPackage InCatalogue(PackageManager manager, string packageId) =>
-        ById(manager, CompositeSearchBehavior.RemotePackagesFromRemoteCatalogs, packageId) ?? throw new AppSourceException("It is no longer in the WinGet catalogue.");
+        ById(manager, CompositeSearchBehavior.RemotePackagesFromRemoteCatalogs, packageId) ?? throw new AppSourceException("It is not in the WinGet catalogue.") { IsNotFound = true };
 
     private static CatalogPackage? ById(PackageManager manager, CompositeSearchBehavior where, string packageId)
     {

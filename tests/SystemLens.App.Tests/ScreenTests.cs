@@ -238,6 +238,16 @@ public partial class ScreenTests
             await Check("found apps, details on their way");
             await Ui.Until(() => apps.Find.Offer is not null);
             await Check("found apps");
+            apps.Tab = AppsTab.Lists;
+            await Check("app lists");
+            Task open = apps.Lists.OpenAsync();
+            await Check("opening a list");
+            await open;
+            apps.Lists.Current = apps.Lists.Rows[0];
+            await Check("opened list");
+            await apps.Lists.ChooseAppsAsync();
+            apps.Lists.Current = apps.Lists.Rows[^1];
+            await Check("new list");
 
             shell.SelectedPage = shell.Pages[0];
             ((OverviewViewModel)shell.Pages[0]).Findings[0].IsOpen = true;

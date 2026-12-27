@@ -239,10 +239,7 @@ public sealed partial class FindAppsViewModel(ShellViewModel shell, AppServices 
             return;
         }
 
-        // What was read after each step says what is there now, even when it is not the version that was promised.
-        Dictionary<string, string> added = run.Steps
-            .Where(s => s.Result is { Status: StepStatus.Succeeded or StepStatus.Unverified, After: { } after } && after.Token != s.Step.Before.Token)
-            .ToDictionary(s => ((InstallStep)s.Step).PackageId, s => s.Result.After!.Description);
+        IReadOnlyDictionary<string, string> added = AppListsViewModel.InstalledBy(run);
         _chosen.RemoveAll(a => added.ContainsKey(a.PackageId));
         Current = null;
         Rows = [.. Rows.Select(r => added.TryGetValue(r.PackageId, out string? version) ? new FoundAppRow(r.App with { InstalledVersion = version }, false, OnChoiceChanged) : r)];
