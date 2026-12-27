@@ -1,0 +1,217 @@
+using System.Globalization;
+using System.Runtime.ExceptionServices;
+using System.Security.Cryptography;
+using System.Text.Json;
+using SystemLens.Core.Actions;
+using SystemLens.Core.Formatting;
+using SystemLens.Core.Storage;
+using SystemLens.Windows.Native;
+using SystemLens.Windows.Storage;
+
+namespace SystemLens.Windows.Actions;
+
+/// <summary>Moves files and folders to the Recycle Bin, and back.</summary>
+public sealed class RecycleStepHandler(PathGuard guard) : IStepHandler
+{
+    private static readonly StepState Missing = new("missing", "Not there");
+
+    public Type StepType => typeof(RecycleStep);
+
+    /// <summary>Nothing under Windows or installed apps, and never a whole profile or one of its main folders.</summary>
+    public static PathGuard CreateGuard()
+    {
+        static string Folder(Environment.SpecialFolder f) => Environment.GetFolderPath(f);
+        string profile = Folder(Environment.SpecialFolder.UserProfile);
+        return new PathGuard(
+            [
+                Folder(Environment.SpecialFolder.Windows),
+                Folder(Environment.SpecialFolder.ProgramFiles),
+                Folder(Environment.SpecialFolder.ProgramFilesX86),
+                Folder(Environment.SpecialFolder.CommonApplicationData),
+            ],
+            [
+                profile,
+                Path.Combine(Path.GetDirectoryName(profile) ?? "", "Default"),
+                Environment.GetEnvironmentVariable("PUBLIC") ?? "",
+                Folder(Environment.SpecialFolder.LocalApplicationData),
+                Folder(Environment.SpecialFolder.ApplicationData),
+                Path.Combine(Folder(Environment.SpecialFolder.LocalApplicationData), "Temp"),
+                Folder(Environment.SpecialFolder.DesktopDirectory),
+                Folder(Environment.SpecialFolder.MyDocuments),
+                Folder(Environment.SpecialFolder.MyPictures),
+                Folder(Environment.SpecialFolder.MyMusic),
+                Folder(Environment.SpecialFolder.MyVideos),
+                Path.Combine(profile, "Downloads"),
+                Environment.GetEnvironmentVariable("OneDrive") ?? "",
+            ]);
+    }
+
+    public StepState Observe(PlanStep step) => Observe(((RecycleStep)step).Path);
+
+    public static StepState Observe(string path)
+    {
+        var file = new FileInfo(path);
+        if (file.Exists)
+        {
+            return new StepState(
+                string.Create(CultureInfo.InvariantCulture, $"file|{file.Length}|{file.LastWriteTimeUtc.Ticks}"),
+                $"{Format.Bytes(file.Length)}, changed {file.LastWriteTime:d}");
+        }
+
+        if (!Directory.Exists(path))
+        {
+            return Missing;
+        }
+
+        ScanResult scan = new StorageScanner(new WindowsDirectoryReader(), 2).Scan(path, null, CancellationToken.None);
+        long newest = 0;
+        foreach (DirectoryNode node in scan.Root.SelfAndDescendants())
+        {
+            foreach (FileEntry entry in node.Files)
+            {
+                newest = Math.Max(newest, entry.LastWriteUtcTicks);
+            }
+        }
+
+        return new StepState(
+            string.Create(CultureInfo.InvariantCulture, $"folder|{scan.Root.FileCount}|{scan.Root.LogicalBytes}|{newest}|{scan.Root.UnreadableCount}"),
+            $"{Format.Plural(scan.Root.FileCount, "file", "files")}, {Format.Bytes(scan.Root.AllocatedBytes)}");
+    }
+
+    public bool IsSatisfied(PlanStep step, StepState state) => state.Token == Missing.Token;
+
+    public string? Refuse(PlanStep step)
+    {
+        var recycle = (RecycleStep)step;
+        return guard.Check(recycle.Path)
+            ?? FindLink(recycle.Path)
+            ?? (recycle.KeptCopyPath is null ? null : CheckDuplicate(recycle));
+    }
+
+    public string? Execute(PlanStep step, CancellationToken cancellation)
+    {
+        string path = ((RecycleStep)step).Path;
+        string recycled = OnStaThread(() => Shell32.Recycle(path));
+        return JsonSerializer.Serialize(new RestoreInfo(path, recycled));
+    }
+
+    public void Restore(PlanStep step, string restoreData)
+    {
+        RestoreInfo info = JsonSerializer.Deserialize<RestoreInfo>(restoreData) ?? throw new IOException("The record of where the item went is damaged.");
+        string original = ((RecycleStep)step).Path;
+        if (info.OriginalPath != original || guard.Check(original) is not null || !IsRecycledItem(info.RecycledPath))
+        {
+            throw new IOException("The record of where the item went does not match.");
+        }
+
+        if (Path.Exists(original))
+        {
+            throw new IOException("Something else is there now. Move it first, then try again.");
+        }
+
+        if (!Path.Exists(info.RecycledPath))
+        {
+            throw new IOException("It is no longer in the Recycle Bin.");
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(original)!);
+        if (FindLink(Path.GetDirectoryName(original)!) is { } link)
+        {
+            throw new IOException(link);
+        }
+
+        if (Directory.Exists(info.RecycledPath))
+        {
+            Directory.Move(info.RecycledPath, original);
+        }
+        else
+        {
+            File.Move(info.RecycledPath, original);
+        }
+
+        // The bin keeps a small companion record per item. Leaving it would show an entry that cannot be opened.
+        string record = Path.Combine(Path.GetDirectoryName(info.RecycledPath)!, "$I" + Path.GetFileName(info.RecycledPath)[2..]);
+        File.Delete(record);
+    }
+
+    /// <summary>Accepts only "X:\$Recycle.Bin\(user id)\$R(name)", because the path was read back from disk.</summary>
+    internal static bool IsRecycledItem(string path)
+    {
+        string[] parts = path.Split('\\');
+        return parts.Length == 4
+            && parts[0].Length == 2 && char.IsAsciiLetter(parts[0][0]) && parts[0][1] == ':'
+            && parts[1].Equals("$Recycle.Bin", StringComparison.OrdinalIgnoreCase)
+            && parts[2].StartsWith("S-1-", StringComparison.OrdinalIgnoreCase)
+            && parts[3].StartsWith("$R", StringComparison.OrdinalIgnoreCase) && parts[3].Length > 2
+            && !parts[3].Contains("..", StringComparison.Ordinal) && !parts[3].Contains(':', StringComparison.Ordinal) && !parts[3].Contains('/', StringComparison.Ordinal);
+    }
+
+    /// <summary>A link anywhere along the path means the item is really somewhere else, outside what the guard checked.</summary>
+    private static string? FindLink(string path)
+    {
+        for (string? current = path; current is not null; current = Path.GetDirectoryName(current))
+        {
+            // LinkTarget is set for symbolic links and junctions, but not for OneDrive folders.
+            FileSystemInfo info = Directory.Exists(current) ? new DirectoryInfo(current) : new FileInfo(current);
+            if (info.Exists && info.LinkTarget is not null)
+            {
+                return "The path goes through a link (" + current + "), so SystemLens will not move it.";
+            }
+        }
+
+        return null;
+    }
+
+    private static string? CheckDuplicate(RecycleStep step)
+    {
+        if (string.Equals(step.Path, step.KeptCopyPath, StringComparison.OrdinalIgnoreCase))
+        {
+            return "The copy to keep is the same file.";
+        }
+
+        try
+        {
+            return Hash(step.KeptCopyPath!) != step.ContentSha256 ? "The copy you are keeping has changed, so this one was left alone."
+                : Hash(step.Path) != step.ContentSha256 ? "This file no longer matches the copy you are keeping."
+                : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return "The copies could not be compared again: " + ex.Message;
+        }
+    }
+
+    private static string Hash(string path)
+    {
+        using Stream stream = new SharedFileContent().Open(path);
+        return Convert.ToHexString(SHA256.HashData(stream));
+    }
+
+    /// <summary>The shell's file operations require a single-threaded apartment.</summary>
+    private static T OnStaThread<T>(Func<T> work)
+    {
+        T result = default!;
+        ExceptionDispatchInfo? error = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                result = work();
+            }
+#pragma warning disable CA1031 // Rethrown on the calling thread below.
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                error = ExceptionDispatchInfo.Capture(ex);
+            }
+        })
+        { IsBackground = true, Name = "Shell operation" };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        error?.Throw();
+        return result;
+    }
+
+    internal sealed record RestoreInfo(string OriginalPath, string RecycledPath);
+}

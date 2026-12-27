@@ -1,0 +1,341 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Globalization;
+using System.Runtime.InteropServices;
+using SystemLens.Core.Telemetry;
+using SystemLens.Windows.Native;
+
+namespace SystemLens.Windows.Telemetry;
+
+/// <summary>Reads the whole machine with a handful of system calls and no per-process handles. Not thread-safe.</summary>
+public sealed class WindowsTelemetrySource : ITelemetrySource
+{
+    private readonly CounterQuery _counters = new();
+    private readonly Dictionary<(int Id, long Created), (long Cpu, long Io)> _previousProcesses = [];
+    private (long Idle, long Total)? _previousCpu;
+    private (long Received, long Sent)? _previousNetwork;
+    private long _previousTimestamp;
+    private long _previousProcessTimestamp;
+    // Pinned, because the names Windows returns are pointers into this buffer.
+    private byte[] _processBuffer = GC.AllocateUninitializedArray<byte>(1 << 20, pinned: true);
+
+    public SystemSample Read(bool includeProcesses)
+    {
+        long timestamp = Stopwatch.GetTimestamp();
+        double? seconds = _previousTimestamp == 0 ? null : Stopwatch.GetElapsedTime(_previousTimestamp, timestamp).TotalSeconds;
+        _previousTimestamp = timestamp;
+
+        _counters.Collect();
+        (double? gpu, Dictionary<int, double> gpuByProcess) = _counters.Gpu();
+        (double? received, double? sent) = ReadNetwork(seconds);
+        return new SystemSample
+        {
+            At = DateTimeOffset.UtcNow,
+            CpuPercent = ReadCpu(),
+            Memory = ReadMemory(),
+            DiskActivePercent = _counters.DiskIdle() is { } idle ? Math.Clamp(100 - idle, 0, 100) : null,
+            DiskReadBytesPerSecond = _counters.DiskRead(),
+            DiskWriteBytesPerSecond = _counters.DiskWrite(),
+            NetworkReceiveBytesPerSecond = received,
+            NetworkSendBytesPerSecond = sent,
+            GpuPercent = gpu,
+            Processes = includeProcesses ? ReadProcesses(gpuByProcess) : [],
+        };
+    }
+
+    public void Dispose() => _counters.Dispose();
+
+    private double? ReadCpu()
+    {
+        if (!Kernel32.GetSystemTimes(out long idle, out long kernel, out long user))
+        {
+            return null;
+        }
+
+        long total = kernel + user; // Kernel time already includes idle time.
+        (long Idle, long Total)? previous = _previousCpu;
+        _previousCpu = (idle, total);
+        return previous is { } p && total > p.Total
+            ? Math.Clamp(100.0 * (1 - ((idle - p.Idle) / (double)(total - p.Total))), 0, 100)
+            : null;
+    }
+
+    private static MemoryReading ReadMemory()
+    {
+        var info = new Kernel32.PerformanceInformation { Size = (uint)Marshal.SizeOf<Kernel32.PerformanceInformation>() };
+        if (!Kernel32.GetPerformanceInfo(ref info, info.Size))
+        {
+            throw new Win32Exception();
+        }
+
+        long page = (long)info.PageSize;
+        return new MemoryReading((long)info.PhysicalTotal * page, (long)info.PhysicalAvailable * page, (long)info.CommitTotal * page, (long)info.CommitLimit * page, (long)info.SystemCache * page);
+    }
+
+    private (double? Received, double? Sent) ReadNetwork(double? seconds)
+    {
+        if (NetworkCounters.Read() is not { } now)
+        {
+            _previousNetwork = null;
+            return (null, null);
+        }
+
+        (long Received, long Sent)? previous = _previousNetwork;
+        _previousNetwork = now;
+
+        // Totals fall when an adapter is unplugged. That is not negative traffic.
+        return previous is { } p && seconds is > 0 && now.Received >= p.Received && now.Sent >= p.Sent
+            ? ((now.Received - p.Received) / seconds, (now.Sent - p.Sent) / seconds)
+            : (null, null);
+    }
+
+    private unsafe List<ProcessReading> ReadProcesses(Dictionary<int, double> gpuByProcess)
+    {
+        long timestamp = Stopwatch.GetTimestamp();
+        double seconds = _previousProcessTimestamp == 0 ? 0 : Stopwatch.GetElapsedTime(_previousProcessTimestamp, timestamp).TotalSeconds;
+        _previousProcessTimestamp = timestamp;
+        FillProcessBuffer();
+
+        var processes = new List<ProcessReading>(400);
+        var current = new Dictionary<(int, long), (long Cpu, long Io)>(400);
+        double cpuCapacity = seconds * TimeSpan.TicksPerSecond * Environment.ProcessorCount;
+        fixed (byte* start = _processBuffer)
+        {
+            // Offsets follow the 64-bit SYSTEM_PROCESS_INFORMATION. The app ships only for x64 and Arm64.
+            for (byte* p = start; ; p += *(uint*)p)
+            {
+                int id = (int)*(long*)(p + 80);
+                long created = *(long*)(p + 32);
+                long cpu = *(long*)(p + 40) + *(long*)(p + 48);
+                long io = *(long*)(p + 232) + *(long*)(p + 240);
+                current[(id, created)] = (cpu, io);
+                double cpuPercent = 0;
+                double ioRate = 0;
+                if (seconds > 0 && _previousProcesses.TryGetValue((id, created), out (long Cpu, long Io) before))
+                {
+                    cpuPercent = Math.Clamp(100.0 * (cpu - before.Cpu) / cpuCapacity, 0, 100);
+                    ioRate = Math.Max(0, io - before.Io) / seconds;
+                }
+
+                processes.Add(new ProcessReading(
+                    id,
+                    (int)*(long*)(p + 88),
+                    ProcessName(id, p),
+                    created > 0 ? DateTimeOffset.FromFileTime(created) : null,
+                    cpuPercent,
+                    *(long*)(p + 8),
+                    *(long*)(p + 200),
+                    ioRate,
+                    gpuByProcess.GetValueOrDefault(id),
+                    (int)*(uint*)(p + 4),
+                    (int)*(uint*)(p + 96)));
+
+                if (*(uint*)p == 0)
+                {
+                    break;
+                }
+            }
+        }
+
+        _previousProcesses.Clear();
+        foreach (((int, long) key, (long, long) value) in current)
+        {
+            _previousProcesses[key] = value;
+        }
+
+        return processes;
+    }
+
+    private static unsafe string ProcessName(int id, byte* process)
+    {
+        ushort bytes = *(ushort*)(process + 56);
+        char* name = *(char**)(process + 64);
+        return id == 0 ? "Idle"
+            : name is null || bytes == 0 ? "System process " + id.ToString(CultureInfo.InvariantCulture)
+            : new string(name, 0, bytes / sizeof(char));
+    }
+
+    private unsafe void FillProcessBuffer()
+    {
+        while (true)
+        {
+            uint needed;
+            int status;
+            fixed (byte* buffer = _processBuffer)
+            {
+                status = Ntdll.NtQuerySystemInformation(Ntdll.SystemProcessInformation, buffer, (uint)_processBuffer.Length, out needed);
+            }
+
+            if (status == 0)
+            {
+                return;
+            }
+
+            if (status != Ntdll.StatusInfoLengthMismatch)
+            {
+                throw new InvalidOperationException("Windows did not return the process list (0x" + status.ToString("X8", CultureInfo.InvariantCulture) + ").");
+            }
+
+            _processBuffer = GC.AllocateUninitializedArray<byte>((int)needed + (256 * 1024), pinned: true);
+        }
+    }
+}
+
+internal static class NetworkCounters
+{
+    private const int RowSize = 1352;
+    private const byte HardwareInterface = 1;
+
+    /// <summary>Totals over connected physical adapters. Offsets follow MIB_IF_ROW2.</summary>
+    public static unsafe (long Received, long Sent)? Read()
+    {
+        if (IpHelper.GetIfTable2(out byte* table) != 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            uint count = *(uint*)table;
+            long received = 0;
+            long sent = 0;
+            for (uint i = 0; i < count; i++)
+            {
+                byte* row = table + 8 + (i * RowSize);
+                bool isUp = *(uint*)(row + 1156) == 1;
+                if (isUp && (row[1152] & HardwareInterface) != 0)
+                {
+                    received += *(long*)(row + 1208);
+                    sent += *(long*)(row + 1280);
+                }
+            }
+
+            return (received, sent);
+        }
+        finally
+        {
+            IpHelper.FreeMibTable(table);
+        }
+    }
+}
+
+/// <summary>Windows performance counters, added by their English names so they work in every display language.</summary>
+internal sealed class CounterQuery : IDisposable
+{
+    private readonly nint _query;
+    private readonly nint _diskIdle;
+    private readonly nint _diskRead;
+    private readonly nint _diskWrite;
+    private readonly nint _gpu;
+    private byte[] _buffer = new byte[128 * 1024];
+
+    public CounterQuery()
+    {
+        if (Pdh.OpenQuery(0, 0, out _query) != 0)
+        {
+            return;
+        }
+
+        _diskIdle = Add(@"\PhysicalDisk(_Total)\% Idle Time");
+        _diskRead = Add(@"\PhysicalDisk(_Total)\Disk Read Bytes/sec");
+        _diskWrite = Add(@"\PhysicalDisk(_Total)\Disk Write Bytes/sec");
+        _gpu = Add(@"\GPU Engine(*)\Utilization Percentage");
+    }
+
+    public void Collect()
+    {
+        if (_query != 0)
+        {
+            _ = Pdh.Collect(_query);
+        }
+    }
+
+    public double? DiskIdle() => Value(_diskIdle);
+    public double? DiskRead() => Value(_diskRead);
+    public double? DiskWrite() => Value(_diskWrite);
+
+    /// <summary>Overall use is the busiest single engine, because engines work side by side.</summary>
+    public unsafe (double? Busiest, Dictionary<int, double> ByProcess) Gpu()
+    {
+        var byProcess = new Dictionary<int, double>();
+        if (_gpu == 0)
+        {
+            return (null, byProcess);
+        }
+
+        uint bytes = (uint)_buffer.Length;
+        uint count;
+        uint status;
+        fixed (byte* start = _buffer)
+        {
+            status = Pdh.GetArray(_gpu, Pdh.FormatDouble | Pdh.NoCap100, ref bytes, out count, start);
+        }
+
+        if (status == Pdh.MoreData)
+        {
+            _buffer = new byte[bytes + (32 * 1024)];
+            bytes = (uint)_buffer.Length;
+            fixed (byte* start = _buffer)
+            {
+                status = Pdh.GetArray(_gpu, Pdh.FormatDouble | Pdh.NoCap100, ref bytes, out count, start);
+            }
+        }
+
+        if (status != 0)
+        {
+            return (null, byProcess);
+        }
+
+        var byEngine = new Dictionary<string, double>();
+        fixed (byte* start = _buffer)
+        {
+            var items = (Pdh.CounterItem*)start;
+            for (uint i = 0; i < count; i++)
+            {
+                double value = items[i].Value.Value;
+                if (items[i].Value.Status > 1 || value <= 0 || !TryParseInstance(new string(items[i].Name), out int process, out string engine))
+                {
+                    continue;
+                }
+
+                byEngine[engine] = byEngine.GetValueOrDefault(engine) + value;
+                byProcess[process] = Math.Max(byProcess.GetValueOrDefault(process), Math.Min(100, value));
+            }
+        }
+
+        return (byEngine.Count == 0 ? 0 : Math.Min(100, byEngine.Values.Max()), byProcess);
+    }
+
+    /// <summary>Instance names look like "pid_1234_luid_0x0_0xD1F5_phys_0_eng_3_engtype_3D".</summary>
+    internal static bool TryParseInstance(string name, out int process, out string engine)
+    {
+        process = 0;
+        engine = "";
+        if (!name.StartsWith("pid_", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        int end = name.IndexOf('_', 4);
+        if (end < 0 || !int.TryParse(name.AsSpan(4, end - 4), NumberStyles.None, CultureInfo.InvariantCulture, out process))
+        {
+            return false;
+        }
+
+        engine = name[(end + 1)..];
+        return true;
+    }
+
+    public void Dispose()
+    {
+        if (_query != 0)
+        {
+            _ = Pdh.CloseQuery(_query);
+        }
+    }
+
+    private nint Add(string path) => Pdh.AddEnglishCounter(_query, path, 0, out nint counter) == 0 ? counter : 0;
+
+    private static double? Value(nint counter) =>
+        counter != 0 && Pdh.GetValue(counter, Pdh.FormatDouble, 0, out Pdh.CounterValue value) == 0 && value.Status <= 1 ? value.Value : null;
+}
