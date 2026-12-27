@@ -233,6 +233,98 @@ public class FlowTests
     });
 
     [Fact]
+    public Task A_list_of_apps_is_chosen_and_saved() => Ui.WithDemo(async (shell, services) =>
+    {
+        AppListsViewModel lists = shell.Pages.OfType<AppsViewModel>().Single().Lists;
+        await lists.ChooseAppsAsync();
+        Assert.Equal(ListPhase.Ready, lists.Phase);
+        Assert.StartsWith("WinGet knows 8 of the 11 apps", lists.Summary, StringComparison.Ordinal);
+        Assert.True(lists.AllChosen);
+        ListRow[] unknown = [.. lists.Rows.Where(r => !r.CanChoose)];
+        Assert.Equal(["Star Courier", "Calculator", "Music"], unknown.Select(r => r.Name));
+        Assert.Equal(unknown, lists.Rows.TakeLast(3));
+        Assert.All(unknown, r => Assert.Contains("cannot go in the list", r.Detail));
+
+        lists.AllChosen = false;
+        Assert.DoesNotContain(lists.Rows, r => r.IsChosen);
+        await lists.FinishAsync(); // Nothing is chosen, so nothing is saved.
+        Assert.Null(shell.Notice);
+        lists.AllChosen = true;
+        Assert.DoesNotContain(unknown, r => r.IsChosen);
+        lists.Rows.Single(r => r.Name == "Chat").IsChosen = false;
+        Assert.Null(lists.AllChosen);
+        await lists.FinishAsync();
+        Assert.StartsWith("Saved 7 apps to Apps ", shell.Notice, StringComparison.Ordinal);
+
+        string file = Assert.Single(System.IO.Directory.GetFiles(services.DataFolder, "Apps *.json"));
+        SystemLens.Core.Apps.AppList list = SystemLens.Core.Apps.AppListFile.Load(file);
+        Assert.Equal(7, list.PackageIds.Count);
+        Assert.DoesNotContain("ExampleSocial.Chat", list.PackageIds);
+        Assert.Empty(services.History.Recent(5));
+    });
+
+    [Fact]
+    public Task A_list_from_another_pc_is_compared_reviewed_and_installed() => Ui.WithDemo(async (shell, services) =>
+    {
+        AppsViewModel apps = shell.Pages.OfType<AppsViewModel>().Single();
+        AppListsViewModel lists = apps.Lists;
+        await lists.OpenAsync();
+        Assert.Contains("4 can be installed, 2 already here, 4 cannot be installed", lists.Summary);
+        Assert.Equal(["Note Taker", "Notebook", "Video Player", "Voice Notes"], lists.Rows.Where(r => r.IsChosen).Select(r => r.Name));
+        Assert.All(lists.Rows.Where(r => !r.CanChoose), r => Assert.NotEmpty(r.Detail));
+        lists.Rows.Single(r => r.Name == "Notebook").IsChosen = false;
+
+        await lists.FinishAsync();
+        PlanDialogViewModel review = shell.Dialog!;
+        Assert.Equal(3, review.Steps.Count);
+        Assert.Empty(review.LeftOut);
+        Assert.Empty(services.History.Recent(5));
+        await review.ConfirmAsync();
+        review.Cancel();
+
+        Assert.Contains("1 can be installed, 5 already here", lists.Summary);
+        ListRow added = lists.Rows.Single(r => r.Name == "Voice Notes");
+        Assert.Equal(("Already here", false, false), (added.Status, added.CanChoose, added.IsChosen));
+        Assert.False(lists.CanFinish);
+        await Ui.Until(() => apps.Rows.Any(r => r.Name == "Voice Notes"));
+    });
+
+    [Fact]
+    public Task A_file_that_is_no_list_says_so_and_stopping_returns_to_the_start() => Ui.WithDemo(async (shell, services) =>
+    {
+        string file = System.IO.Path.Combine(services.DataFolder, "holiday.json");
+        System.IO.File.WriteAllText(file, "{ \"photos\": 3 }");
+        var lists = new AppListsViewModel(shell, services.With(new FixedPlace(file)), () => { });
+        await lists.OpenAsync();
+        Assert.Equal(ListPhase.Ask, lists.Phase);
+        Assert.Contains("not an app list", lists.Problem);
+
+        lists = new AppListsViewModel(shell, services.With(new FixedPlace(System.IO.Path.Combine(file, "missing", "Apps.json"))), () => { });
+        await lists.ChooseAppsAsync();
+        await lists.FinishAsync();
+        Assert.StartsWith("The list was not saved.", lists.Problem, StringComparison.Ordinal);
+        Assert.Equal(ListPhase.Ready, lists.Phase); // The choices are still there for another try.
+
+        lists = shell.Pages.OfType<AppsViewModel>().Single().Lists;
+        Task open = lists.OpenAsync();
+        Assert.Equal(ListPhase.Reading, lists.Phase);
+        lists.Stop();
+        await open;
+        Assert.Equal(ListPhase.Ask, lists.Phase);
+        Assert.Empty(lists.Rows);
+
+        lists = new AppListsViewModel(shell, services.With(new FixedPlace(null)), () => { });
+        await lists.OpenAsync();
+        Assert.Equal((ListPhase.Ask, ""), (lists.Phase, lists.Problem));
+    });
+
+    private sealed class FixedPlace(string? path) : IListPlaces
+    {
+        public string? ChooseNew(string suggestedName) => path;
+        public string? ChooseExisting() => path;
+    }
+
+    [Fact]
     public Task Only_the_app_that_is_still_selected_shows_its_details() => Ui.WithDemo(async (shell, _) =>
     {
         FindAppsViewModel find = shell.Pages.OfType<AppsViewModel>().Single().Find;

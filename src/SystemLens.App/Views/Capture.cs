@@ -155,6 +155,18 @@ internal static class Capture
                 await apps.Find.ReviewAsync();
                 await Shoot("find-review" + suffix, 1280, 820);
                 shell.Dialog!.Cancel();
+                apps.Tab = AppsTab.Lists;
+                apps.Lists.Close();
+                await Shoot("lists-ask" + suffix, 1280, 820);
+                await apps.Lists.ChooseAppsAsync();
+                apps.Lists.Current = apps.Lists.Rows[^3];
+                await Shoot("lists-save" + suffix, 1280, 820);
+                await apps.Lists.OpenAsync();
+                apps.Lists.Current = apps.Lists.Rows[0];
+                await Shoot("lists-open" + suffix, 1280, 820);
+                await apps.Lists.FinishAsync();
+                await Shoot("lists-review" + suffix, 1280, 820);
+                shell.Dialog!.Cancel();
                 apps.Tab = AppsTab.Installed;
             }
         }
@@ -189,6 +201,14 @@ internal static class Capture
                 await Shoot(label + "-updates", width, height, scale);
                 apps.Tab = AppsTab.Find;
                 await Shoot(label + "-find", width, height, scale);
+                apps.Tab = AppsTab.Lists;
+                await Shoot(label + "-lists-open", width, height, scale);
+                await apps.Lists.ChooseAppsAsync();
+                await Shoot(label + "-lists-save", width, height, scale);
+                apps.Lists.Close();
+                await Shoot(label + "-lists-ask", width, height, scale);
+                await apps.Lists.OpenAsync();
+                apps.Lists.Current = apps.Lists.Rows[4];
                 apps.Tab = AppsTab.Installed;
                 shell.Settings.AskClear();
             }

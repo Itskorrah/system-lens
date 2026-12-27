@@ -359,6 +359,16 @@
       "technical": "The part of the package name before the first dot usually stands for the publisher. Submissions are scanned with several antivirus programs, and moderators review them as well. WinGet compares each download with the SHA-256 hash in the catalogue. That proves the file is the one that was submitted, not that the app is good. WinGet also installs other packages, and turns on Windows features, that the app lists as required.",
       "sources": [{ "title": "Submit your manifest to the repository", "url": "https://learn.microsoft.com/windows/package-manager/package/repository" }, { "title": "The install command", "url": "https://learn.microsoft.com/windows/package-manager/winget/install" }],
       "related": ["app-updates", "installed-apps", "startup-apps"]
+    },
+    {
+      "id": "app-lists",
+      "title": "App lists",
+      "summary": "An app list is a small file with the package names of apps. It saves you from finding each app again on a new PC.",
+      "normal": "Some apps are always missing from a list. WinGet does not know every app, and it cannot tell which Store apps you chose yourself. A list installs the current version of each app, not the one you had. Your settings, files, accounts and licence keys do not move with it.",
+      "options": ["Leave out apps you no longer use. A new PC is a good moment for that.", "Copy your own files and settings separately, and write down licence keys before you give the old PC away.", "Open only lists from people you trust, and look at the publisher of each app in the review."],
+      "technical": "The file uses the format of \"winget export\", so \"winget import\" can read it too. From a file that you open, SystemLens takes package names only and checks their form. Names, publishers, versions and licences come from the catalogue. Versions, sources and installer options in the file are ignored. A list can hold up to 1,000 apps and 1 MB. WinGet matches installed apps to its catalogue by name, publisher and identifiers, so now and then it misses one or picks a related package.",
+      "sources": [{ "title": "The export command", "url": "https://learn.microsoft.com/windows/package-manager/winget/export" }, { "title": "The import command", "url": "https://learn.microsoft.com/windows/package-manager/winget/import" }],
+      "related": ["new-apps", "app-updates", "installed-apps"]
     }
   ]
 }

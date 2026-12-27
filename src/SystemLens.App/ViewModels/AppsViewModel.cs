@@ -9,7 +9,7 @@ using SystemLens.Core.Machine;
 
 namespace SystemLens.App.ViewModels;
 
-public enum AppsTab { Installed, Updates, Find }
+public enum AppsTab { Installed, Updates, Find, Lists }
 
 public enum UpdatesPhase { Ask, Checking, Ready }
 
@@ -56,6 +56,7 @@ public sealed partial class AppsViewModel : PageViewModel
         _shell = shell;
         _services = services;
         Find = new FindAppsViewModel(shell, services, () => _ = ReloadAsync());
+        Lists = new AppListsViewModel(shell, services, () => _ = ReloadAsync());
         shell.State.Changed += (_, _) =>
         {
             _outdated = true;
@@ -64,6 +65,7 @@ public sealed partial class AppsViewModel : PageViewModel
     }
 
     public FindAppsViewModel Find { get; }
+    public AppListsViewModel Lists { get; }
 
     [ObservableProperty]
     public partial AppsTab Tab { get; set; }
