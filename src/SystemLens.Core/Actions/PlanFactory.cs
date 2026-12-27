@@ -154,7 +154,7 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
                 SideEffects =
                 [
                     "WinGet downloads each installer and checks it against the fingerprint in its catalogue.",
-                    "If an app needs another package, such as a Microsoft runtime, WinGet installs that too. It is not listed here, and it stays even if you stop.",
+                    "If an app needs another package or a Windows feature, WinGet adds that too. It is not listed here, and it stays even if you stop.",
                     "Installers run without asking questions, so their usual choices apply. An app may add shortcuts, start when you sign in or update itself.",
                     "Each publisher licenses its app to you under the licence shown above. SystemLens has no part in that.",
                 ],
