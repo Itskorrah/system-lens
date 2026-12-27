@@ -75,6 +75,16 @@ internal sealed class DemoDisk : IDirectoryReader, IFileContent
         File(Profile + @"\Desktop\Install\PhotoStudio-Setup.exe", 310 * MB, 120);
         File(Profile + @"\Downloads\holiday-photos.zip", (long)(3.1 * GB), 75);
         Many(@"D:\Archive", "backup-{0:00}.7z", 12, 659 * GB);
+        foreach ((string project, int age) in new[] { ("shop-app", 4), ("ml-notes", 21), ("inventory", 34), ("old-portfolio", 610), ("recipes", 19), ("trip-planner", 88) })
+        {
+            File($@"{Profile}\source\{project}\.git\HEAD", MB / 256, age);
+        }
+
+        File(Profile + @"\source\shop-app\package-lock.json", MB / 2, 9);
+        File(Profile + @"\source\old-portfolio\package-lock.json", MB / 4, 610);
+        File(Profile + @"\source\recipes\requirements.txt", MB / 256, 19);
+        File(Profile + @"\source\trip-planner\pnpm-lock.yaml", MB / 4, 88);
+        Many(Profile + @"\.nuget\packages\library", "{0:x8}.dll", 80, 2.7 * GB);
     }
 
     public void Hide(string path, bool hidden)

@@ -150,6 +150,8 @@ public static class DeveloperStorage
         return name.Contains('.', StringComparison.Ordinal) ? name[(name.IndexOf('.', StringComparison.Ordinal) + 1)..] : "Linux (WSL)";
     }
 
+    internal static bool BelongsToPrograms(string name) => NotProjects.Contains(name);
+
     /// <summary>Tools keep plug-ins and shared data in folders that start with a dot.</summary>
-    private static bool IsNotProject(string name) => NotProjects.Contains(name) || (name.Length > 1 && name[0] == '.');
+    internal static bool IsNotProject(string name) => BelongsToPrograms(name) || (name.Length > 1 && name[0] == '.');
 }

@@ -31,7 +31,8 @@
     {
       "id": "npm-cache",
       "title": "npm download cache",
-      "paths": ["{LocalAppData}\\npm-cache\\_cacache"],
+      "paths": ["{NpmCache}\\_cacache"],
+      "projectFiles": ["package-lock.json", "npm-shrinkwrap.json", "node_modules/.package-lock.json"],
       "what": "Every package npm has downloaded, kept so later installs are faster and work offline.",
       "consequence": "Projects keep working. The next install downloads packages again.",
       "disposal": "Guidance",
@@ -40,7 +41,8 @@
     {
       "id": "pip-cache",
       "title": "pip download cache",
-      "paths": ["{LocalAppData}\\pip\\cache"],
+      "paths": ["{PipCache}"],
+      "projectFiles": ["requirements.txt"],
       "what": "Python packages pip has downloaded or built, kept to speed up later installs.",
       "consequence": "Existing Python environments keep working. The next install downloads packages again.",
       "disposal": "Guidance",
@@ -49,11 +51,92 @@
     {
       "id": "nuget-packages",
       "title": "NuGet packages",
-      "paths": ["{UserProfile}\\.nuget\\packages"],
+      "paths": ["{NuGetPackages}"],
+      "projectFiles": ["*.csproj", "*.fsproj", "*.vbproj"],
       "what": ".NET packages your projects build against. This is a shared library folder, not only a cache.",
       "consequence": "Builds fail until the packages are restored, which needs an internet connection.",
       "disposal": "Guidance",
       "guidance": "Run \"dotnet nuget locals global-packages --clear\" in a terminal, then restore each project you still use."
+    },
+    {
+      "id": "pnpm-store",
+      "title": "pnpm store",
+      "paths": ["{LocalAppData}\\pnpm\\store"],
+      "projectFiles": ["pnpm-lock.yaml"],
+      "what": "Every package pnpm has downloaded, kept once and shared by all projects. The files in a project are usually the same data under a second name, so clearing the store alone frees less than its size.",
+      "consequence": "Projects keep working. The next install downloads packages again.",
+      "disposal": "Guidance",
+      "guidance": "Run \"pnpm store prune\" in a terminal. It removes only packages that no project uses any more."
+    },
+    {
+      "id": "yarn-cache",
+      "title": "Yarn cache",
+      "paths": ["{YarnCache}", "{LocalAppData}\\Yarn\\Berry\\cache"],
+      "projectFiles": ["yarn.lock"],
+      "what": "Packages Yarn has downloaded, kept so later installs are faster.",
+      "consequence": "Projects keep working. The next install downloads packages again.",
+      "disposal": "Guidance",
+      "guidance": "Run \"yarn cache clean\" in a terminal. From version 2 on, add \"--mirror\" to clear the cache that all projects share."
+    },
+    {
+      "id": "bun-cache",
+      "title": "Bun cache",
+      "paths": ["{BunCache}"],
+      "projectFiles": ["bun.lock", "bun.lockb"],
+      "what": "Packages Bun has downloaded. The files in a project can be the same data under a second name, so clearing the cache alone can free less than its size.",
+      "consequence": "Projects keep working. The next install downloads packages again.",
+      "disposal": "Guidance",
+      "guidance": "Run \"bun pm cache rm\" in a terminal."
+    },
+    {
+      "id": "uv-cache",
+      "title": "uv cache",
+      "paths": ["{UvCache}"],
+      "projectFiles": ["uv.lock"],
+      "what": "Python packages and versions that uv has downloaded or built. An environment can share files with it, so clearing the cache alone can free less than its size.",
+      "consequence": "Existing environments keep working. The next install downloads or builds packages again.",
+      "disposal": "Guidance",
+      "guidance": "Run \"uv cache prune\" in a terminal to remove what is no longer used, or \"uv cache clean\" to remove everything. Never remove single files from it yourself."
+    },
+    {
+      "id": "cargo-registry",
+      "title": "Cargo packages",
+      "paths": ["{CargoHome}\\registry"],
+      "projectFiles": ["Cargo.toml"],
+      "what": "Rust packages Cargo has downloaded, both packed and unpacked for building.",
+      "consequence": "The next build downloads them again and does not work without the internet.",
+      "disposal": "Guidance",
+      "guidance": "Cargo has no command that empties it. While no build is running you can remove the registry folder in File Explorer, and Cargo makes it again."
+    },
+    {
+      "id": "gradle-caches",
+      "title": "Gradle caches",
+      "paths": ["{GradleHome}\\caches"],
+      "projectFiles": ["build.gradle", "build.gradle.kts"],
+      "what": "Packages Gradle has downloaded, and results of earlier builds. Gradle removes what has not been used for a while by itself.",
+      "consequence": "The next build downloads packages again, takes much longer and does not work without the internet.",
+      "disposal": "Guidance",
+      "guidance": "Run \"gradle --stop\" in a terminal, then remove the caches folder in File Explorer."
+    },
+    {
+      "id": "maven-repository",
+      "title": "Maven local repository",
+      "paths": ["{UserProfile}\\.m2\\repository"],
+      "projectFiles": ["pom.xml"],
+      "what": "Java packages Maven has downloaded, together with packages you built and installed on this PC yourself.",
+      "consequence": "Downloaded packages come back with the next build. Packages you installed yourself, for example with \"mvn install\", are gone until you build them again.",
+      "disposal": "Guidance",
+      "guidance": "Check first whether you install packages of your own. Then remove only the folders you no longer need in File Explorer."
+    },
+    {
+      "id": "go-modules",
+      "title": "Go modules",
+      "paths": ["{GoModules}"],
+      "projectFiles": ["go.mod"],
+      "what": "The source of every Go module your projects have used, kept for all of them together.",
+      "consequence": "The next build downloads modules again and does not work without the internet.",
+      "disposal": "Guidance",
+      "guidance": "Run \"go clean -modcache\" in a terminal."
     },
     {
       "id": "previous-windows",

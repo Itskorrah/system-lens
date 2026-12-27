@@ -10,6 +10,8 @@ dotnet test
 | `SystemLens.Windows.Tests` | The real Windows calls. Reads this PC, and writes only inside its own temporary folder |
 | `SystemLens.App.Tests` | View models and every screen, on the demo PC. Fails on binding errors, controls without an accessible name and low contrast |
 
+The repository tests need Git, version 2.45 or later, on the `PATH`. They make their own repositories in a temporary folder and give Git its own settings, so yours are neither used nor changed. Some build random repositories and compare every answer with Git. Set `SYSTEMLENS_TEST_SEED` to a number to try others.
+
 ## Tests that change a real system
 
 Some behaviour can only be proven by doing it: moving a file to the real Recycle Bin and back, meeting a locked file, and switching a real registry value. Those tests use `[DisposableMachineFact]`. They are skipped unless `SYSTEMLENS_DISPOSABLE_MACHINE=1` is set, and the CI workflow sets it on GitHub's temporary machines.

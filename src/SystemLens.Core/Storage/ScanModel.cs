@@ -120,7 +120,20 @@ public sealed record ScanResult(DirectoryNode Root, DateTimeOffset StartedAt, Ti
 }
 
 /// <summary>What the platform reports about one directory entry, before any interpretation.</summary>
-public readonly record struct RawEntry(string Name, bool IsDirectory, FileAttributes Attributes, uint ReparseTag, long LogicalBytes, long AllocatedBytes, long LastWriteUtcTicks, ulong FileId, long TouchedUtcTicks = 0);
+public readonly record struct RawEntry(string Name, bool IsDirectory, FileAttributes Attributes, uint ReparseTag, long LogicalBytes, long AllocatedBytes, long LastWriteUtcTicks, ulong FileId, long TouchedUtcTicks = 0)
+{
+    // Windows attribute bits that .NET does not name.
+    private const FileAttributes RecallOnOpen = (FileAttributes)0x0004_0000;
+    private const FileAttributes RecallOnDataAccess = (FileAttributes)0x0040_0000;
+
+    // Set on reparse tags that stand for another path: symbolic links and junctions. Cloud folders are not surrogates.
+    private const uint NameSurrogate = 0x2000_0000;
+
+    public bool IsLink => (Attributes & FileAttributes.ReparsePoint) != 0 && (ReparseTag & NameSurrogate) != 0;
+
+    /// <summary>Listing the folder or reading the file would download it.</summary>
+    public bool IsOnlineOnly => (Attributes & (IsDirectory ? RecallOnOpen : RecallOnDataAccess | RecallOnOpen | FileAttributes.Offline)) != 0;
+}
 
 public interface IDirectoryReader
 {

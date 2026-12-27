@@ -20,6 +20,8 @@ References only point downward. Core defines interfaces such as `IDirectoryReade
 
 **Scanning.** `StorageScanner` walks folders in parallel through `IDirectoryReader`, then adds up totals in one ordered pass so the result does not depend on timing. The Windows reader uses `GetFileInformationByHandleEx`, which returns names, sizes, allocation and file IDs in batches without opening files. That is how hard links are counted once without administrator rights. Links and junctions are listed but not followed. See [ADR 3](adr/0003-scan-through-documented-apis.md).
 
+**Repositories and caches.** `RepositoryFinder` picks folders with a `.git` from a finished scan. `RepositoryReader` reads each one through `PlainFiles`, which reaches a file only by way of folder listings and so never follows a link or opens an online-only file. `GitObjects` reads loose objects and packs, `GitHistory` walks commits, and `WorkingFolder` compares the index with the disk. Each answer is a `Tally`: a count, a lowest count with a reason, or unknown with a reason. No Git program is involved. See [ADR 6](adr/0006-read-git-repositories-as-files.md). `PackageCaches` measures the caches in `cleanup-catalog.json` and sets them beside projects that hold one of the tool's files. Both start only when their view opens.
+
 **Changes.** See the [safety model](SAFETY_MODEL.md). `PlanFactory` observes the current state and builds an `ActionPlan`. The user approves that exact plan. `ActionExecutor` runs it through the `IStepHandler` for each step type.
 
 **Explanations.** `KnowledgeBase` loads topics from `topics.json`. Lines for "On this PC" contain placeholders such as `{memory.inUse}`. A line appears only when every value in it is known.

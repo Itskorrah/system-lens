@@ -7,3 +7,4 @@ Each record explains one decision that would be costly to reverse. Add a new rec
 3. [Scan through documented APIs](0003-scan-through-documented-apis.md)
 4. [Keep history in local SQLite](0004-local-sqlite-history.md)
 5. [App lists use the WinGet format](0005-app-lists-use-the-winget-format.md)
+6. [Read Git repositories as files](0006-read-git-repositories-as-files.md)

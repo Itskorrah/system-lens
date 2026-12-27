@@ -38,6 +38,25 @@ internal static class Capture
             Save(window.Root, Path.Combine(folder, name + ".png"), width, height, scale);
         }
 
+        async Task ShootDeveloper(string before, string after, double width, double height, double scale)
+        {
+            storage.Tab = StorageTab.Developer;
+            foreach (DeveloperView view in new[] { DeveloperView.Repositories, DeveloperView.Caches })
+            {
+                storage.DeveloperView = view;
+                while (storage.Repositories.IsReading || storage.Caches.IsReading)
+                {
+                    await Task.Delay(50);
+                }
+
+                storage.Repositories.Current = view == DeveloperView.Repositories ? storage.Repositories.Rows.FirstOrDefault(r => r.Name == "shop-app") : null;
+                storage.Caches.Current = view == DeveloperView.Caches ? storage.Caches.Rows.FirstOrDefault(r => r.Projects > 1) : null;
+                await Shoot($"{before}developer-{view.ToString().ToLowerInvariant()}{after}", width, height, scale);
+            }
+
+            storage.DeveloperView = DeveloperView.Folders;
+        }
+
         foreach (ThemeChoice theme in new[] { ThemeChoice.Light, ThemeChoice.Dark })
         {
             string suffix = theme == ThemeChoice.Light ? "-light" : "-dark";
@@ -76,6 +95,7 @@ internal static class Capture
                 await Shoot("storage-" + tab.ToString().ToLowerInvariant() + suffix, 1280, 820);
             }
 
+            await ShootDeveloper("storage-", suffix, 1280, 820, 1);
             storage.Tab = StorageTab.Map;
             shell.SelectedPage = shell.Pages[0];
             shell.Explain.Open("memory");
@@ -186,6 +206,7 @@ internal static class Capture
                 storage.Tab = StorageTab.Developer;
                 storage.DeveloperSelection = [.. storage.DeveloperRows.Take(1)];
                 await Shoot(label + "-developer", width, height, scale);
+                await ShootDeveloper(label + "-", "", width, height, scale);
                 storage.Tab = StorageTab.Map;
                 storage.Selection = [(Demo.DemoDisk.Profile + @"\Videos\Edits", true, 63L << 30)];
                 await Shoot(label + "-selection", width, height, scale);

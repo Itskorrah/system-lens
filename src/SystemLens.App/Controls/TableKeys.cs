@@ -46,6 +46,21 @@ internal static class TableKeys
             }
         });
 
+    /// <summary>Selecting a row shows its explanation below, which makes the table shorter. The row must not slip out of sight then.</summary>
+    public static void KeepSelectionInView(DataGrid table) => table.SizeChanged += (_, e) =>
+    {
+        if (e.HeightChanged)
+        {
+            table.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+            {
+                if (table.SelectedItem is { } row && table.IsVisible)
+                {
+                    table.ScrollIntoView(row);
+                }
+            });
+        }
+    };
+
     internal static void OnKey(object sender, KeyEventArgs e)
     {
         var table = (DataGrid)sender;

@@ -7,6 +7,7 @@ using SystemLens.Core.Diagnostics;
 using SystemLens.Core.History;
 using SystemLens.Core.Knowledge;
 using SystemLens.Core.Machine;
+using SystemLens.Core.Repositories;
 using SystemLens.Core.Storage;
 using SystemLens.Core.Telemetry;
 using SystemLens.Windows.Actions;
@@ -70,6 +71,7 @@ public sealed class AppServices : IDisposable
     public required IMachineData Machine { get; init; }
     public required IDirectoryReader Directories { get; init; }
     public required IFileContent Content { get; init; }
+    public required IRepositoryReader Repositories { get; init; }
     public required IAppSource AppSource { get; init; }
     public required IListPlaces ListPlaces { get; init; }
     public required IReadOnlyDictionary<string, string> KnownFolders { get; init; }
@@ -95,6 +97,7 @@ public sealed class AppServices : IDisposable
         Machine = machine,
         Directories = Directories,
         Content = Content,
+        Repositories = Repositories,
         AppSource = AppSource,
         ListPlaces = places,
         KnownFolders = KnownFolders,
@@ -113,14 +116,17 @@ public sealed class AppServices : IDisposable
         history.Prune(DateTimeOffset.UtcNow);
         var approvals = new RegistryStartupApprovals();
         var apps = new WinGetSource();
+        var directories = new WindowsDirectoryReader();
+        var content = new SharedFileContent();
         IStepHandler[] handlers = [new RecycleStepHandler(RecycleStepHandler.CreateGuard()), new MoveStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new StartupStepHandler(approvals), new UpdateStepHandler(apps), new InstallStepHandler(apps)];
         return new AppServices
         {
             IsDemo = false,
             DataFolder = folder,
             Machine = new WindowsMachineData(approvals),
-            Directories = new WindowsDirectoryReader(),
-            Content = new SharedFileContent(),
+            Directories = directories,
+            Content = content,
+            Repositories = new RepositoryReader(directories, content, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
             AppSource = apps,
             ListPlaces = new ListDialogs(),
             KnownFolders = Windows.Storage.KnownFolders.ForCatalog(),

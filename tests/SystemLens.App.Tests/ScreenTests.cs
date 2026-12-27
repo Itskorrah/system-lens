@@ -210,6 +210,17 @@ public partial class ScreenTests
                 await Check("storage " + tab);
             }
 
+            shell.Storage.Tab = StorageTab.Developer;
+            shell.Storage.DeveloperView = DeveloperView.Repositories;
+            await Ui.Until(() => shell.Storage.Repositories.Rows.Count > 0);
+            shell.Storage.Repositories.Current = shell.Storage.Repositories.Rows[0];
+            await Check("repositories");
+            shell.Storage.DeveloperView = DeveloperView.Caches;
+            await Ui.Until(() => shell.Storage.Caches.Rows.Count > 0);
+            shell.Storage.Caches.Current = shell.Storage.Caches.Rows[0];
+            await Check("package caches");
+            shell.Storage.Tab = StorageTab.Cleanup;
+
             shell.Storage.CleanupRows.First(r => r.CanRecycle).IsSelected = true;
             await shell.Storage.ReviewCleanupAsync();
             await Check("review");

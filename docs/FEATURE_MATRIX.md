@@ -19,6 +19,8 @@ What each word means:
 | Findings | Verified | 11 rules, each tested for reporting and for staying quiet. |
 | Storage scan, map and largest files | Verified | Tested with hard links, junctions, denied folders, long paths and online-only files. |
 | Developer folders and virtual disks | Partly verified | Node, .NET, Rust, Maven, Gradle and Python projects, plus Docker and WSL disks. Recognised by project files, tested with made-up folders and counted on one real PC. Moving uses the Recycle Bin step below. Virtual disks are shown only. |
+| Git repositories with work that is only here | Partly verified | Compared with real Git on made-up repositories, including random and hostile ones, and on the repositories of one real PC, read-only: of 34, 31 gave the same answers as Git, 3 were not compared and none differed. Reftable, split index and sparse index are shown as unknown. Bare repositories are not listed. |
+| Package caches beside their projects | Partly verified | npm, pnpm, Yarn, Bun, pip, uv, NuGet, Cargo, Gradle, Maven and Go. Measured on one real PC. Shown only, never cleared. A cache that a tool's own settings file has moved is shown as not found. |
 | Folder growth between scans | Verified | Compares with the previous scan of the same place. |
 | Duplicates | Verified | Full SHA-256 match. Hard links and online-only files are excluded. |
 | Move to the Recycle Bin and undo | Verified in CI | Real Recycle Bin on a temporary machine. Not run on a personal PC by the developers. |
@@ -38,7 +40,7 @@ What each word means:
 | Uninstalling apps | Planned | Opens Windows Settings. |
 | Crash and shutdown history | Verified | Last 30 days of the Windows event log. |
 | Free space over time | Verified | One reading for each day the app is opened. |
-| Explanations | Verified | 35 topics, checked for sources and valid links between topics. |
+| Explanations | Verified | 37 topics, checked for sources and valid links between topics. |
 | Light and dark themes, scaling, keyboard | Partly verified | Contrast, names and table keys are tested. A screen reader has not been tried. |
 | Debloating, Windows settings, gaming, profiles | Planned | See the [roadmap](ROADMAP.md). |
 
