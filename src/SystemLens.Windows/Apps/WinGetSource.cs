@@ -9,23 +9,16 @@ namespace SystemLens.Windows.Apps;
 /// Windows Package Manager through its own programming interface, limited to Microsoft's community catalogue.
 /// No command line is involved, and WinGet checks every download against the hash in the catalogue.
 /// </summary>
-public sealed class WinGetSource(TimeProvider? time = null) : IAppUpdateSource
+public sealed class WinGetSource(TimeProvider? time = null) : IAppSource
 {
     private const int ClassNotRegistered = unchecked((int)0x80040154);
+    private const int MostResults = 300;
     private readonly TimeProvider _time = time ?? TimeProvider.System;
 
     public UpdateCheck Check(CancellationToken cancellation) => Guard(() =>
     {
-        IReadOnlyList<MatchResult> matches = Search(new PackageManager(), null);
+        CatalogPackage[] packages = Packages(Query(Connect(new PackageManager(), CompositeSearchBehavior.LocalCatalogs), new FindPackagesOptions()));
         cancellation.ThrowIfCancellationRequested();
-
-        // Lists from WinGet live in another process and support indexing but not foreach.
-        var packages = new CatalogPackage[matches.Count];
-        for (int i = 0; i < packages.Length; i++)
-        {
-            packages[i] = matches[i].CatalogPackage;
-        }
-
         var updates = new AppUpdate?[packages.Length];
         int known = 0;
         Parallel.For(0, packages.Length, new ParallelOptions { MaxDegreeOfParallelism = 6, CancellationToken = cancellation }, i =>
@@ -39,22 +32,82 @@ public sealed class WinGetSource(TimeProvider? time = null) : IAppUpdateSource
         return new UpdateCheck([.. updates.OfType<AppUpdate>().OrderBy(u => u.Name, StringComparer.CurrentCultureIgnoreCase)], known, packages.Length, _time.GetUtcNow());
     });
 
-    public string? InstalledVersion(string packageId) => Guard(() => Find(new PackageManager(), packageId)?.InstalledVersion?.Version);
+    public AppSearch Find(string words, CancellationToken cancellation) => Guard(() =>
+    {
+        var options = new FindPackagesOptions { ResultLimit = MostResults };
+        options.Selectors.Add(new PackageMatchFilter { Field = PackageMatchField.CatalogDefault, Option = PackageFieldMatchOption.ContainsCaseInsensitive, Value = words });
+        var manager = new PackageManager();
+        FindPackagesResult found = Query(Connect(manager, CompositeSearchBehavior.RemotePackagesFromRemoteCatalogs), options);
+        cancellation.ThrowIfCancellationRequested();
+
+        // The index holds names only. Asking a match for its version or publisher downloads a file, which took
+        // 40 seconds for 300 matches. What is installed comes from the list on this PC instead.
+        var installed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (CatalogPackage package in Packages(Query(Connect(manager, CompositeSearchBehavior.LocalCatalogs), new FindPackagesOptions())))
+        {
+            installed[package.Id] = package.InstalledVersion?.Version ?? "Yes";
+        }
+
+        cancellation.ThrowIfCancellationRequested();
+        IReadOnlyList<MatchResult> matches = found.Matches;
+        var apps = new FoundApp[matches.Count];
+        for (int i = 0; i < apps.Length; i++)
+        {
+            CatalogPackage package = matches[i].CatalogPackage;
+            apps[i] = new FoundApp(package.Id, package.Name, installed.GetValueOrDefault(package.Id))
+            {
+                IsKnownAsTyped = matches[i].MatchCriteria is { Field: PackageMatchField.Moniker, Option: PackageFieldMatchOption.Equals or PackageFieldMatchOption.EqualsCaseInsensitive },
+            };
+        }
+
+        return new AppSearch(AppSearch.Rank(words, apps), found.WasLimitExceeded);
+    });
+
+    public AppOffer Describe(string packageId, CancellationToken cancellation) => Guard(() =>
+    {
+        CatalogPackage package = InCatalogue(new PackageManager(), packageId);
+        cancellation.ThrowIfCancellationRequested();
+        PackageVersionInfo version = package.DefaultInstallVersion;
+        CatalogPackageMetadata? details = Optional(version.GetCatalogPackageMetadata);
+        return new AppOffer(package.Id, package.Name, version.Publisher, version.Version)
+        {
+            Description = NullIfEmpty(details?.ShortDescription) ?? NullIfEmpty(details?.Description),
+            License = NullIfEmpty(details?.License),
+            HomePage = NullIfEmpty(details?.PackageUrl) ?? NullIfEmpty(details?.PublisherUrl),
+            AsksForAdmin = AsksForAdmin(version),
+            NeedsAgreement = details?.Agreements.Count > 0,
+            FitsThisPc = version.HasApplicableInstaller(new InstallOptions()),
+        };
+    });
+
+    public string? InstalledVersion(string packageId) => Guard(() => Installed(new PackageManager(), packageId)?.InstalledVersion?.Version);
+
+    public string? Update(string packageId, string version, IProgress<string> activity, CancellationToken cancellation) => Guard(() =>
+    {
+        var manager = new PackageManager();
+        activity.Report("Preparing");
+        CatalogPackage package = Installed(manager, packageId) ?? throw new AppSourceException("It is no longer installed.");
+        return Run(manager.UpgradePackageAsync, package, version, activity, cancellation);
+    });
 
     public string? Install(string packageId, string version, IProgress<string> activity, CancellationToken cancellation) => Guard(() =>
     {
         var manager = new PackageManager();
         activity.Report("Preparing");
-        CatalogPackage package = Find(manager, packageId) ?? throw new AppUpdateException("It is no longer installed.");
+        return Run(manager.InstallPackageAsync, InCatalogue(manager, packageId), version, activity, cancellation);
+    });
+
+    private static string? Run(Func<CatalogPackage, InstallOptions, IAsyncOperationWithProgress<InstallResult, InstallProgress>> start, CatalogPackage package, string version, IProgress<string> activity, CancellationToken cancellation)
+    {
         var options = new InstallOptions
         {
-            PackageVersionId = VersionOf(package, version) ?? throw new AppUpdateException($"WinGet no longer offers version {version}. Check for updates again."),
+            PackageVersionId = VersionOf(package, version) ?? throw new AppSourceException($"WinGet no longer offers version {version}. Look again to see the current one."),
             AcceptPackageAgreements = false,
         };
 
         cancellation.ThrowIfCancellationRequested();
         bool installing = false;
-        IAsyncOperationWithProgress<InstallResult, InstallProgress> operation = manager.UpgradePackageAsync(package, options);
+        IAsyncOperationWithProgress<InstallResult, InstallProgress> operation = start(package, options);
         operation.Progress = (_, progress) =>
         {
             if (progress.State >= PackageInstallProgressState.Installing)
@@ -81,56 +134,78 @@ public sealed class WinGetSource(TimeProvider? time = null) : IAppUpdateSource
         }
         catch (OperationCanceledException) when (Volatile.Read(ref installing))
         {
-            throw new AppUpdateException("It was stopped while the installer was running. Open the app to see whether it still works.");
+            throw new AppSourceException("It was stopped while the installer was running. Open the app to see whether it still works.");
         }
 
         return result.Status == InstallResultStatus.Ok
-            ? result.RebootRequired ? "Restart Windows to finish this update." : null
-            : throw new AppUpdateException(Explain(result));
-    });
+            ? result.RebootRequired ? "Restart Windows to finish." : null
+            : throw new AppSourceException(Explain(result));
+    }
 
     private static AppUpdate Describe(CatalogPackage package)
     {
         PackageVersionInfo version = package.DefaultInstallVersion;
         CatalogPackageMetadata? details = Optional(version.GetCatalogPackageMetadata);
-        PackageInstallerInfo? installer = Optional(() => version.GetApplicableInstaller(new InstallOptions()));
         return new AppUpdate(package.Id, package.Name, version.Publisher, package.InstalledVersion.Version, version.Version)
         {
-            // When WinGet cannot say, assume the installer asks.
-            AsksForAdmin = installer is null || installer.Scope == PackageInstallerScope.System || installer.ElevationRequirement != ElevationRequirement.Unknown,
+            AsksForAdmin = AsksForAdmin(version),
             NeedsAgreement = details?.Agreements.Count > 0,
             License = NullIfEmpty(details?.License),
             ReleaseNotesUrl = NullIfEmpty(details?.ReleaseNotesUrl),
         };
     }
 
-    private static CatalogPackage? Find(PackageManager manager, string packageId)
+    private static bool AsksForAdmin(PackageVersionInfo version) =>
+        Optional(() => version.GetApplicableInstaller(new InstallOptions())) is not { } installer
+        || AsksForAdmin(installer.Scope, installer.ElevationRequirement, installer.NestedInstallerType == PackageInstallerType.Unknown ? installer.InstallerType : installer.NestedInstallerType);
+
+    /// <summary>When the catalogue does not say, assume the installer asks, unless it is a kind that only copies files for this user.</summary>
+    internal static bool AsksForAdmin(PackageInstallerScope scope, ElevationRequirement elevation, PackageInstallerType type) => elevation switch
     {
-        IReadOnlyList<MatchResult> matches = Search(manager, packageId);
-        return matches.Count > 0 ? matches[0].CatalogPackage : null;
+        ElevationRequirement.ElevationRequired or ElevationRequirement.ElevatesSelf => true,
+        ElevationRequirement.ElevationProhibited => false,
+        _ => scope == PackageInstallerScope.System || (scope == PackageInstallerScope.Unknown && type is not (PackageInstallerType.Portable or PackageInstallerType.Msix)),
+    };
+
+    private static CatalogPackage? Installed(PackageManager manager, string packageId) => ById(manager, CompositeSearchBehavior.LocalCatalogs, packageId);
+
+    private static CatalogPackage InCatalogue(PackageManager manager, string packageId) =>
+        ById(manager, CompositeSearchBehavior.RemotePackagesFromRemoteCatalogs, packageId) ?? throw new AppSourceException("It is no longer in the WinGet catalogue.");
+
+    private static CatalogPackage? ById(PackageManager manager, CompositeSearchBehavior where, string packageId)
+    {
+        var options = new FindPackagesOptions();
+        options.Filters.Add(new PackageMatchFilter { Field = PackageMatchField.Id, Option = PackageFieldMatchOption.EqualsCaseInsensitive, Value = packageId });
+        return Packages(Query(Connect(manager, where), options)) is [var package, ..] ? package : null;
     }
 
-    /// <summary>Installed apps, each connected to its catalogue entry when there is one.</summary>
-    private static IReadOnlyList<MatchResult> Search(PackageManager manager, string? packageId)
+    /// <summary>Installed apps and the catalogue together, so each side knows about the other. <paramref name="where"/> says which side is searched.</summary>
+    private static PackageCatalog Connect(PackageManager manager, CompositeSearchBehavior where)
     {
-        var both = new CreateCompositePackageCatalogOptions { CompositeSearchBehavior = CompositeSearchBehavior.LocalCatalogs };
+        var both = new CreateCompositePackageCatalogOptions { CompositeSearchBehavior = where };
         both.Catalogs.Add(manager.GetPredefinedPackageCatalog(PredefinedPackageCatalog.OpenWindowsCatalog));
         ConnectResult connection = manager.CreateCompositePackageCatalog(both).Connect();
-        if (connection.Status != ConnectResultStatus.Ok)
+        return connection.Status == ConnectResultStatus.Ok
+            ? connection.PackageCatalog
+            : throw new AppSourceException("WinGet could not open its catalogue. Check the internet connection and try again.");
+    }
+
+    private static FindPackagesResult Query(PackageCatalog catalogue, FindPackagesOptions options) =>
+        catalogue.FindPackages(options) is { Status: FindPackagesResultStatus.Ok } found
+            ? found
+            : throw new AppSourceException("WinGet could not search its catalogue. Try again in a moment.");
+
+    /// <summary>Lists from WinGet live in another process and support indexing but not foreach.</summary>
+    private static CatalogPackage[] Packages(FindPackagesResult found)
+    {
+        IReadOnlyList<MatchResult> matches = found.Matches;
+        var packages = new CatalogPackage[matches.Count];
+        for (int i = 0; i < packages.Length; i++)
         {
-            throw new AppUpdateException("WinGet could not open its catalogue. Check the internet connection and try again.");
+            packages[i] = matches[i].CatalogPackage;
         }
 
-        var options = new FindPackagesOptions();
-        if (packageId is not null)
-        {
-            options.Filters.Add(new PackageMatchFilter { Field = PackageMatchField.Id, Option = PackageFieldMatchOption.EqualsCaseInsensitive, Value = packageId });
-        }
-
-        FindPackagesResult found = connection.PackageCatalog.FindPackages(options);
-        return found.Status == FindPackagesResultStatus.Ok
-            ? found.Matches
-            : throw new AppUpdateException($"WinGet could not list the installed apps ({found.Status}).");
+        return packages;
     }
 
     private static PackageVersionId? VersionOf(CatalogPackage package, string version)
@@ -162,7 +237,7 @@ public sealed class WinGetSource(TimeProvider? time = null) : IAppUpdateSource
         InstallResultStatus.DownloadError => "The download failed. Check the internet connection and try again.",
         InstallResultStatus.InstallError => $"The installer stopped with code {result.InstallerErrorCode}. The app may be open, or the request for administrator approval may have been declined.",
         InstallResultStatus.BlockedByPolicy => "A policy on this PC does not allow it.",
-        InstallResultStatus.PackageAgreementsNotAccepted => "Its publisher wants you to accept an agreement first. Update it from the app itself.",
+        InstallResultStatus.PackageAgreementsNotAccepted => "Its publisher wants you to accept an agreement first, which SystemLens never does for you.",
         InstallResultStatus.NoApplicableInstallers or InstallResultStatus.NoApplicableUpgrade => "WinGet has no installer of this version for this PC.",
         _ => $"WinGet stopped ({result.Status}).",
     };
@@ -190,11 +265,11 @@ public sealed class WinGetSource(TimeProvider? time = null) : IAppUpdateSource
         }
         catch (Exception ex) when (Unwrap(ex) is COMException { HResult: ClassNotRegistered } or TypeInitializationException or FileNotFoundException or DllNotFoundException)
         {
-            throw new AppUpdateException("Windows Package Manager is not available on this PC. It comes with App Installer from the Microsoft Store.", ex);
+            throw new AppSourceException("Windows Package Manager is not available on this PC. It comes with App Installer from the Microsoft Store.", ex);
         }
         catch (Exception ex) when (Unwrap(ex) is COMException or InvalidCastException)
         {
-            throw new AppUpdateException("WinGet reported a problem: " + Unwrap(ex).Message.Trim(), ex);
+            throw new AppSourceException("WinGet reported a problem: " + Unwrap(ex).Message.Trim(), ex);
         }
     }
 

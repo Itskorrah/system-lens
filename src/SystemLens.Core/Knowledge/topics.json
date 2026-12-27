@@ -338,7 +338,17 @@
       "options": ["Update browsers and other apps that open files from the internet first, because their updates often fix security problems.", "Read what changed before you update an app your work depends on.", "Close an app before you update it."],
       "technical": "SystemLens uses the WinGet programming interface with Microsoft's community catalogue only, and never the command line. The catalogue lists the publisher's download address and a SHA-256 hash, and WinGet refuses a download that does not match. Volunteers and publishers submit entries, which Microsoft checks automatically. The installer itself comes from the publisher and runs with the rights it asks for.",
       "sources": [{ "title": "Use the WinGet tool to install and manage applications", "url": "https://learn.microsoft.com/windows/package-manager/winget/" }, { "title": "Submit packages to Windows Package Manager", "url": "https://learn.microsoft.com/windows/package-manager/package/" }],
-      "related": ["installed-apps"]
+      "related": ["installed-apps", "new-apps"]
+    },
+    {
+      "id": "new-apps",
+      "title": "Choosing a new app",
+      "summary": "Anyone can submit an app to the WinGet catalogue, so finding it there does not mean that Microsoft recommends it. The publisher matters more than the name.",
+      "normal": "A search often shows several apps with nearly the same name, such as test versions, translations and add-ons. The catalogue does not say how popular an app is. SystemLens puts the closest name first, and that is no sign of quality.",
+      "options": ["Check the publisher and open its website before you install something you have not used.", "Choose the plain version unless you know that you need a beta, a translation or a portable one.", "Look at Startup apps afterwards, because some installers add themselves there."],
+      "technical": "The part of the package name before the first dot usually stands for the publisher. Submissions are scanned with several antivirus programs, and moderators review them as well. WinGet compares each download with the SHA-256 hash in the catalogue. That proves the file is the one that was submitted, not that the app is good. WinGet also installs other packages, and turns on Windows features, that the app lists as required.",
+      "sources": [{ "title": "Submit your manifest to the repository", "url": "https://learn.microsoft.com/windows/package-manager/package/repository" }, { "title": "The install command", "url": "https://learn.microsoft.com/windows/package-manager/winget/install" }],
+      "related": ["app-updates", "installed-apps", "startup-apps"]
     }
   ]
 }

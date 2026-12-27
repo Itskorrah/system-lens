@@ -20,6 +20,7 @@ public sealed partial class PlanStepViewModel(int index, PlanStep step, string b
         RecycleStep { KeptCopyPath: { } kept } => "Keeping " + kept,
         StartupStep startup => startup.Command,
         UpdateStep => "From the WinGet catalogue",
+        InstallStep install => $"By {install.Publisher}, from the WinGet catalogue. Licence: {install.License ?? "not stated"}",
         _ => null,
     };
 
@@ -105,7 +106,7 @@ public sealed partial class PlanDialogViewModel : ObservableObject
     public string Privileges => Plan.UsesInternet
         ? "Uses the internet. " + (Plan.RequiresAdmin ? "Windows may ask you to approve an installer as administrator. SystemLens itself does not get those rights." : "Does not need administrator rights.")
         : Plan.RequiresAdmin ? "Needs administrator rights." : "Does not need administrator rights.";
-    public string Restart => Plan.RequiresRestart ? "Takes effect after a restart." : Plan.UsesInternet ? "Some updates ask for a restart to finish." : "No restart needed.";
+    public string Restart => Plan.RequiresRestart ? "Takes effect after a restart." : Plan.UsesInternet ? "An installer may ask for a restart to finish." : "No restart needed.";
     public string StopLabel => Plan.UsesInternet ? "Stop after this app" : "Stop after this item";
 
     [ObservableProperty]

@@ -4,11 +4,10 @@ This is an order of work, not a set of dates. A feature moves to the app when it
 
 ## 0.1: understand and tidy (now)
 
-Overview, activity, storage, clean-up, startup apps, installed apps, app updates, hardware and history.
+Overview, activity, storage, clean-up, startup apps, installed apps, app updates, new apps, hardware and history.
 
 ## 0.2: manage apps and files
 
-- Finding and installing new apps through WinGet, with source, publisher and licence shown before anything runs.
 - Moving and renaming files, with conflicts and free space checked first.
 - Saving an app list and installing it on another PC.
 

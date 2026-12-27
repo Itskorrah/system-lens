@@ -45,7 +45,7 @@ public sealed class AppServices : IDisposable
     public required IMachineData Machine { get; init; }
     public required IDirectoryReader Directories { get; init; }
     public required IFileContent Content { get; init; }
-    public required IAppUpdateSource Updates { get; init; }
+    public required IAppSource AppSource { get; init; }
     public required IReadOnlyDictionary<string, string> KnownFolders { get; init; }
     public required HistoryStore History { get; init; }
     public required ActionExecutor Executor { get; init; }
@@ -65,7 +65,7 @@ public sealed class AppServices : IDisposable
         Machine = machine,
         Directories = Directories,
         Content = Content,
-        Updates = Updates,
+        AppSource = AppSource,
         KnownFolders = KnownFolders,
         History = History,
         Executor = Executor,
@@ -81,8 +81,8 @@ public sealed class AppServices : IDisposable
         history.MarkInterruptedRuns();
         history.Prune(DateTimeOffset.UtcNow);
         var approvals = new RegistryStartupApprovals();
-        var updates = new WinGetSource();
-        IStepHandler[] handlers = [new RecycleStepHandler(RecycleStepHandler.CreateGuard()), new StartupStepHandler(approvals), new UpdateStepHandler(updates)];
+        var apps = new WinGetSource();
+        IStepHandler[] handlers = [new RecycleStepHandler(RecycleStepHandler.CreateGuard()), new StartupStepHandler(approvals), new UpdateStepHandler(apps), new InstallStepHandler(apps)];
         return new AppServices
         {
             IsDemo = false,
@@ -90,7 +90,7 @@ public sealed class AppServices : IDisposable
             Machine = new WindowsMachineData(approvals),
             Directories = new WindowsDirectoryReader(),
             Content = new SharedFileContent(),
-            Updates = updates,
+            AppSource = apps,
             KnownFolders = Windows.Storage.KnownFolders.ForCatalog(),
             History = history,
             Executor = new ActionExecutor(handlers, history),

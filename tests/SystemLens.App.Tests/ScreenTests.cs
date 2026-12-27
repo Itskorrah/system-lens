@@ -91,6 +91,34 @@ public partial class ScreenTests
             await Press(Key.Enter);
             Assert.Equal(file.FullPath, Assert.Single(shell.Storage.Selection).Path);
 
+            // Enter in the search box searches, and Space on a row chooses the app.
+            AppsViewModel apps = shell.Pages.OfType<AppsViewModel>().Single();
+            shell.SelectedPage = apps;
+            apps.Tab = AppsTab.Find;
+            await Idle();
+            TextBox words = Find<TextBox>(window, b => b.Name == "WordsBox");
+            words.Focus();
+            words.Text = "note";
+            await Press(Key.Return);
+            await Ui.Until(() => apps.Find.HasRows);
+            await Idle();
+            words.Focus();
+            for (int i = 0; i < 6 && Keyboard.FocusedElement is not DataGridCell; i++)
+            {
+                ((UIElement)Keyboard.FocusedElement).MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+                await Idle();
+            }
+
+            Assert.IsType<DataGridCell>(Keyboard.FocusedElement);
+            await Press(Key.Space);
+            Assert.True(apps.Find.Rows[0].IsChosen);
+            Assert.True(apps.Find.CanReview);
+            shell.SelectedPage = shell.Storage;
+            await Idle();
+            folders = Find<DataGrid>(window, g => g.Name == "FolderTable");
+            folders.Focus();
+            await Idle();
+
             // Closing a layer puts the keyboard back.
             IInputElement before = Keyboard.FocusedElement;
             shell.Search.Open();
@@ -176,6 +204,21 @@ public partial class ScreenTests
                 history.Tab = tab;
                 await Check("history " + tab);
             }
+
+            AppsViewModel apps = shell.Pages.OfType<AppsViewModel>().Single();
+            shell.SelectedPage = apps;
+            apps.Tab = AppsTab.Updates;
+            await apps.CheckForUpdatesAsync();
+            await Check("updates");
+            apps.Tab = AppsTab.Find;
+            await Check("find apps");
+            apps.Find.Words = "note";
+            await apps.Find.SearchAsync();
+            apps.Find.Rows[0].IsChosen = true;
+            apps.Find.Current = apps.Find.Rows[0];
+            await Check("found apps, details on their way");
+            await Ui.Until(() => apps.Find.Offer is not null);
+            await Check("found apps");
 
             shell.SelectedPage = shell.Pages[0];
             ((OverviewViewModel)shell.Pages[0]).Findings[0].IsOpen = true;

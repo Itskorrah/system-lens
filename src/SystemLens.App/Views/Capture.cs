@@ -125,6 +125,22 @@ internal static class Capture
                 await apps.ReviewUpdatesAsync();
                 await Shoot("updates-review" + suffix, 1280, 820);
                 shell.Dialog!.Cancel();
+                apps.Tab = AppsTab.Find;
+                if (apps.Find.Phase == FindPhase.Ask)
+                {
+                    await Shoot("find-ask" + suffix, 1280, 820);
+                    apps.Find.Words = "note";
+                    await apps.Find.SearchAsync();
+                    apps.Find.Rows[0].IsChosen = true;
+                    apps.Find.Rows[2].IsChosen = true;
+                }
+
+                apps.Find.Current = apps.Find.Rows[0];
+                await Task.Delay(500);
+                await Shoot("find" + suffix, 1280, 820);
+                await apps.Find.ReviewAsync();
+                await Shoot("find-review" + suffix, 1280, 820);
+                shell.Dialog!.Cancel();
                 apps.Tab = AppsTab.Installed;
             }
         }
@@ -149,6 +165,8 @@ internal static class Capture
                 shell.SelectedPage = apps;
                 apps.Tab = AppsTab.Updates;
                 await Shoot(label + "-updates", width, height, scale);
+                apps.Tab = AppsTab.Find;
+                await Shoot(label + "-find", width, height, scale);
                 apps.Tab = AppsTab.Installed;
                 shell.Settings.AskClear();
             }

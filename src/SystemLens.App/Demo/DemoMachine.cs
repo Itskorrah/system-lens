@@ -25,8 +25,8 @@ internal static class DemoMachine
         var history = new HistoryStore(Path.Combine(folder, "history.db"));
         var disk = new DemoDisk();
         var startup = new DemoStartup();
-        var updates = new DemoUpdates();
-        IStepHandler[] handlers = [new DemoRecycleHandler(disk), new Windows.Actions.StartupStepHandler(startup), new UpdateStepHandler(updates)];
+        var apps = new DemoApps();
+        IStepHandler[] handlers = [new DemoRecycleHandler(disk), new Windows.Actions.StartupStepHandler(startup), new UpdateStepHandler(apps), new InstallStepHandler(apps)];
         var telemetry = new DemoTelemetry();
         var monitor = new MonitorService(telemetry, history, dispatcher);
         foreach (SystemSample sample in telemetry.Past(150))
@@ -39,10 +39,10 @@ internal static class DemoMachine
         {
             IsDemo = true,
             DataFolder = folder,
-            Machine = new Data(startup),
+            Machine = new Data(startup, apps),
             Directories = disk,
             Content = disk,
-            Updates = updates,
+            AppSource = apps,
             KnownFolders = new Dictionary<string, string> { ["LocalAppData"] = DemoDisk.LocalAppData, ["UserProfile"] = DemoDisk.Profile, ["Windows"] = @"C:\Windows", ["SystemDrive"] = "C:" },
             History = history,
             Executor = new ActionExecutor(handlers, history),
@@ -75,7 +75,7 @@ internal static class DemoMachine
         }
     }
 
-    private sealed class Data(DemoStartup startup) : IMachineData
+    private sealed class Data(DemoStartup startup, DemoApps apps) : IMachineData
     {
         public const long FreeBytes = 368 * GB;
 
@@ -136,6 +136,7 @@ internal static class DemoMachine
                 App("Visual C++ 2015-2022 Redistributable (x64)", "Microsoft Corporation", "14.44.35211", 21, 220),
                 App("Web Browser", "Example Web", "143.0", 610, 400),
                 App("Driver Helper Service", "Example Hardware", "4.1", 18, 400, system: true),
+                .. apps.Added().Select(a => App(a.Name, a.Publisher, a.Version, null, 0)),
             ];
         }
 
@@ -143,7 +144,7 @@ internal static class DemoMachine
     }
 }
 
-internal sealed class DemoUpdates : IAppUpdateSource
+internal sealed class DemoApps : IAppSource
 {
     private readonly Dictionary<string, AppUpdate> _available = new AppUpdate[]
     {
@@ -153,7 +154,34 @@ internal sealed class DemoUpdates : IAppUpdateSource
         new("ExampleImaging.PhotoStudio", "Photo Studio", "Example Imaging", "15.1.0", "15.2.3") { License = "Proprietary", AsksForAdmin = true, NeedsAgreement = true },
     }.ToDictionary(u => u.PackageId);
 
+    private readonly AppOffer[] _catalogue =
+    [
+        new("ExampleSoftware.NoteTaker", "Note Taker", "Example Software", "8.2.1") { License = "GPL-3.0", HomePage = "https://example.com/notes", Description = "A light text editor for notes and code, with tabs and search across files." },
+        new("ExampleOffice.Notebook", "Notebook", "Example Office", "2026.11") { License = "Proprietary", HomePage = "https://example.com/notebook", Description = "Notes with drawings and pictures, shared between your devices through an account.", AsksForAdmin = true },
+        new("ExampleAudio.VoiceNotes", "Voice Notes", "Example Audio", "3.0.4") { License = "MIT", HomePage = "https://example.com/voice", Description = "Records your voice and turns it into text on this PC." },
+        new("ExampleFinance.NoteReader", "Banknote Reader", "Example Finance", "1.9") { License = "Proprietary", Description = "Checks serial numbers of banknotes for shops.", AsksForAdmin = true, NeedsAgreement = true },
+        new("ExampleDevTools.CodeEditor", "Code Editor", "Example Dev Tools", "1.108.1") { License = "MIT", HomePage = "https://example.com/editor", Description = "An editor for code, notes and settings files." },
+        new("ExampleLab.NoteSync", "Note Sync", "Example Lab", "0.4.0") { License = "Apache-2.0", HomePage = "https://example.com/sync", Description = "Copies a folder of notes between two computers on the same network.", FitsThisPc = false },
+        new("ExampleMedia.VideoPlayer", "Video Player", "Example Media", "4.0.2") { License = "GPL-2.0", HomePage = "https://example.com/player", Description = "Plays most video and music files.", AsksForAdmin = true },
+    ];
+
     private readonly Dictionary<string, string> _installed = [];
+
+    public IEnumerable<AppOffer> Added() => _catalogue.Where(o => _installed.ContainsKey(o.PackageId) && !_available.ContainsKey(o.PackageId));
+
+    public AppSearch Find(string words, CancellationToken cancellation)
+    {
+        cancellation.WaitHandle.WaitOne(200);
+        cancellation.ThrowIfCancellationRequested();
+        return new AppSearch(AppSearch.Rank(words, _catalogue.Where(o => (o.Name + o.Publisher + o.Description).Contains(words, StringComparison.OrdinalIgnoreCase)).Select(o => new FoundApp(o.PackageId, o.Name, InstalledVersion(o.PackageId)))), false);
+    }
+
+    public AppOffer Describe(string packageId, CancellationToken cancellation)
+    {
+        cancellation.WaitHandle.WaitOne(60);
+        cancellation.ThrowIfCancellationRequested();
+        return _catalogue.Single(o => o.PackageId == packageId);
+    }
 
     public UpdateCheck Check(CancellationToken cancellation)
     {
@@ -164,6 +192,8 @@ internal sealed class DemoUpdates : IAppUpdateSource
 
     public string? InstalledVersion(string packageId) =>
         _installed.GetValueOrDefault(packageId) ?? _available.GetValueOrDefault(packageId)?.InstalledVersion;
+
+    public string? Update(string packageId, string version, IProgress<string> activity, CancellationToken cancellation) => Install(packageId, version, activity, cancellation);
 
     public string? Install(string packageId, string version, IProgress<string> activity, CancellationToken cancellation)
     {

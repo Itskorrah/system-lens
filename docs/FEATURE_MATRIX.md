@@ -29,10 +29,12 @@ What each word means:
 | Installed apps list | Verified | Desktop and Store apps. Sizes are what each installer stated. |
 | Checking for app updates | Verified | Real WinGet catalogue on one PC, read-only. Apps that WinGet does not know are not covered, and the page gives the count. |
 | Updating apps | Partly verified | CI installs an old version of one small tool and updates it for real. Large installers and ones that ask for approval have not been tried. Not run on a personal PC by the developers. |
-| Uninstalling and installing apps | Planned | Uninstall opens Windows Settings. |
+| Finding new apps | Verified | Real WinGet catalogue on one PC, read-only. Searches took 0.3 to 1.2 seconds once WinGet had its catalogue. |
+| Installing new apps | Partly verified | CI finds and installs one small tool for real and reads its version back. Large installers, ones that ask for approval and ones that need other packages have not been tried. Not run on a personal PC by the developers. |
+| Uninstalling apps | Planned | Opens Windows Settings. |
 | Crash and shutdown history | Verified | Last 30 days of the Windows event log. |
 | Free space over time | Verified | One reading for each day the app is opened. |
-| Explanations | Verified | 32 topics, checked for sources and valid links between topics. |
+| Explanations | Verified | 33 topics, checked for sources and valid links between topics. |
 | Light and dark themes, scaling, keyboard | Partly verified | Contrast, names and table keys are tested. A screen reader has not been tried. |
 | File management, debloating, Windows settings, gaming, profiles | Planned | See the [roadmap](ROADMAP.md). |
 

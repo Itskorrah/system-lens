@@ -9,7 +9,7 @@ using SystemLens.Core.Machine;
 
 namespace SystemLens.App.ViewModels;
 
-public enum AppsTab { Installed, Updates }
+public enum AppsTab { Installed, Updates, Find }
 
 public enum UpdatesPhase { Ask, Checking, Ready }
 
@@ -55,12 +55,15 @@ public sealed partial class AppsViewModel : PageViewModel
     {
         _shell = shell;
         _services = services;
+        Find = new FindAppsViewModel(shell, services, () => _ = ReloadAsync());
         shell.State.Changed += (_, _) =>
         {
             _outdated = true;
             OnShownOrChanged();
         };
     }
+
+    public FindAppsViewModel Find { get; }
 
     [ObservableProperty]
     public partial AppsTab Tab { get; set; }
@@ -153,7 +156,7 @@ public sealed partial class AppsViewModel : PageViewModel
         try
         {
             // WinGet cannot be interrupted in the middle of a request, so stopping leaves it to finish unseen.
-            UpdateCheck result = await Task.Run(() => _services.Updates.Check(stop.Token), stop.Token).WaitAsync(stop.Token);
+            UpdateCheck result = await Task.Run(() => _services.AppSource.Check(stop.Token), stop.Token).WaitAsync(stop.Token);
             CheckSummary = $"WinGet knows {Format.Count(result.Known)} of the {Format.Plural(result.Installed, "app", "apps")} it found here. Others update themselves or through the Microsoft Store.";
             Show(result.Updates);
             Phase = UpdatesPhase.Ready;
@@ -163,7 +166,7 @@ public sealed partial class AppsViewModel : PageViewModel
             Show([]);
             Phase = UpdatesPhase.Ask;
         }
-        catch (AppUpdateException ex)
+        catch (AppSourceException ex)
         {
             CheckProblem = ex.Message;
             Show([]);
@@ -194,7 +197,7 @@ public sealed partial class AppsViewModel : PageViewModel
             int count = plan.Plan.Steps.Count;
             _shell.Dialog = new PlanDialogViewModel(_services, plan, count == 1 ? "Update" : $"Update {Format.Count(count)} apps", OnReviewClosed);
         }
-        catch (AppUpdateException ex)
+        catch (AppSourceException ex)
         {
             CheckProblem = ex.Message;
             Phase = UpdatesPhase.Ask;
