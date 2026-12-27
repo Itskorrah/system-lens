@@ -1,0 +1,263 @@
+{
+  "version": 1,
+  "settings": [
+    {
+      "id": "taskbar-alignment", "group": "taskbar", "name": "Taskbar alignment",
+      "what": "Where the Start button and the app icons sit on the taskbar.",
+      "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "value": "TaskbarAl", "default": 1, "minBuild": 22000, "showsAtOnce": true,
+      "choices": [
+        { "data": 0, "name": "Left", "effect": "The Start button moves to the left corner and stays there when you open more apps." },
+        { "data": 1, "name": "Centre", "effect": "The icons sit in the middle and shift a little each time an app opens or closes." }
+      ],
+      "policies": [ { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer", "value": "NoSetTaskbar", "free": 0 }, { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer", "value": "TaskbarLockAll", "free": 0 } ],
+      "page": "ms-settings:taskbar", "source": "https://learn.microsoft.com/windows/apps/develop/settings/settings-windows-11"
+    },
+    {
+      "id": "taskbar-labels", "group": "taskbar", "name": "Taskbar button labels",
+      "what": "Whether the windows of one app share a button, or each window has its own button with a title.",
+      "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "value": "TaskbarGlomLevel", "default": 0, "minBuild": 22631, "showsAtOnce": true, "tells": "taskbar",
+      "choices": [
+        { "data": 0, "name": "Always combine", "effect": "Each app has one button without a title. Point at it to see its windows." },
+        { "data": 1, "name": "Combine when full", "effect": "Each window has a button with its title until the taskbar runs out of room." },
+        { "data": 2, "name": "Never combine", "effect": "Each window always has its own button with a title. With many windows, some move into an overflow menu." }
+      ],
+      "policies": [ { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer", "value": "NoTaskGrouping", "free": 0 }, { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer", "value": "NoSetTaskbar", "free": 0 }, { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer", "value": "TaskbarLockAll", "free": 0 } ],
+      "page": "ms-settings:taskbar", "source": "https://learn.microsoft.com/windows/apps/develop/settings/settings-windows-11"
+    },
+    {
+      "id": "taskbar-search", "group": "taskbar", "name": "Search on the taskbar",
+      "what": "How much room search takes on the taskbar.",
+      "limits": "This changes only how search looks. You can always press the Windows key and type, and what search looks through stays the same.",
+      "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Search", "value": "SearchboxTaskbarMode", "default": 2, "minBuild": 22621, "showsAtOnce": true,
+      "choices": [
+        { "data": 0, "name": "Hidden", "effect": "Search leaves the taskbar and makes room for apps. Press the Windows key and type to search." },
+        { "data": 1, "name": "Icon only", "effect": "Search becomes a small icon." },
+        { "data": 3, "name": "Icon and label", "effect": "Search becomes a short button with the word Search." },
+        { "data": 2, "name": "Search box", "effect": "Search is a wide box, which can also show a picture of the day." }
+      ],
+      "policies": [ { "key": "Software\\Policies\\Microsoft\\Windows\\Windows Search", "value": "SearchOnTaskbarMode" }, { "mdm": "Search/ConfigureSearchOnTaskbarMode" }, { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer", "value": "NoSetTaskbar", "free": 0 }, { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer", "value": "TaskbarLockAll", "free": 0 } ],
+      "page": "ms-settings:taskbar", "source": "https://github.com/microsoft/winget-dsc/blob/main/resources/Microsoft.Windows.Developer/Microsoft.Windows.Developer.psm1"
+    },
+    {
+      "id": "taskbar-task-view", "group": "taskbar", "name": "Task view button",
+      "what": "A button that shows all open windows and your virtual desktops.",
+      "limits": "Task view itself stays. Windows key + Tab opens it with or without the button.",
+      "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "value": "ShowTaskViewButton", "default": 1, "minBuild": 22000, "showsAtOnce": true,
+      "choices": [
+        { "data": 0, "name": "Hidden", "effect": "The button leaves the taskbar." },
+        { "data": 1, "name": "Shown", "effect": "The button appears beside search." }
+      ],
+      "policies": [ { "key": "Software\\Policies\\Microsoft\\Windows\\Explorer", "value": "HideTaskViewButton", "free": 0 }, { "mdm": "Start/HideTaskViewButton", "free": 0 }, { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer", "value": "NoSetTaskbar", "free": 0 }, { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer", "value": "TaskbarLockAll", "free": 0 } ],
+      "page": "ms-settings:taskbar", "source": "https://learn.microsoft.com/windows/apps/develop/settings/settings-windows-11"
+    },
+    {
+      "id": "taskbar-widgets", "group": "taskbar", "name": "Widgets button",
+      "what": "A button for weather, news and other small cards.",
+      "defaultText": "Shown",
+      "onlyInWindows": "Windows refuses this change when another program tries to make it.",
+      "page": "ms-settings:taskbar", "source": "https://support.microsoft.com/windows/customize-the-taskbar-in-windows-0657a50f-0cc7-dbfd-ae6b-05020b195b07"
+    },
+    {
+      "id": "taskbar-auto-hide", "group": "taskbar", "name": "Hide the taskbar automatically",
+      "what": "Slides the taskbar out of sight until you move the pointer to the edge of the screen.",
+      "defaultText": "Off",
+      "onlyInWindows": "Windows keeps this together with other taskbar data in a form that Microsoft does not describe.",
+      "page": "ms-settings:taskbar", "source": "https://learn.microsoft.com/windows/apps/develop/settings/settings-windows-11"
+    },
+    {
+      "id": "explorer-extensions", "group": "explorer", "name": "File name extensions",
+      "what": "The ending of a file name, such as .pdf or .exe, which tells you what kind of file it is.",
+      "limits": "Seeing the ending makes it easier to spot a program that pretends to be a document. When endings show, you can also change one by accident while renaming, and Windows warns you then.",
+      "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "value": "HideFileExt", "default": 1, "showsAtOnce": true, "tells": "explorer",
+      "choices": [
+        { "data": 0, "name": "Shown", "effect": "Names show their ending, such as report.pdf." },
+        { "data": 1, "name": "Hidden", "effect": "Names of known kinds of file lose their ending, so report.pdf shows as report." }
+      ],
+      "policies": [ { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer", "value": "NoFolderOptions", "free": 0 } ],
+      "source": "https://learn.microsoft.com/openspecs/windows_protocols/ms-gppref/3c837e92-016e-4148-86e5-b4f0381a757f"
+    },
+    {
+      "id": "explorer-hidden-files", "group": "explorer", "name": "Hidden files and folders",
+      "what": "Files that Windows and apps mark as hidden, mostly settings and app data.",
+      "limits": "Protected files of Windows itself stay hidden either way. Deleting a hidden file you do not know can break an app.",
+      "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "value": "Hidden", "default": 2, "showsAtOnce": true, "tells": "explorer",
+      "choices": [
+        { "data": 1, "name": "Shown", "effect": "Hidden files and folders appear with a paler icon, also on the desktop." },
+        { "data": 2, "name": "Hidden", "effect": "They no longer appear in File Explorer or on the desktop." }
+      ],
+      "policies": [ { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer", "value": "NoFolderOptions", "free": 0 } ],
+      "source": "https://learn.microsoft.com/openspecs/windows_protocols/ms-gppref/3c837e92-016e-4148-86e5-b4f0381a757f"
+    },
+    {
+      "id": "explorer-compressed-colour", "group": "explorer", "name": "Colour for compressed and encrypted files",
+      "what": "Shows the names of files that Windows has compressed or encrypted in another colour.",
+      "limits": "The files themselves do not change. This is about Windows' own compression, not about zip files.",
+      "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "value": "ShowCompColor", "default": 1, "tells": "explorer",
+      "choices": [
+        { "data": 0, "name": "Off", "effect": "All names have the same colour." },
+        { "data": 1, "name": "On", "effect": "Names of compressed files turn blue and names of encrypted files green." }
+      ],
+      "policies": [ { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer", "value": "NoFolderOptions", "free": 0 } ],
+      "source": "https://learn.microsoft.com/openspecs/windows_protocols/ms-gppref/3c837e92-016e-4148-86e5-b4f0381a757f"
+    },
+    {
+      "id": "privacy-recent-items", "group": "privacy", "name": "Recently opened files",
+      "what": "Lists the files you opened in Start, in File Explorer and when you right-click an app on the taskbar.",
+      "limits": "It stops these lists from showing what you opened to someone who looks at your screen. It does not delete the files, and apps keep their own lists of recent files.",
+      "undoNote": "Windows may empty the lists of recent files when they are turned off. Undo turns them on again, but does not bring old entries back.",
+      "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "value": "Start_TrackDocs", "default": 1,
+      "choices": [
+        { "data": 0, "name": "Not shown", "effect": "The lists stay empty, so you find files by name or folder instead." },
+        { "data": 1, "name": "Shown", "effect": "Files you open from now on appear in the lists." }
+      ],
+      "policies": [ { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer", "value": "NoRecentDocsHistory", "free": 0 }, { "mdm": "Start/HideRecentJumplists", "free": 0 }, { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer", "value": "NoSetTaskbar", "free": 0 } ],
+      "page": "ms-settings:personalization-start", "source": "https://learn.microsoft.com/windows/privacy/manage-connections-from-windows-operating-system-components-to-microsoft-services"
+    },
+    {
+      "id": "privacy-app-launches", "group": "privacy", "name": "Record of apps you start",
+      "what": "Windows notes which apps you start, to put the ones you use most in Start and in search results.",
+      "limits": "It stops Windows from keeping this record for Start and search. It does not stop diagnostic data to Microsoft, and it does not affect what apps record about you.",
+      "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "value": "Start_TrackProgs", "default": 1,
+      "choices": [
+        { "data": 0, "name": "Off", "effect": "Start and search no longer learn from the apps you use, and Start cannot show the most used ones." },
+        { "data": 1, "name": "On", "effect": "Start and search favour the apps you use most." }
+      ],
+      "policies": [ { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer", "value": "NoInstrumentation", "free": 0 } ],
+      "page": "ms-settings:privacy-general", "source": "https://learn.microsoft.com/windows/privacy/manage-connections-from-windows-operating-system-components-to-microsoft-services"
+    },
+    {
+      "id": "privacy-language-list", "group": "privacy", "name": "Language list for websites",
+      "what": "Lets websites see which languages you prefer, so that they can show the right one.",
+      "limits": "It stops Windows from offering your list of languages. Browsers have a language setting of their own and may still send it, and websites can guess your country from your internet address.",
+      "key": "Control Panel\\International\\User Profile", "value": "HttpAcceptLanguageOptOut", "default": 0,
+      "choices": [
+        { "data": 1, "name": "Not shared", "effect": "Some websites may open in another language until you choose yours there." },
+        { "data": 0, "name": "Shared", "effect": "Websites can use your list to choose a language." }
+      ],
+      "page": "ms-settings:privacy-general", "source": "https://learn.microsoft.com/windows/privacy/manage-connections-from-windows-operating-system-components-to-microsoft-services"
+    },
+    {
+      "id": "privacy-online-speech", "group": "privacy", "name": "Online speech recognition",
+      "what": "Sends what you say to Microsoft, which turns it into text for voice typing and some apps.",
+      "limits": "It stops Windows from sending your voice for this service. Speech features that work on the PC itself stay, and an app with its own speech service is not affected.",
+      "key": "Software\\Microsoft\\Speech_OneCore\\Settings\\OnlineSpeechPrivacy", "value": "HasAccepted", "default": 0,
+      "choices": [
+        { "data": 0, "name": "Off", "effect": "Voice typing and apps that rely on this service stop understanding speech." },
+        { "data": 1, "name": "On", "effect": "Your voice is sent to Microsoft while you use such a feature.", "onlyInWindows": "Turning it on means agreeing to send your voice to Microsoft, so do that yourself in Windows Settings." }
+      ],
+      "policies": [ { "key": "Software\\Policies\\Microsoft\\InputPersonalization", "value": "AllowInputPersonalization", "free": 1 }, { "mdm": "Privacy/AllowInputPersonalization", "free": 1 } ],
+      "page": "ms-settings:privacy-speech", "source": "https://learn.microsoft.com/windows/privacy/manage-connections-from-windows-operating-system-components-to-microsoft-services"
+    },
+    {
+      "id": "privacy-advertising-id", "group": "privacy", "name": "Advertising ID",
+      "what": "A number that lets apps recognise you, to show ads that match what you do in other apps.",
+      "limits": "Without it you see just as many ads, but they match you less. It does not affect ads on websites, which use cookies.",
+      "defaultText": "Chosen at setup",
+      "onlyInWindows": "Microsoft describes no way for other programs to change it for one account.",
+      "page": "ms-settings:privacy-general", "source": "https://support.microsoft.com/windows/general-privacy-settings-in-windows-7c7f6a09-cebd-5589-c376-7f505e5bf65a"
+    },
+    {
+      "id": "privacy-diagnostic-data", "group": "privacy", "name": "Diagnostic data",
+      "what": "What Windows reports to Microsoft about this PC and how it works.",
+      "limits": "You can turn off the optional part. Windows always sends the required part.",
+      "defaultText": "Chosen at setup",
+      "onlyInWindows": "It applies to the whole PC, not only to your account.",
+      "page": "ms-settings:privacy-feedback", "source": "https://learn.microsoft.com/windows/privacy/manage-connections-from-windows-operating-system-components-to-microsoft-services"
+    },
+    {
+      "id": "notifications-flashing", "group": "notifications", "name": "Flashing taskbar buttons",
+      "what": "An app that wants your attention can make its taskbar button flash.",
+      "limits": "Notifications in the corner of the screen are separate and stay as they are.",
+      "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "value": "TaskbarFlashing", "default": 1, "minBuild": 22621,
+      "choices": [
+        { "data": 0, "name": "Off", "effect": "Buttons no longer flash, so you may notice later that an app is waiting for you." },
+        { "data": 1, "name": "On", "effect": "Buttons flash when an app wants your attention." }
+      ],
+      "policies": [ { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer", "value": "NoSetTaskbar", "free": 0 }, { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer", "value": "TaskbarLockAll", "free": 0 } ],
+      "page": "ms-settings:taskbar", "source": "https://learn.microsoft.com/windows/apps/develop/settings/settings-windows-11"
+    },
+    {
+      "id": "notifications-badges", "group": "notifications", "name": "Badges on taskbar buttons",
+      "what": "A small mark on an app's taskbar button, such as the number of unread messages.",
+      "limits": "The messages still arrive. Only the mark on the button goes.",
+      "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "value": "TaskbarBadges", "default": 1, "minBuild": 22000,
+      "choices": [
+        { "data": 0, "name": "Off", "effect": "Taskbar buttons no longer show counts or marks." },
+        { "data": 1, "name": "On", "effect": "Apps can show a count or a mark on their button." }
+      ],
+      "policies": [ { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer", "value": "NoSetTaskbar", "free": 0 }, { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer", "value": "TaskbarLockAll", "free": 0 } ],
+      "page": "ms-settings:taskbar", "source": "https://learn.microsoft.com/windows/apps/develop/settings/settings-common"
+    },
+    {
+      "id": "notifications-start-tips", "group": "notifications", "name": "Tips and suggested apps in Start",
+      "what": "Start can show tips, shortcuts, new apps and websites under Recommended.",
+      "limits": "It does not remove the Recommended part of Start, and recently opened files have a setting of their own under Privacy.",
+      "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "value": "Start_IrisRecommendations", "default": 1, "minBuild": 22621,
+      "choices": [
+        { "data": 0, "name": "Off", "effect": "Start no longer shows tips and suggested apps." },
+        { "data": 1, "name": "On", "effect": "Start can show tips and suggested apps." }
+      ],
+      "policies": [ { "key": "Software\\Policies\\Microsoft\\Windows\\Explorer", "value": "HideRecommendedSection", "free": 0 }, { "mdm": "Start/HideRecommendedSection", "free": 0 }, { "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer", "value": "NoSetTaskbar", "free": 0 } ],
+      "page": "ms-settings:personalization-start", "source": "https://learn.microsoft.com/windows/apps/develop/settings/settings-windows-11"
+    },
+    {
+      "id": "notifications-usb", "group": "notifications", "name": "USB connection problems",
+      "what": "Tells you when a USB device does not connect properly.",
+      "limits": "It only turns the message off. A device that has a problem still has it.",
+      "key": "Software\\Microsoft\\Shell\\USB", "value": "NotifyOnUsbErrors", "default": 1,
+      "choices": [
+        { "data": 0, "name": "Off", "effect": "Windows no longer tells you when a USB device has a problem." },
+        { "data": 1, "name": "On", "effect": "Windows tells you when a USB device has a problem." }
+      ],
+      "page": "ms-settings:usb", "source": "https://learn.microsoft.com/windows/apps/develop/settings/settings-common"
+    },
+    {
+      "id": "notifications-apps", "group": "notifications", "name": "Notifications from apps",
+      "what": "Which apps may show messages in the corner of the screen, and with what sound.",
+      "defaultText": "On",
+      "onlyInWindows": "Microsoft describes no way for other programs to change it.",
+      "page": "ms-settings:notifications", "source": "https://support.microsoft.com/windows/change-notification-and-do-not-disturb-settings-in-windows-8942c744-6198-fe56-4639-34320cf9444e"
+    },
+    {
+      "id": "notifications-do-not-disturb", "group": "notifications", "name": "Do not disturb",
+      "what": "Sends notifications straight to the notification centre, without showing them, when you choose or at set times.",
+      "defaultText": "Off",
+      "onlyInWindows": "Microsoft describes how to read it, but no way for other programs to change it.",
+      "page": "ms-settings:notifications", "source": "https://learn.microsoft.com/windows/apps/develop/settings/settings-common"
+    },
+    {
+      "id": "power-weak-charger", "group": "power", "name": "Slow charging message",
+      "what": "Tells you when the PC charges slowly over USB, for example because the charger is too weak.",
+      "limits": "It only turns the message off. The PC charges just as slowly. A PC that does not charge over USB never shows it.",
+      "key": "Software\\Microsoft\\Shell\\USB", "value": "NotifyOnWeakCharger", "default": 1,
+      "choices": [
+        { "data": 0, "name": "Off", "effect": "Windows no longer tells you when a charger is too weak." },
+        { "data": 1, "name": "On", "effect": "Windows tells you when a charger is too weak." }
+      ],
+      "page": "ms-settings:usb", "source": "https://learn.microsoft.com/windows/apps/develop/settings/settings-common"
+    },
+    {
+      "id": "power-screen", "group": "power", "name": "Turn the screen off",
+      "what": "How long the PC waits without input before the screen goes dark.",
+      "limits": "A shorter time saves energy. Programs keep running while the screen is off.",
+      "reads": "screen",
+      "onlyInWindows": "A PC has one active power plan for everyone who uses it, not one for each account.",
+      "page": "ms-settings:powersleep", "source": "https://learn.microsoft.com/windows/win32/power/power-policy-settings"
+    },
+    {
+      "id": "power-sleep", "group": "power", "name": "Go to sleep",
+      "what": "How long the PC waits without input before it goes to sleep.",
+      "limits": "Asleep, the PC uses very little energy and programs pause, including downloads.",
+      "reads": "sleep",
+      "onlyInWindows": "A PC has one active power plan for everyone who uses it, not one for each account.",
+      "page": "ms-settings:powersleep", "source": "https://learn.microsoft.com/windows/win32/power/power-policy-settings"
+    },
+    {
+      "id": "power-mode", "group": "power", "name": "Power mode",
+      "what": "Whether Windows favours a longer battery life or more speed.",
+      "defaultText": "Depends on the PC",
+      "onlyInWindows": "It applies to the whole PC, not only to your account.",
+      "page": "ms-settings:powersleep", "source": "https://support.microsoft.com/windows/change-the-power-mode-for-your-windows-pc-c2aff038-22c9-f46d-5ca0-78696fdf2de8"
+    }
+  ]
+}

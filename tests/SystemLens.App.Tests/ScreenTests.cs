@@ -275,6 +275,20 @@ public partial class ScreenTests
             preinstalled.List = PreinstalledList.Removed;
             preinstalled.CurrentRemoved = preinstalled.Removed[0];
             await Check("removed apps");
+            WindowsSettingsViewModel settings = shell.WindowsSettings;
+            foreach (string id in new[] { "taskbar-search", "explorer-extensions", "privacy-recent-items", "notifications-start-tips", "power-screen" })
+            {
+                settings.Open(id);
+                await Ui.Until(() => settings.Current?.Id == id);
+                await Check("setting " + id);
+            }
+
+            settings.Open("taskbar-alignment");
+            settings.Current!.Options[1].IsChosen = true;
+            await Check("chosen setting");
+            await settings.ReviewAsync();
+            await Check("settings review");
+            shell.Dialog!.Cancel();
 
             shell.SelectedPage = shell.Pages[0];
             ((OverviewViewModel)shell.Pages[0]).Findings[0].IsOpen = true;

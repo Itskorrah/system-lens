@@ -20,6 +20,7 @@
       <DataTemplate DataType="{x:Type vm:StorageViewModel}"><v:StoragePage /></DataTemplate>
       <DataTemplate DataType="{x:Type vm:StartupViewModel}"><v:StartupPage /></DataTemplate>
       <DataTemplate DataType="{x:Type vm:AppsViewModel}"><v:AppsPage /></DataTemplate>
+      <DataTemplate DataType="{x:Type vm:WindowsSettingsViewModel}"><v:WindowsSettingsPage /></DataTemplate>
       <DataTemplate DataType="{x:Type vm:MachineViewModel}"><v:MachinePage /></DataTemplate>
       <DataTemplate DataType="{x:Type vm:HistoryViewModel}"><v:HistoryPage /></DataTemplate>
       <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><v:SettingsPage /></DataTemplate>

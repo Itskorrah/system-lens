@@ -20,13 +20,15 @@ public sealed partial class PlanStepViewModel(int index, PlanStep step, string b
     [ObservableProperty]
     public partial string After { get; private set; } = after;
 
-    public string? Detail { get; } = step switch
+    [ObservableProperty]
+    public partial string? Detail { get; private set; } = step switch
     {
         RecycleStep { KeptCopyPath: { } kept } => "Keeping " + kept,
         MoveStep move => isUndo ? "Back from " + move.Destination : move.IsRename ? "New name: " + System.IO.Path.GetFileName(move.Destination) : "To " + move.Destination,
         StartupStep startup => startup.Command,
         UpdateStep => "From the WinGet catalogue",
         RemoveAppStep remove => isUndo ? "Without the settings and data it had" : "By " + remove.Maker + ". " + remove.Consequence,
+        SettingStep setting => isUndo ? null : setting.Effect,
         InstallStep install => $"By {install.Publisher}, from the WinGet catalogue. Licence: {install.License ?? "not stated"}",
         _ => null,
     };
@@ -49,6 +51,7 @@ public sealed partial class PlanStepViewModel(int index, PlanStep step, string b
     {
         Before = step.ProposedState;
         After = step.RestoredState;
+        Detail = step is SettingStep ? null : Detail; // It says what the change does, which no longer holds.
     }
 
     partial void OnResultChanged(StepResult? value)
@@ -244,6 +247,7 @@ public sealed partial class PlanDialogViewModel : ObservableObject
         {
             int restored = Total - run.Steps.Count(s => s.Result is { RestoreData: not null, Status: StepStatus.Succeeded or StepStatus.Unverified });
             return restored < Total ? $"{Format.Count(restored)} of {Format.Count(Total)} put back." + (_cancel.IsCancellationRequested ? " You stopped it before the end." : " The reason is above.")
+                : Plan.Steps.All(s => s is SettingStep) ? "The settings are back as they were."
                 : !RemovesApps ? "Everything is back as it was."
                 : Total == 1 ? "The app is back, as new." : "The apps are back, as new.";
         }

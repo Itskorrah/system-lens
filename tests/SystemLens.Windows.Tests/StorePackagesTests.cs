@@ -76,15 +76,21 @@ public class StorePackagesTests
             run = await executor.RunAsync(again.Approve(again.Fingerprint), null, default);
             Assert.True(run.Status == RunStatus.Completed, run.Steps[0].Result.Message);
 
-            // Windows holds on to its copy for longer than it needs, so take it away as an administrator would.
+            // Windows holds on to its copy for longer than it needs, so take it away as an administrator would. It can refuse while it is busy.
             var manager = new PackageManager();
-            await manager.DeprovisionPackageForAllUsersAsync(last.FamilyName);
-            foreach (string copy in manager.FindPackages(last.FamilyName).Select(p => p.Id.FullName).ToArray())
+            string answers = "";
+            for (int attempt = 0; attempt < 20 && manager.FindPackages(last.FamilyName).Any(); attempt++)
             {
-                await manager.RemovePackageAsync(copy, RemovalOptions.RemoveForAllUsers);
+                await Task.Delay(attempt == 0 ? 0 : 1000, TestContext.Current.CancellationToken);
+                answers += "\nDeprovision: " + (await manager.DeprovisionPackageForAllUsersAsync(last.FamilyName)).ErrorText;
+                foreach (string copy in manager.FindPackages(last.FamilyName).Select(p => p.Id.FullName).ToArray())
+                {
+                    answers += "\nRemove: " + (await manager.RemovePackageAsync(copy, RemovalOptions.RemoveForAllUsers)).ErrorText;
+                }
             }
 
-            Assert.Empty(manager.FindPackages(last.FamilyName));
+            Assert.True(!manager.FindPackages(last.FamilyName).Any(), "Windows kept its copy of " + last.Name + "." + answers);
+            TestContext.Current.SendDiagnosticMessage("Taking the copy away:" + answers);
             StepResult undo = (await executor.RestoreAsync(run, null, default)).Steps[0].Result;
             Assert.Equal(StepStatus.Succeeded, undo.Status);
             Assert.True(undo.Message.StartsWith(ActionExecutor.UndoFailed + "Windows ", StringComparison.Ordinal) && undo.Message.EndsWith(RemoveAppStep.StoreHint, StringComparison.Ordinal) && !undo.Message.Contains("0x"), undo.Message);

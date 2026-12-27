@@ -282,6 +282,33 @@
     </Setter>
   </Style>
 
+  <!-- One of several answers to a question, with its explanation beside it. -->
+  <Style x:Key="OptionButton" TargetType="RadioButton">
+    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RadioButton">
+          <DockPanel Background="Transparent">
+            <Grid DockPanel.Dock="Left" Width="18" Height="18" VerticalAlignment="Top" Margin="0,3,0,0">
+              <Ellipse x:Name="Ring" Stroke="{DynamicResource ControlLine}" StrokeThickness="1" Fill="{DynamicResource Raised}" />
+              <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{DynamicResource OnAccent}" Visibility="Hidden" />
+            </Grid>
+            <ContentPresenter Margin="8,3,0,3" />
+          </DockPanel>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource Accent}" /></Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Ring" Property="Fill" Value="{DynamicResource Accent}" />
+              <Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource Accent}" />
+              <Setter TargetName="Dot" Property="Visibility" Value="Visible" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <Style TargetType="ListBox">
     <!-- The stock template turns white when disabled, which happens behind every dialog. -->
     <Setter Property="Template">

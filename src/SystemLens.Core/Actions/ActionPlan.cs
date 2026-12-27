@@ -16,6 +16,7 @@ namespace SystemLens.Core.Actions;
 [JsonDerivedType(typeof(InstallStep), "install")]
 [JsonDerivedType(typeof(MoveStep), "move")]
 [JsonDerivedType(typeof(RemoveAppStep), "remove-app")]
+[JsonDerivedType(typeof(SettingStep), "setting")]
 public abstract record PlanStep
 {
     /// <summary>State seen when the plan was made. If it differs at run time, the step is skipped.</summary>
@@ -107,6 +108,16 @@ public sealed record RemoveAppStep(string FamilyName, string Name, string Maker,
     public override string ProposedState => "Removed";
     public override string RestoredState => "Installed as new"; // Windows may have kept another version than the one that was removed.
     public override string RestoredText => "The app is back, as new. Its earlier settings and data are not.";
+}
+
+/// <summary>Switches one Windows setting of the current user. It names an entry of the list that comes with SystemLens, never a place in the registry.</summary>
+/// <param name="Value">The number that stands for the choice in that list.</param>
+/// <param name="Effect">What changes, as shown in the review.</param>
+public sealed record SettingStep(string SettingId, string Name, int Value, string Choice, string Effect) : PlanStep
+{
+    public override string Title => "Change setting";
+    public override string Target => Name;
+    public override string ProposedState => Choice;
 }
 
 public enum Reversibility { Full, Conditional, None }

@@ -3,6 +3,7 @@ using SystemLens.App.Services;
 using SystemLens.App.ViewModels;
 using SystemLens.Core.Actions;
 using SystemLens.Core.Machine;
+using SystemLens.Core.Settings;
 using SystemLens.Core.Storage;
 
 namespace SystemLens.App.Tests;
@@ -289,6 +290,88 @@ public class FlowTests
         Assert.Contains("demo", shell.Notice);
         var record = new RunViewModel(Assert.Single(services.History.Recent(5)));
         Assert.Equal(("Partly put back", true), (record.Status, record.Steps[1].IsProblem));
+    });
+
+    [Fact]
+    public Task Windows_settings_are_chosen_in_several_groups_changed_and_put_back() => Ui.WithDemo(async (shell, services) =>
+    {
+        WindowsSettingsViewModel page = shell.WindowsSettings;
+        shell.SelectedPage = page;
+        await Ui.Until(() => page.Rows.Count > 0);
+        Assert.False(page.CanReview);
+        foreach (SettingGroup group in Enum.GetValues<SettingGroup>())
+        {
+            page.Group = group;
+            Assert.Same(page.Rows[0], page.Current);
+            Assert.All(page.Rows, r => Assert.True(!r.HasChange && r.Options.Count(o => o.IsChosen) == Math.Min(r.Options.Count, 1), r.Id));
+            Assert.All(page.Rows, r => Assert.True(r.Options.Count > 1 || r.WhyNot is not null, r.Id));
+        }
+
+        page.Open("explorer-extensions");
+        page.Current!.Options.Single(o => o.Name == "Shown").IsChosen = true;
+        Assert.Equal([false, true], page.Current.Options.Select(o => o.IsChosen));
+        page.Open("taskbar-alignment");
+        page.Current!.Options.Single(o => o.Name == "Left").IsChosen = true;
+        Assert.Equal("2 changes chosen: Taskbar alignment, File name extensions", page.ChosenText);
+
+        // Coming back to the page reads everything again and keeps the choices.
+        shell.SelectedPage = shell.Pages[0];
+        await page.ReloadAsync();
+        Assert.Equal(("taskbar-alignment", "To: Left"), (page.Current!.Id, page.Current.Change));
+
+        await page.ReviewAsync();
+        Assert.Equal(["Centre (not set)", "Hidden"], shell.Dialog!.Steps.Select(s => s.Before));
+        await shell.Dialog.ConfirmAsync();
+        Assert.True(shell.Dialog.CanUndo, shell.Dialog.Summary);
+        shell.Dialog.Cancel();
+        await Ui.Until(() => page.Rows[0].Now == "Left");
+        Assert.False(page.CanReview);
+
+        shell.Dialog = new PlanDialogViewModel(services, services.History.Recent(1)[0], _ => shell.Dialog = null);
+        await shell.Dialog.ConfirmAsync();
+        shell.Dialog.Cancel();
+        await page.ReloadAsync();
+        Assert.Equal("Centre (not set)", page.Rows[0].Now);
+        page.Group = SettingGroup.Explorer;
+        Assert.Equal("Hidden", page.Rows[0].Now);
+    });
+
+    [Fact]
+    public Task Managed_unknown_and_protected_settings_offer_nothing_but_a_reason() => Ui.WithDemo(async (shell, _) =>
+    {
+        WindowsSettingsViewModel page = shell.WindowsSettings;
+        await page.ReloadAsync();
+        foreach ((string id, string change, string reason) in new[]
+        {
+            ("notifications-start-tips", "Managed", "policy"),
+            ("notifications-usb", "Left alone", "does not know"),
+            ("taskbar-widgets", "In Windows Settings", "refuses"),
+            ("power-sleep", "In Windows Settings", "power plan"),
+        })
+        {
+            page.Open(id);
+            Assert.Equal((id, change), (page.Current!.Id, page.Current.Change));
+            Assert.Empty(page.Current.Options);
+            Assert.Contains(reason, page.Current.WhyNot);
+        }
+
+        page.OpenPage();
+        Assert.Contains("demo", shell.Notice);
+        page.Open("privacy-online-speech");
+        Assert.Equal(["Leave it", "Off"], page.Current!.Options.Select(o => o.Name));
+        Assert.Null(page.Current.WhyNot);
+    });
+
+    [Fact]
+    public Task Search_leads_to_the_setting_itself() => Ui.WithDemo(async (shell, _) =>
+    {
+        shell.Search.Open();
+        shell.Search.Query = "hidden files";
+        shell.Search.Selected = shell.Search.Results.Single(r => r.Title == "Hidden files and folders");
+        shell.Search.Accept();
+        await Ui.Until(() => shell.WindowsSettings.Current is not null);
+        Assert.Same(shell.WindowsSettings, shell.SelectedPage);
+        Assert.Equal("explorer-hidden-files", shell.WindowsSettings.Current!.Id);
     });
 
     [Fact]

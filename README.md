@@ -20,6 +20,7 @@ It runs entirely on your PC. There is no account and no telemetry. It uses the i
 - **Startup apps.** Turns your own startup entries on or off, the same way Task Manager does.
 - **Apps.** What is installed, and which apps have a newer version in the WinGet catalogue. You choose which to update and review them first. You can also search the catalogue for new apps, see who publishes them, and install several at once. An app list saves which apps you have and installs them on another PC.
 - **Preinstalled apps.** Says what each one does, who made it and what stops working without it. You remove the ones you do not want for your account only, and can put them back. Apps that Windows or other apps need are left out, with the reason.
+- **Windows settings.** Settings of the taskbar, File Explorer, privacy, notifications and power, each with what it does, how it is set now and what Windows uses by default. You change the ones you choose for your account only, and undo brings back exactly what was there. There is no "recommended" set. What an employer or school manages is left alone.
 - **This PC.** The hardware as Windows reports it.
 - **History.** Every change SystemLens made, with undo. Also crashes from the Windows event log, and free space over time.
 
