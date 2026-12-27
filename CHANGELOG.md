@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.0-alpha.4] - 2026-12-27
+
 ### Added
 
 - Move and Rename in Storage. Taken names and free space are checked before the review, nothing is ever replaced, and both can be undone. A move to another drive is copied, compared with the original and only then removed from the old place, and you can stop it halfway.

@@ -1,34 +1,26 @@
 # Roadmap
 
-This is an order of work, not a set of dates. A feature moves to the app when it works from end to end, with explanation, review, verification and tests.
+This is an order of work, not a set of dates. What testers report can change it. A feature moves to the app when it works from end to end, with explanation, review, verification and tests. Where a change can be measured, the feature measures before and after, starting with gaming.
 
-## 0.1: understand and tidy (now)
+## In the app now
 
-Overview, activity, storage, clean-up, startup apps, installed apps, app updates, new apps, hardware and history.
+Overview, activity, storage, clean-up, moving and renaming files, startup apps, installed apps, app updates, new apps, hardware and history.
 
-## 0.2: manage apps and files
+## Next, in this order
 
-- Saving an app list and installing it on another PC.
+1. **App setup lists.** Save your apps and install them again on another PC.
+2. **More developer tools.** Git repositories with work that is not pushed, and package caches next to the projects that use them. Containers and images may follow.
+3. **Debloating.** Preinstalled apps, explained one by one and matched to the Windows version, removed for the current user only where they can be installed again.
+4. **Windows settings.** Taskbar, File Explorer, privacy, notifications and power, where Microsoft documents the setting, with undo.
+5. **What changed?** A timeline that sets new apps, updates and settings beside slowdowns and crashes.
+6. **Gaming.** Frame rates, stutter and what limits performance, from Windows event tracing. No injection, and nothing that could upset anti-cheat software.
+7. **Profiles.** Gaming, work, battery and quiet modes that restore the earlier state when they end.
+8. **Networking and maintenance.** Connection troubleshooting, drivers, system file checks, and services and scheduled tasks with explanations. Steps that need administrator rights need a narrow elevated helper first.
+9. **Version 1.0.** Fixes for what testers find, and a signed installer if a certificate is paid for.
 
-## 0.3: explain change over time
+## Without a place yet
 
-- What changed between two dates: apps, drivers, updates and folder sizes.
-- A view that lines up crashes with changes.
-- Services and scheduled tasks, read-only at first, with explanations.
-
-## 0.4: fit the PC to its use
-
-- More developer space: Git repositories, containers and images. The view of projects and virtual disks is in the app already.
-- Preinstalled apps, explained one by one and matched to the Windows version, removed for the current user only where they can be reinstalled.
-- Windows preferences for taskbar, File Explorer, notifications and privacy, where Microsoft documents the setting.
-
-## Later
-
-- Game sessions with frame times from Windows event tracing, comparing before and after. No injection, and nothing that could upset anti-cheat software.
-- Workload profiles that restore the earlier state when they end.
-- A narrow elevated helper for steps that need administrator rights.
 - Temperature sensors, if a safe source exists that does not need a kernel driver.
-- Signed builds.
 
 ## Not planned
 

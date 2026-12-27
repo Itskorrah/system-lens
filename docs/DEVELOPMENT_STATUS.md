@@ -2,7 +2,7 @@
 
 For whoever picks this up next. Update it when you stop.
 
-**Version:** 0.1.0-alpha.3, with new apps through WinGet and the developer view. Moving and renaming files are on `main` and not released yet.
+**Version:** 0.1.0-alpha.4, with moving and renaming files. Nothing is half finished.
 
 ## Done
 
@@ -10,8 +10,17 @@ The app, action pipeline, storage tools, findings, explanations, history, demo, 
 
 ## Next
 
-1. Saving an app list and installing it on another PC. `PlanFactory.Install` already takes several apps.
-2. More of the developer view: Git repositories with unpushed work, and package caches next to the projects that use them.
+Do these one at a time and in this order. A feature is finished when it is merged with green checks, this file is up to date, and a small alpha release is out. The [roadmap](ROADMAP.md) says more about each.
+
+1. App setup lists: save your apps and install them again on another PC. `PlanFactory.Install` already takes several apps.
+2. More developer tools: Git repositories with unpushed work, and package caches next to the projects that use them.
+3. Debloating: remove unwanted preinstalled apps, with explanations and a way to get them back.
+4. Windows settings: taskbar, File Explorer, privacy, notifications and power, with undo.
+5. "What changed?": a timeline that links new apps, updates and settings to slowdowns or crashes.
+6. Gaming: frame rates, stutter and what limits performance, measured before and after.
+7. Profiles: gaming, work, battery and quiet modes that switch back cleanly.
+8. Networking and maintenance: connection troubleshooting, drivers and system file checks.
+9. Version 1.0: fix what testers find, and add a signed installer if a certificate is paid for.
 
 ## Good to know
 
@@ -25,5 +34,5 @@ The app, action pipeline, storage tools, findings, explanations, history, demo, 
 - `SystemLens.Bench -- --updates` checks for updates on a real PC and prints counts only. Run it after touching packaging. WinGet needs `Microsoft.Management.Deployment.winmd` beside the program, and nothing else fails when that file is missing.
 - `MoveStep` covers both moving and renaming. `MoveStepHandler` moves within a drive, and `DriveCopy` does the copy, compare and remove for another one. Tests on a PC with one drive pass `isOtherDrive` to take that path.
 - `DriveCopy` flushes every file before its original may go. That costs about 3 milliseconds a file and is why many small files are slow.
-- History written after this change contains "move" steps, which alpha.3 and older cannot read. Say so in the release notes.
+- A new kind of step makes history unreadable for older versions, as "move" did for alpha.3. Say so in the release notes.
 - Reading a Recycle Bin item back means moving its `$R` file and deleting the matching `$I` file.
