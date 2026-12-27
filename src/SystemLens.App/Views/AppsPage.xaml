@@ -10,6 +10,7 @@
     <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Margin="0,14,0,0">
       <StackPanel Orientation="Horizontal">
         <RadioButton Content="Installed" Style="{StaticResource ViewTab}" GroupName="AppsTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Installed}" />
+        <RadioButton Content="Preinstalled" Style="{StaticResource ViewTab}" GroupName="AppsTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Preinstalled}" />
         <RadioButton Content="Updates" Style="{StaticResource ViewTab}" GroupName="AppsTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Updates}" />
         <RadioButton Content="Get apps" Style="{StaticResource ViewTab}" GroupName="AppsTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Find}" />
         <RadioButton Content="App lists" Style="{StaticResource ViewTab}" GroupName="AppsTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Lists}" />
@@ -37,6 +38,10 @@
           <TextBlock Text="No app matches that filter." Style="{StaticResource Muted}" Margin="0,48,0,0" Visibility="{Binding IsEmpty, Converter={StaticResource Visible}}" />
         </Grid>
       </DockPanel>
+
+      <Grid Visibility="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Preinstalled}">
+        <v:PreinstalledView DataContext="{Binding Preinstalled}" />
+      </Grid>
 
       <Grid Visibility="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Find}">
         <v:FindAppsView DataContext="{Binding Find}" />

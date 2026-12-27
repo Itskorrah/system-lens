@@ -389,6 +389,16 @@
       "technical": "The file uses the format of \"winget export\", so \"winget import\" can read it too. From a file that you open, SystemLens takes package names only and checks their form. Names, publishers, versions and licences come from the catalogue. Versions, sources and installer options in the file are ignored. A list can hold up to 1,000 apps and 1 MB. WinGet matches installed apps to its catalogue by name, publisher and identifiers, so now and then it misses one or picks a related package.",
       "sources": [{ "title": "The export command", "url": "https://learn.microsoft.com/windows/package-manager/winget/export" }, { "title": "The import command", "url": "https://learn.microsoft.com/windows/package-manager/winget/import" }],
       "related": ["new-apps", "app-updates", "installed-apps"]
+    },
+    {
+      "id": "preinstalled-apps",
+      "title": "Preinstalled apps",
+      "summary": "Windows and PC makers put apps on a PC before you use it. You can remove many of them for your account and get them back later.",
+      "normal": "An app that comes back is set up as new. What it kept for itself, such as settings, sign-ins and notes that were not synced, was deleted when you removed it. Files in your own folders and data in an online account stay. Removing an app often frees little space, because Windows keeps a copy for other accounts. An app you do not open costs little, so there is no need to remove apps only to make a PC faster.",
+      "options": ["Open an app once more before you remove it, and check that nothing in it is only on this PC.", "To get an app back, use Put it back under Apps, Preinstalled, Removed. Windows sets it up from its own copy.", "If Windows kept no copy, get the app from the Microsoft Store. That uses the internet, and the Store may ask you to sign in.", "If a removed app returns, Windows added it again, for example when you signed in or after a large update. You can remove it again."],
+      "technical": "SystemLens removes a package for the current user through the package manager of Windows, without administrator rights. The package stays on the drive while Windows provides it to new accounts or another account uses it. Undo registers that copy again, which needs no internet. Parts of Windows, parts that apps share and apps that others depend on are never offered. SystemLens keeps a list of apps with what stops working without each one, and offers nothing that is not on it. Preventing Windows from adding an app again needs administrator rights, so SystemLens does not do it.",
+      "sources": [{ "title": "Uninstall or remove apps in Windows", "url": "https://support.microsoft.com/windows/apps/uninstall-or-remove-apps-and-programs-in-windows" }, { "title": "Overview of apps on Windows", "url": "https://learn.microsoft.com/windows/application-management/overview-windows-apps" }, { "title": "Removing a package for one user", "url": "https://learn.microsoft.com/uwp/api/windows.management.deployment.packagemanager.removepackageasync" }],
+      "related": ["installed-apps", "new-apps", "free-space"]
     }
   ]
 }

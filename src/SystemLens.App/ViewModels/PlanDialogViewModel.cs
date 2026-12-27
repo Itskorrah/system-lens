@@ -21,6 +21,7 @@ public sealed partial class PlanStepViewModel(int index, PlanStep step, string b
         MoveStep move => isUndo ? "Back from " + move.Destination : move.IsRename ? "New name: " + System.IO.Path.GetFileName(move.Destination) : "To " + move.Destination,
         StartupStep startup => startup.Command,
         UpdateStep => "From the WinGet catalogue",
+        RemoveAppStep remove => isUndo ? "Without the settings and data it had" : "By " + remove.Maker + ". " + remove.Consequence,
         InstallStep install => $"By {install.Publisher}, from the WinGet catalogue. Licence: {install.License ?? "not stated"}",
         _ => null,
     };
@@ -40,14 +41,15 @@ public sealed partial class PlanStepViewModel(int index, PlanStep step, string b
 
     partial void OnResultChanged(StepResult? value)
     {
+        bool undoFailed = value?.Message.StartsWith(ActionExecutor.UndoFailed, StringComparison.Ordinal) == true;
         Outcome = value is null ? "" : value.Status switch
         {
-            StepStatus.Succeeded => "Done",
+            StepStatus.Succeeded when !undoFailed => "Done",
             StepStatus.Restored => "Put back",
             StepStatus.NotRun => value.Message,
             _ => value.Message,
         };
-        IsProblem = value?.Status is StepStatus.Failed or StepStatus.Unverified or StepStatus.SkippedChanged;
+        IsProblem = undoFailed || value?.Status is StepStatus.Failed or StepStatus.Unverified or StepStatus.SkippedChanged;
         Activity = value is { Status: StepStatus.Started } ? value.Message : "";
     }
 }
@@ -87,9 +89,10 @@ public sealed partial class PlanDialogViewModel : ObservableObject
         _reviewedFingerprint = "";
         IReadOnlyList<StepRecord> undoable = [.. restoring.Steps.Where(s => s.Result is { RestoreData: not null, Status: StepStatus.Succeeded or StepStatus.Unverified })];
         ConfirmLabel = undoable.Count == 1 ? "Put it back" : $"Put {Format.Count(undoable.Count)} items back";
-        Steps = [.. undoable.Select(s => new PlanStepViewModel(s.Index, s.Step, s.Step.ProposedState, s.Step.Before.Description, isUndo: true))];
+        Steps = [.. undoable.Select(s => new PlanStepViewModel(s.Index, s.Step, s.Step.ProposedState, s.Step.RestoredState, isUndo: true))];
         Title = "Undo: " + Plan.Title;
-        Why = "This reverses only what SystemLens changed at " + When.Text(restoring.StartedAt) + ". If something has changed since, that item is left alone.";
+        Why = "This reverses only what SystemLens changed at " + When.Text(restoring.StartedAt) + ". If something has changed since, that item is left alone."
+            + (RemovesApps ? " Windows sets the app up as new from its own copy, without the internet. Settings and data from before do not come back." : "");
         Total = Steps.Count;
     }
 
@@ -103,12 +106,13 @@ public sealed partial class PlanDialogViewModel : ObservableObject
     public bool CanConfirm => Steps.Count > 0;
     public bool ShowsDetails => !IsRestore && CanConfirm;
     public string CancelLabel => CanConfirm ? "Cancel" : "Close";
+    private bool RemovesApps => Plan.Steps.Any(s => s is RemoveAppStep);
     public string StepCount => Format.Plural(Steps.Count, "change", "changes");
     public string Privileges => Plan.UsesInternet
         ? "Uses the internet. " + (Plan.RequiresAdmin ? "Windows may ask you to approve an installer as administrator. SystemLens itself does not get those rights." : "Does not need administrator rights.")
         : Plan.RequiresAdmin ? "Needs administrator rights." : "Does not need administrator rights.";
     public string Restart => Plan.RequiresRestart ? "Takes effect after a restart." : Plan.UsesInternet ? "An installer may ask for a restart to finish." : "No restart needed.";
-    public string StopLabel => Plan.UsesInternet ? "Stop after this app" : Plan.Steps.Any(s => s is MoveStep { Copies: true }) ? "Stop" : "Stop after this item";
+    public string StopLabel => Plan.UsesInternet || RemovesApps ? "Stop after this app" : Plan.Steps.Any(s => s is MoveStep { Copies: true }) ? "Stop" : "Stop after this item";
 
     [ObservableProperty]
     public partial PlanPhase Phase { get; private set; }
@@ -221,9 +225,10 @@ public sealed partial class PlanDialogViewModel : ObservableObject
     {
         if (IsRestore || _undone)
         {
-            int restored = Steps.Count(s => s.Result?.Status == StepStatus.Restored);
-            int wanted = restored + Steps.Count(s => s.Result?.Status is StepStatus.Succeeded or StepStatus.Unverified);
-            return restored == wanted ? "Everything is back as it was." : $"{Format.Count(restored)} of {Format.Count(wanted)} put back. The others explain why above.";
+            int restored = Total - run.Steps.Count(s => s.Result is { RestoreData: not null, Status: StepStatus.Succeeded or StepStatus.Unverified });
+            return restored < Total ? $"{Format.Count(restored)} of {Format.Count(Total)} put back." + (_cancel.IsCancellationRequested ? " You stopped it before the end." : " The reason is above.")
+                : !RemovesApps ? "Everything is back as it was."
+                : Total == 1 ? "The app is back, as new." : "The apps are back, as new.";
         }
 
         int done = run.Steps.Count(s => s.Result.Status == StepStatus.Succeeded);

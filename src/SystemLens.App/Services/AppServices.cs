@@ -73,6 +73,7 @@ public sealed class AppServices : IDisposable
     public required IFileContent Content { get; init; }
     public required IRepositoryReader Repositories { get; init; }
     public required IAppSource AppSource { get; init; }
+    public required IStorePackages StorePackages { get; init; }
     public required IListPlaces ListPlaces { get; init; }
     public required IReadOnlyDictionary<string, string> KnownFolders { get; init; }
     public required HistoryStore History { get; init; }
@@ -81,6 +82,7 @@ public sealed class AppServices : IDisposable
     public required MonitorService Monitor { get; init; }
     public KnowledgeBase Knowledge { get; } = KnowledgeBase.Load();
     public CleanupCatalog Cleanup { get; } = CleanupCatalog.Load();
+    public PreinstalledCatalog Preinstalled { get; } = PreinstalledCatalog.Load();
     public DiagnosticEngine Diagnostics { get; } = DiagnosticEngine.CreateDefault();
 
     public StorageScanner CreateScanner() => new(Directories);
@@ -99,6 +101,7 @@ public sealed class AppServices : IDisposable
         Content = Content,
         Repositories = Repositories,
         AppSource = AppSource,
+        StorePackages = StorePackages,
         ListPlaces = places,
         KnownFolders = KnownFolders,
         History = History,
@@ -116,9 +119,10 @@ public sealed class AppServices : IDisposable
         history.Prune(DateTimeOffset.UtcNow);
         var approvals = new RegistryStartupApprovals();
         var apps = new WinGetSource();
+        var packages = new StorePackages();
         var directories = new WindowsDirectoryReader();
         var content = new SharedFileContent();
-        IStepHandler[] handlers = [new RecycleStepHandler(RecycleStepHandler.CreateGuard()), new MoveStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new StartupStepHandler(approvals), new UpdateStepHandler(apps), new InstallStepHandler(apps)];
+        IStepHandler[] handlers = [new RecycleStepHandler(RecycleStepHandler.CreateGuard()), new MoveStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new StartupStepHandler(approvals), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load())];
         return new AppServices
         {
             IsDemo = false,
@@ -128,6 +132,7 @@ public sealed class AppServices : IDisposable
             Content = content,
             Repositories = new RepositoryReader(directories, content, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
             AppSource = apps,
+            StorePackages = packages,
             ListPlaces = new ListDialogs(),
             KnownFolders = Windows.Storage.KnownFolders.ForCatalog(),
             History = history,

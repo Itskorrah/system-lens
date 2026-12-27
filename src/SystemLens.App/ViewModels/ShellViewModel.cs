@@ -268,6 +268,7 @@ public sealed partial class SearchViewModel : ObservableObject
         });
         AppsView(AppsTab.Updates, "App updates", "update upgrade newer version winget");
         AppsView(AppsTab.Find, "Get new apps", "install download find software programs winget");
+        AppsView(AppsTab.Preinstalled, "Remove preinstalled apps", "debloat bloatware uninstall unwanted built-in store come with windows get back");
         AppsView(AppsTab.Lists, "App lists", "save export import restore move new pc setup reinstall backup apps winget");
 
         foreach ((string title, string uri, string keywords) in new[]

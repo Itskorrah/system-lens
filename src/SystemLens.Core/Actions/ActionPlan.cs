@@ -15,6 +15,7 @@ namespace SystemLens.Core.Actions;
 [JsonDerivedType(typeof(UpdateStep), "update")]
 [JsonDerivedType(typeof(InstallStep), "install")]
 [JsonDerivedType(typeof(MoveStep), "move")]
+[JsonDerivedType(typeof(RemoveAppStep), "remove-app")]
 public abstract record PlanStep
 {
     /// <summary>State seen when the plan was made. If it differs at run time, the step is skipped.</summary>
@@ -29,6 +30,13 @@ public abstract record PlanStep
 
     [JsonIgnore]
     public abstract string ProposedState { get; }
+
+    /// <summary>What an undo leads to and what to say afterwards. A change that cannot be reversed completely says so here.</summary>
+    [JsonIgnore]
+    public virtual string RestoredState => Before.Description;
+
+    [JsonIgnore]
+    public virtual string RestoredText => "Put back as it was.";
 }
 
 /// <param name="Token">Compared for equality to detect change.</param>
@@ -86,6 +94,19 @@ public sealed record InstallStep(string PackageId, string Name, string Publisher
     public override string Title => "Install";
     public override string Target => Name + " (" + PackageId + ")";
     public override string ProposedState => Version;
+}
+
+/// <summary>Removes one app that came with Windows for the current user, together with the data that the app keeps for itself.</summary>
+/// <param name="Consequence">What stops working and what is lost, as shown in the review.</param>
+public sealed record RemoveAppStep(string FamilyName, string Name, string Maker, string Consequence) : PlanStep
+{
+    public const string StoreHint = "Get it from the Microsoft Store instead. Apps, Preinstalled, Removed has a button for that.";
+
+    public override string Title => "Remove";
+    public override string Target => Name;
+    public override string ProposedState => "Removed";
+    public override string RestoredState => "Installed as new"; // Windows may have kept another version than the one that was removed.
+    public override string RestoredText => "The app is back, as new. Its earlier settings and data are not.";
 }
 
 public enum Reversibility { Full, Conditional, None }

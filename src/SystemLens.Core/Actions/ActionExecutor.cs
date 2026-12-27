@@ -79,6 +79,9 @@ public interface IActionJournal
 /// <summary>The single path through which SystemLens changes anything outside its own data folder.</summary>
 public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJournal journal, TimeProvider? time = null) : IDisposable
 {
+    /// <summary>How the message of a step begins when it was changed and an undo could not put it back.</summary>
+    public const string UndoFailed = "Undo did not finish. ";
+
     private readonly Dictionary<Type, IStepHandler> _handlers = handlers.ToDictionary(h => h.StepType);
     private readonly TimeProvider _time = time ?? TimeProvider.System;
     private readonly SemaphoreSlim _oneAtATime = new(1, 1);
@@ -221,7 +224,7 @@ public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJo
             {
                 var activity = new Relay(text => progress?.Report(record with { Result = record.Result with { Status = StepStatus.Started, Message = text } }));
                 HandlerFor(record.Step).Restore(record.Step, data, activity, cancellation);
-                result = new StepResult(StepStatus.Restored, "Put back as it was.");
+                result = new StepResult(StepStatus.Restored, record.Step.RestoredText);
             }
             catch (OperationCanceledException)
             {
@@ -230,7 +233,7 @@ public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJo
             catch (Exception ex) when (ex is not (OutOfMemoryException or StackOverflowException))
             {
                 // Keep the data and status, so the user can fix the cause and try again.
-                result = record.Result with { Message = "Undo did not finish. " + ex.Message };
+                result = record.Result with { Message = UndoFailed + ex.Message };
             }
 
             records[i] = record with { Result = result };
