@@ -1,8 +1,11 @@
+using System.Globalization;
 using System.IO;
+using System.Text.Json;
 using System.Windows.Threading;
 using SystemLens.App.Services;
 using SystemLens.Core.Actions;
 using SystemLens.Core.Apps;
+using SystemLens.Core.Changes;
 using SystemLens.Core.History;
 using SystemLens.Core.Machine;
 using SystemLens.Core.Settings;
@@ -69,6 +72,29 @@ internal static class DemoMachine
             history.AddVolume(new VolumeRecord(DateOnly.FromDateTime(now.LocalDateTime.AddDays(-day)), @"C:\", 930 * GB, day == 0 ? Data.FreeBytes : free));
         }
 
+        // Earlier evenings, so that the app knows what is usual here. On one of them a copy keeps the disk busy.
+        for (int day = 9; day >= 2; day--)
+        {
+            DateTimeOffset evening = new DateTimeOffset(now.LocalDateTime.Date.AddDays(-day)).AddHours(18);
+            for (int minute = 0; minute < 150; minute++)
+            {
+                double disk = day == 4 && minute is >= 40 and < 66 ? 96 + (random.NextDouble() * 4) : random.NextDouble() * 12;
+                history.AddMinute(new MinuteRecord(evening.AddMinutes(minute), 9 + (random.NextDouble() * 14), 46 + (random.NextDouble() * 8), disk, 4 + (random.NextDouble() * 6)));
+            }
+        }
+
+        // What an earlier look noticed. The first look of the demo then starts from the demo PC as it is.
+        history.SetSetting("changes.since", now.AddDays(-24).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture));
+        foreach (NoticedChange change in new NoticedChange[]
+        {
+            new(StatePart.Startup, "UserRegistry/Game Launcher", "Game Launcher", NoticedAct.Added, null, null, now.AddDays(-12).AddHours(-3), now.AddDays(-12)),
+            new(StatePart.Settings, "explorer-extensions", "File name extensions", NoticedAct.Changed, "Hidden", "Shown", now.AddDays(-16).AddHours(-20), now.AddDays(-15)),
+            new(StatePart.Apps, "Desktop/Coupon Helper", "Coupon Helper", NoticedAct.Removed, "2.3", null, now.AddDays(-18).AddHours(-2), now.AddDays(-18)),
+        })
+        {
+            history.AddNoticed(change.Until, JsonSerializer.Serialize(change));
+        }
+
         for (int minute = 1439; minute > 0; minute--)
         {
             DateTimeOffset at = now.AddMinutes(-minute);
@@ -122,6 +148,9 @@ internal static class DemoMachine
             ];
         }
 
+        /// <summary>Two hours before Photo Studio crashes for the first time.</summary>
+        private static DateTimeOffset StudioUpdated => DateTimeOffset.Now.AddDays(-9).AddHours(-6);
+
         public IReadOnlyList<StartupEntry> ReadStartup() => startup.Entries();
 
         public IReadOnlyList<InstalledApp> ReadApps()
@@ -138,18 +167,52 @@ internal static class DemoMachine
                 App("Code Editor", "Example Dev Tools", "1.107.0", 398, 12),
                 App("Game Launcher", "Example Games", "3.42.1", 1240, 220),
 
-                App("Photo Studio", "Example Imaging", "15.1.0", 3890, 160),
+                App("Photo Studio", "Example Imaging", "15.1.0", 3890, (today.DayNumber - DateOnly.FromDateTime(StudioUpdated.DateTime).DayNumber)),
                 App("Star Courier", "Example Games", "2.1.4", 88400, 20),
                 App("Visual C++ 2015-2022 Redistributable (x64)", "Microsoft Corporation", "14.44.35211", 21, 220),
                 App("Web Browser", "Example Web", "143.0", 610, 400),
                 App("Driver Helper Service", "Example Hardware", "4.1", 18, 400, system: true),
-                .. packages.Apps().Select(p => App(p.Name, p.Publisher!, p.Version, null, 412, AppKind.Store)),
+                .. packages.Apps().Select(p => App(p.Name, p.Publisher!, p.Version, null, 412, AppKind.Store) with { Id = p.FamilyName }),
                 .. added.Added().Select(a => App(a.Name, a.Publisher, a.Version, null, 0)),
             ];
             return [.. apps.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)];
         }
 
         public bool IsRestartPending() => true;
+
+        public WindowsRecords ReadChanges()
+        {
+            DateTimeOffset now = DateTimeOffset.Now;
+            DateTimeOffset since = now.AddDays(-83);
+            IReadOnlyList<StabilityEvent> problems = ReadStability();
+            DateTimeOffset studio = StudioUpdated;
+            return new WindowsRecords
+            {
+                Updates = new(
+                [
+                    .. Enumerable.Range(0, 30).Select(d => new UpdateRecord(now.AddDays(-d).AddHours(-2), "Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.455." + (900 - (d * 7)) + ".0) - Current Channel (Broad)", false)),
+                    new UpdateRecord(now.AddDays(-19).AddHours(-3), "2026-12 Cumulative Update for Windows 11 (KB5000001) (26200.7462)", false),
+                    new UpdateRecord(now.AddDays(-19).AddHours(-2.8), "2026-12 Cumulative Update for .NET Framework (KB5000002)", false),
+                    new UpdateRecord(now.AddDays(-4).AddHours(-1), "9EXAMPLE0002-Microsoft.BingWeather", true),
+                ], since),
+                Installers = new(
+                [
+                    new InstallerRecord(studio, InstallerAct.Installed, "Photo Studio", "15.1.0"),
+                    new InstallerRecord(studio.AddSeconds(50), InstallerAct.Removed, "Photo Studio", "15.0.4"),
+                    new InstallerRecord(now.AddDays(-20), InstallerAct.Installed, "Star Courier", "2.1.4"),
+                ], now.AddDays(-61)),
+                Apps = new(ReadApps()),
+                Drivers = new(
+                [
+                    new DriverRecord("Example Graphics 12 GB", "oem7.inf", "32.0.15.9144", now.AddDays(-14).AddHours(-2), now.AddDays(-410)),
+                    new DriverRecord("Example Graphics Audio", "oem8.inf", "1.4.3.2", now.AddDays(-14).AddHours(-1.95), now.AddDays(-410)),
+                    new DriverRecord("Example USB Headset", "oem11.inf", "5.12", now.AddDays(-26), now.AddDays(-26)),
+                ]),
+                Clock = new([], since),
+                AppFailures = new([.. problems.Where(p => p.AppName is not null)], now.AddDays(-61)),
+                Shutdowns = new([.. problems.Where(p => p.AppName is null)], since),
+            };
+        }
     }
 }
 

@@ -84,7 +84,10 @@ public static class InstalledAppsReader
                     DateOnly.FromDateTime(package.InstalledDate.LocalDateTime),
                     AppKind.Store,
                     null,
-                    unnamed || package.SignatureKind == PackageSignatureKind.System));
+                    unnamed || package.SignatureKind == PackageSignatureKind.System)
+                {
+                    InstalledAt = package.InstalledDate.ToUniversalTime(),
+                });
             }
             catch (Exception ex) when (ex is COMException or IOException or ArgumentException)
             {

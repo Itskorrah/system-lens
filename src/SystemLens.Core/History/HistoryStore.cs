@@ -18,6 +18,7 @@ public sealed class HistoryStore : IActionJournal, IDisposable
 {
     public static readonly TimeSpan MinuteRetention = TimeSpan.FromDays(30);
     public static readonly TimeSpan VolumeRetention = TimeSpan.FromDays(730);
+    public static readonly TimeSpan NoticedRetention = TimeSpan.FromDays(30);
     public const int ScansKeptPerRoot = 20;
 
     private const int SchemaVersion = 1;
@@ -42,7 +43,14 @@ public sealed class HistoryStore : IActionJournal, IDisposable
         }
     }
 
-    public void Dispose() => _connection.Dispose();
+    /// <summary>Waits for a write that another thread is in the middle of.</summary>
+    public void Dispose()
+    {
+        lock (_gate)
+        {
+            _connection.Dispose();
+        }
+    }
 
     /// <summary>Groups many writes into one trip to the disk. Keeps all of them or none.</summary>
     public void Batch(Action write)
@@ -110,12 +118,30 @@ public sealed class HistoryStore : IActionJournal, IDisposable
     public void SetSetting(string name, string value) =>
         Execute("INSERT OR REPLACE INTO setting(name, value) VALUES($a, $b)", name, value);
 
+    public void RemoveSetting(string name) => Execute("DELETE FROM setting WHERE name = $a", name);
+
     /// <summary>Applies the retention limits. The action history is kept, because it may hold undo data.</summary>
     public void Prune(DateTimeOffset now)
     {
         Execute("DELETE FROM minute WHERE at < $a", (now - MinuteRetention).ToUnixTimeSeconds());
         Execute("DELETE FROM volume WHERE day < $a", Day(DateOnly.FromDateTime((now - VolumeRetention).UtcDateTime)));
+        Execute("DELETE FROM noticed WHERE at < $a", (now - NoticedRetention).ToUnixTimeSeconds());
     }
+
+    /// <summary>How one part of the PC looked the last time. ChangeMemory decides what is in it.</summary>
+    public (DateTimeOffset At, string State)? GetSeen(string part) =>
+        Query("SELECT at, state FROM seen WHERE part = $a", r => (DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(0)), r.GetString(1)), part) is [var row] ? row : null;
+
+    public void SetSeen(string part, DateTimeOffset at, string state) =>
+        Execute("INSERT OR REPLACE INTO seen(part, at, state) VALUES($a, $b, $c)", part, at.ToUnixTimeSeconds(), state);
+
+    public void AddNoticed(DateTimeOffset at, string change) =>
+        Execute("INSERT INTO noticed(at, change) VALUES($a, $b)", at.ToUnixTimeSeconds(), change);
+
+    public IReadOnlyList<string> Noticed(DateTimeOffset since) =>
+        Query("SELECT change FROM noticed WHERE at >= $a ORDER BY id", r => r.GetString(0), since.ToUnixTimeSeconds());
+
+    public void ClearSeen() => Execute("DELETE FROM seen; DELETE FROM noticed;");
 
     public void ClearMeasurements() => Execute("DELETE FROM minute; DELETE FROM volume; DELETE FROM folder;");
 
@@ -188,6 +214,12 @@ public sealed class HistoryStore : IActionJournal, IDisposable
                 COMMIT;
                 """);
         }
+
+        // Older versions ignore tables they do not know, but refuse a file with a higher version number. So these two do not raise it.
+        Execute("""
+            CREATE TABLE IF NOT EXISTS seen(part TEXT PRIMARY KEY, at INTEGER NOT NULL, state TEXT NOT NULL) WITHOUT ROWID;
+            CREATE TABLE IF NOT EXISTS noticed(id INTEGER PRIMARY KEY, at INTEGER NOT NULL, change TEXT NOT NULL);
+            """);
     }
 
     private int Execute(string sql, params object?[] values)

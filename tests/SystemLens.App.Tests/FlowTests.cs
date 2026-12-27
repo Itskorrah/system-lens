@@ -733,6 +733,7 @@ public class FlowTests
         public IReadOnlyList<StartupEntry> ReadStartup() => throw new System.Security.SecurityException("Not allowed");
         public IReadOnlyList<InstalledApp> ReadApps() => throw new UnauthorizedAccessException("Not allowed");
         public bool IsRestartPending() => false;
+        public SystemLens.Core.Changes.WindowsRecords ReadChanges() => real.ReadChanges();
     }
 
     [Fact]

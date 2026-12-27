@@ -11,11 +11,12 @@ namespace SystemLens.App.Views;
 
 /// <summary>
 /// Draws each screen to a PNG for design review and documentation. Only the --capture argument starts it.
+/// Followed by "light" or "dark" it draws only that theme, so that two copies can share the work.
 /// The window is placed off screen, so what is captured never includes anything else on the desktop.
 /// </summary>
 internal static class Capture
 {
-    public static async Task RunAsync(MainWindow window, ShellViewModel shell, AppServices services, string folder)
+    public static async Task RunAsync(MainWindow window, ShellViewModel shell, AppServices services, string folder, ThemeChoice? only)
     {
         Directory.CreateDirectory(folder);
         window.ShowInTaskbar = false;
@@ -132,7 +133,30 @@ internal static class Capture
             view.Group = SettingGroup.Taskbar;
         }
 
-        foreach (ThemeChoice theme in new[] { ThemeChoice.Light, ThemeChoice.Dark })
+        async Task ShootChanges(string before, string after, double width, double height, double scale)
+        {
+            ChangesViewModel view = shell.Pages.OfType<ChangesViewModel>().Single();
+            shell.SelectedPage = view;
+            await shell.Changes.RefreshAsync();
+            view.Filter = TimelineFilter.All;
+            view.Current = null;
+            view.SelectedDay = null;
+            await Shoot(before + "changes-start" + after, width, height, scale);
+            view.ShowStandout();
+            await Shoot(before + "changes-problem" + after, width, height, scale);
+            view.Current = view.Rows.FirstOrDefault(r => r.Change?.Parts.Count > 0);
+            await Shoot(before + "changes-change" + after, width, height, scale);
+            view.Filter = TimelineFilter.Problems;
+            view.Current = view.Rows.FirstOrDefault(r => r.Problem?.Kind == Core.Changes.ProblemKind.Slow);
+            await Shoot(before + "changes-slow" + after, width, height, scale);
+            view.Filter = TimelineFilter.All;
+            view.Current = null;
+            view.Tab = ChangesTab.Sources;
+            await Shoot(before + "changes-sources" + after, width, height, scale);
+            view.Tab = ChangesTab.Timeline;
+        }
+
+        foreach (ThemeChoice theme in new[] { ThemeChoice.Light, ThemeChoice.Dark }.Where(t => only is null || t == only))
         {
             string suffix = theme == ThemeChoice.Light ? "-light" : "-dark";
             ((App)Application.Current).ApplyTheme(theme);
@@ -148,6 +172,7 @@ internal static class Capture
                 await storage.StartScanAsync(root);
             }
 
+            await ShootChanges("", suffix, 1280, 820, 1);
             shell.SelectedPage = storage;
             foreach (StorageTab tab in Enum.GetValues<StorageTab>())
             {
@@ -272,6 +297,11 @@ internal static class Capture
             }
         }
 
+        if (only == ThemeChoice.Dark)
+        {
+            return; // The other sizes are drawn in the light theme.
+        }
+
         ((App)Application.Current).ApplyTheme(ThemeChoice.Light);
         foreach ((string label, double width, double height, double scale) in new[] { ("small", 820.0, 560.0, 1.0), ("large", 1900.0, 1000.0, 1.0), ("highdpi", 1100.0, 720.0, 2.0) })
         {
@@ -280,6 +310,8 @@ internal static class Capture
                 shell.SelectedPage = page;
                 await Shoot(label + "-" + page.Id, width, height, scale);
             }
+
+            await ShootChanges(label + "-", "", width, height, scale);
 
             if (services.IsDemo)
             {
