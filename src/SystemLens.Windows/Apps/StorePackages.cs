@@ -14,6 +14,7 @@ namespace SystemLens.Windows.Apps;
 public sealed class StorePackages : IStorePackages
 {
     private const int NotFound = unchecked((int)0x80073CF1);
+    private const int Failed = unchecked((int)0x80073CF9);
     private const int PartOfWindows = unchecked((int)0x80073CFA);
     private const int InUse = unchecked((int)0x80073D02);
     private const int BlockedByPolicy = unchecked((int)0x80073D01);
@@ -42,7 +43,12 @@ public sealed class StorePackages : IStorePackages
 
     public void PutBack(string familyName, IProgress<string> activity) =>
         Wait(_manager.RegisterPackageByFamilyNameAsync(familyName, [], DeploymentOptions.None, null, []), "Setting up", activity,
-            code => code == NotFound ? "Windows kept no copy of this app. " + StoreHint : Explain(code) + " " + StoreHint);
+            code => code switch
+            {
+                NotFound => "Windows kept no copy of this app. ",
+                Failed => "Windows could not set the app up from its own copy. ", // Also the answer when the copy went missing.
+                _ => Explain(code) + " ",
+            } + StoreHint);
 
     private static void Wait(IAsyncOperationWithProgress<DeploymentResult, DeploymentProgress> operation, string doing, IProgress<string> activity, Func<int, string> explain)
     {

@@ -87,7 +87,9 @@ public class StorePackagesTests
             Assert.Empty(manager.FindPackages(last.FamilyName));
             StepResult undo = (await executor.RestoreAsync(run, null, default)).Steps[0].Result;
             Assert.Equal(StepStatus.Succeeded, undo.Status);
-            Assert.True(undo.Message.StartsWith(ActionExecutor.UndoFailed + "Windows kept no copy", StringComparison.Ordinal), undo.Message);
+            Assert.True(undo.Message.StartsWith(ActionExecutor.UndoFailed + "Windows ", StringComparison.Ordinal) && undo.Message.EndsWith(RemoveAppStep.StoreHint, StringComparison.Ordinal) && !undo.Message.Contains("0x"), undo.Message);
+            var problem = Assert.Throws<AppSourceException>(() => packages.PutBack("SystemLens.DoesNotExist_8wekyb3d8bbwe", new Quiet()));
+            Assert.StartsWith("Windows kept no copy", problem.Message);
             Assert.Null(packages.Installed(last.FamilyName));
         }
 
