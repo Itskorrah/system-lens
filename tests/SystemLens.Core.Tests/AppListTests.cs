@@ -142,9 +142,23 @@ public class AppListTests
     public void Stopping_ends_a_long_list_early()
     {
         using var stop = new CancellationTokenSource();
-        var source = new Source { OnAsk = stop.Cancel };
+        int asked = 0;
+        var source = new Source
+        {
+            // The first lookup stops the work while the others are still under way, as a click on Stop does.
+            OnAsk = () =>
+            {
+                if (Interlocked.Increment(ref asked) == 1)
+                {
+                    Thread.Sleep(5);
+                    stop.Cancel();
+                }
+
+                stop.Token.WaitHandle.WaitOne();
+            },
+        };
         Assert.ThrowsAny<OperationCanceledException>(() => AppListCheck.Compare(new AppList([.. Enumerable.Range(0, 200).Select(i => "New.App" + i)], [], 0), source, null, stop.Token));
-        Assert.True(source.Asked.Count < 20);
+        Assert.InRange(source.Asked.Count, 1, 4);
     }
 
     private sealed class Direct(List<LookedUp> steps) : IProgress<LookedUp>
@@ -168,6 +182,7 @@ public class AppListTests
 
         public AppOffer Describe(string packageId, CancellationToken cancellation)
         {
+            cancellation.ThrowIfCancellationRequested();
             Asked.Add(packageId);
             OnAsk?.Invoke();
             return packageId switch
