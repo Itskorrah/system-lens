@@ -5,7 +5,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-$versionArguments = if ($Version) { "-p:Version=$Version" } else { @() }
+# The outer @() keeps a single argument a list. As plain text it would be passed on letter by letter.
+$versionArguments = @(if ($Version) { "-p:Version=$Version" })
 if (-not $Version) {
     $Version = (dotnet msbuild "$root/src/SystemLens.App/SystemLens.App.csproj" -getProperty:Version).Trim()
 }
