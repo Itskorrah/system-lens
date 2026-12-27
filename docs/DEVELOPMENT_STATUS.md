@@ -2,7 +2,7 @@
 
 For whoever picks this up next. Update it when you stop.
 
-**Version:** 0.1.0-alpha, first milestone.
+**Version:** 0.1.0-alpha.2, first milestone and app updates.
 
 ## Done
 
