@@ -27,7 +27,7 @@ What each word means:
 | Startup apps for all users | Partial | Shown. Changing them needs administrator rights, so the app opens Windows Settings. |
 | Installed apps list | Verified | Desktop and Store apps. Sizes are what each installer stated. |
 | Checking for app updates | Verified | Real WinGet catalogue on one PC, read-only. Apps that WinGet does not know are not covered, and the page gives the count. |
-| Updating apps | Partly verified | Tested with stand-ins. A test with a real app runs in CI when WinGet works there. Not run on a personal PC by the developers. |
+| Updating apps | Partly verified | CI installs an old version of one small tool and updates it for real. Large installers and ones that ask for approval have not been tried. Not run on a personal PC by the developers. |
 | Uninstalling and installing apps | Planned | Uninstall opens Windows Settings. |
 | Crash and shutdown history | Verified | Last 30 days of the Windows event log. |
 | Free space over time | Verified | One reading for each day the app is opened. |
