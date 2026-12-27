@@ -31,7 +31,7 @@ What each word means:
 | Uninstalling and installing apps | Planned | Uninstall opens Windows Settings. |
 | Crash and shutdown history | Verified | Last 30 days of the Windows event log. |
 | Free space over time | Verified | One reading for each day the app is opened. |
-| Explanations | Verified | 26 topics, checked for sources and valid links between topics. |
+| Explanations | Verified | 31 topics, checked for sources and valid links between topics. |
 | Light and dark themes, scaling, keyboard | Partly verified | Contrast, names and table keys are tested. A screen reader has not been tried. |
 | File management, debloating, Windows settings, gaming, developer tools, profiles | Planned | See the [roadmap](ROADMAP.md). |
 

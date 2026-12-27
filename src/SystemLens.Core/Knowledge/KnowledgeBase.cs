@@ -18,16 +18,20 @@ public sealed record Topic
     public required string Technical { get; init; }
     public required IReadOnlyList<TopicSource> Sources { get; init; }
     public IReadOnlyList<string> Related { get; init; } = [];
+    /// <summary>File names of the Windows processes this topic explains.</summary>
+    public IReadOnlyList<string> Processes { get; init; } = [];
 }
 
 public sealed partial class KnowledgeBase
 {
     private readonly Dictionary<string, Topic> _topics;
+    private readonly Dictionary<string, Topic> _byProcess;
 
     private KnowledgeBase(int version, IEnumerable<Topic> topics)
     {
         Version = version;
         _topics = topics.ToDictionary(t => t.Id);
+        _byProcess = _topics.Values.SelectMany(t => t.Processes.Select(p => (p, t))).ToDictionary(x => x.p, x => x.t, StringComparer.OrdinalIgnoreCase);
     }
 
     public int Version { get; }
@@ -35,6 +39,9 @@ public sealed partial class KnowledgeBase
     public IReadOnlyCollection<Topic> Topics => _topics.Values;
 
     public Topic? Find(string id) => _topics.GetValueOrDefault(id);
+
+    /// <summary>Goes by name only, so it says what a process with this name normally is, not that this one is genuine.</summary>
+    public Topic? ForProcess(string name) => _byProcess.GetValueOrDefault(name);
 
     public static KnowledgeBase Load()
     {
@@ -91,6 +98,7 @@ public static class LiveValues
     public const string MemoryCommitted = "memory.committed";
     public const string MemoryLimit = "memory.limit";
     public const string MemoryTop = "memory.top";
+    public const string MemoryCompressed = "memory.compressed";
     public const string DiskActive = "disk.active";
     public const string GpuName = "gpu.name";
     public const string GpuPercent = "gpu.percent";

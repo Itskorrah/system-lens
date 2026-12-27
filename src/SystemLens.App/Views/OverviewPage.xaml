@@ -94,7 +94,8 @@
               <DataTemplate>
                 <Grid Height="27">
                   <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="84" /><ColumnDefinition Width="84" /></Grid.ColumnDefinitions>
-                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Visibility="{Binding TopicId, Converter={StaticResource Hidden}}" />
+                  <Button Content="{Binding Name}" Style="{StaticResource Term}" Foreground="{DynamicResource Ink}" CommandParameter="{Binding TopicId}" VerticalAlignment="Center" Margin="0,3,0,0" Visibility="{Binding TopicId, Converter={StaticResource NotEmpty}}" />
                   <TextBlock Grid.Column="1" Text="{Binding Cpu}" Style="{StaticResource CellNumber}" VerticalAlignment="Center" />
                   <TextBlock Grid.Column="2" Text="{Binding Memory}" Style="{StaticResource CellNumber}" VerticalAlignment="Center" />
                 </Grid>

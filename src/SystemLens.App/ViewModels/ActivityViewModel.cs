@@ -9,8 +9,9 @@ using SystemLens.Core.Telemetry;
 
 namespace SystemLens.App.ViewModels;
 
-public sealed partial class ProcessRow(string key, string name, bool isChild) : ObservableObject
+public sealed partial class ProcessRow(string key, string name, bool isChild, string? topicId = null) : ObservableObject
 {
+    public string? TopicId { get; } = topicId;
     public string Key { get; } = key;
     public string Name { get; } = name;
     public bool IsChild { get; } = isChild;
@@ -184,7 +185,7 @@ public sealed partial class ActivityViewModel : PageViewModel
         var wanted = new List<ProcessRow>();
         foreach (ProcessGroup group in sorted)
         {
-            ProcessRow row = existing.GetValueOrDefault(group.Name) ?? new ProcessRow(group.Name, group.Name, false);
+            ProcessRow row = existing.GetValueOrDefault(group.Name) ?? new ProcessRow(group.Name, group.Name, false, _services.Knowledge.ForProcess(group.Name)?.Id);
             row.CanExpand = group.Members.Count > 1;
             row.IsExpanded = row.CanExpand && _expanded.Contains(group.Name);
             row.Detail = group.Members.Count > 1 ? Format.Count(group.Members.Count) + " processes" : "ID " + group.Members[0].Id;

@@ -51,7 +51,12 @@ public partial class ActivityPage : UserControl
 
     private void OnKey(object sender, KeyEventArgs e)
     {
-        if (Table.SelectedItem is ProcessRow { CanExpand: true } row && ((e.Key == Key.Right && !row.IsExpanded) || (e.Key == Key.Left && row.IsExpanded) || e.Key is Key.Enter or Key.Space))
+        if (e.Key == Key.F1 && Table.SelectedItem is ProcessRow { TopicId: { } topic })
+        {
+            ((App)Application.Current).ExplainCommand.Execute(topic);
+            e.Handled = true;
+        }
+        else if (Table.SelectedItem is ProcessRow { CanExpand: true } row && ((e.Key == Key.Right && !row.IsExpanded) || (e.Key == Key.Left && row.IsExpanded) || e.Key is Key.Enter or Key.Space))
         {
             Model?.Toggle(row);
             e.Handled = true;

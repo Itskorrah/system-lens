@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Explanations for Windows processes that often look alarming, such as Memory Compression, search indexing and Defender. Select the underlined name, or press F1 on its row.
+
 ## [0.1.0-alpha.1] - 2026-12-27
 
 ### Added

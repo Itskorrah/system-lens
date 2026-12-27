@@ -164,6 +164,14 @@ public partial class KnowledgeTests
         Assert.StartsWith("Editor is", only);
     }
 
+    [Fact]
+    public void Windows_processes_are_explained_by_name_in_any_case()
+    {
+        Assert.Equal("svchost", _knowledge.ForProcess("SVCHOST.EXE")?.Id);
+        Assert.Equal("memory-compression", _knowledge.ForProcess("Memory Compression")?.Id);
+        Assert.Null(_knowledge.ForProcess("svchost"));
+    }
+
     [GeneratedRegex(@"^https://(learn|support|devblogs)\.microsoft\.com/")]
     private static partial Regex OfficialSource();
 }

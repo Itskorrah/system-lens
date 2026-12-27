@@ -282,6 +282,7 @@ internal sealed class DemoTelemetry : ITelemetrySource
         Add("PhotoStudio.exe", 1, 0.11, 1870, 0.35, 3);
         Add("Chat.exe", 6, 0.05, 780, 0.02, 1);
         Add("svchost.exe", 78, 0.09, 940, 0.1);
+        Add("Memory Compression", 1, 0, 612);
         Add("CloudDrive.exe", 2, 0.04, 312, 0.18);
         Add("dwm.exe", 1, 0.05, 188, 0, 4);
         Add("explorer.exe", 1, 0.03, 264, 0.01);

@@ -62,7 +62,7 @@ public sealed partial class FindingViewModel(Finding finding, bool isOpen) : Obs
 
 public sealed record VolumeViewModel(string Name, string Free, string Detail, double UsedShare, bool IsLow);
 
-public sealed record TopApp(string Name, string Cpu, string Memory);
+public sealed record TopApp(string Name, string Cpu, string Memory, string? TopicId);
 
 public sealed partial class OverviewViewModel : PageViewModel
 {
@@ -121,7 +121,7 @@ public sealed partial class OverviewViewModel : PageViewModel
         TopApps = [.. ProcessGroups.ByName(_services.Monitor.Processes)
             .OrderByDescending(g => g.CpuPercent >= 1 ? g.CpuPercent : 0).ThenByDescending(g => g.MemoryBytes)
             .Take(5)
-            .Select(g => new TopApp(g.Name, Format.Percent(g.CpuPercent), Format.Bytes(g.MemoryBytes)))];
+            .Select(g => new TopApp(g.Name, Format.Percent(g.CpuPercent), Format.Bytes(g.MemoryBytes), _services.Knowledge.ForProcess(g.Name)?.Id))];
 
         if (_state.Profile is not null && DateTimeOffset.Now - _lastDiagnosis > TimeSpan.FromSeconds(15))
         {

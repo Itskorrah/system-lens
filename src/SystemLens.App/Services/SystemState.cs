@@ -163,6 +163,7 @@ public sealed class SystemState(AppServices services)
             ProcessGroup busiest = groups.MaxBy(g => g.CpuPercent)!;
             Set(Core.Knowledge.LiveValues.CpuTop, busiest.CpuPercent >= 1 ? busiest.Name : null);
             Set(Core.Knowledge.LiveValues.MemoryTop, groups.MaxBy(g => g.MemoryBytes)!.Name);
+            Set(Core.Knowledge.LiveValues.MemoryCompressed, groups.FirstOrDefault(g => g.Name == "Memory Compression") is { } compressed ? Format.Bytes(compressed.MemoryBytes) : null);
         }
 
         if (LastScan is { WasCancelled: false } scan)

@@ -82,20 +82,77 @@
       "title": "Apps and processes",
       "summary": "A process is a running program. Many apps use several, so SystemLens groups processes that share a name.",
       "normal": "A few hundred processes is typical for Windows 11, and most are idle. Browsers use one for each site or tab, so one bad page cannot take down the rest.",
-      "options": ["Expand a group to see the processes inside it.", "Close an app from its own window when you can, so it can save its work."],
-      "technical": "One call to NtQuerySystemInformation returns processor time, memory and disk counters for every process, including protected ones, without opening any of them. Grouping by file name is a convenience. Two unrelated programs with the same file name appear together.",
+      "options": ["Expand a group to see the processes inside it.", "Select a name with a dotted line under it, or press F1 on its row, to read what it is.", "Close an app from its own window when you can, so it can save its work."],
+      "technical": "One call to NtQuerySystemInformation returns processor time, memory and disk counters for every process, including protected ones, without opening any of them. Grouping by file name is a convenience. Two unrelated programs with the same file name appear together. An explanation on a process also goes by its name, so it does not prove that the file is genuine.",
       "sources": [{ "title": "Processes and threads", "url": "https://learn.microsoft.com/windows/win32/procthread/processes-and-threads" }],
-      "related": ["cpu", "memory", "svchost"]
+      "related": ["cpu", "memory", "svchost", "memory-compression", "search-indexing", "defender", "window-manager"]
     },
     {
       "id": "svchost",
       "title": "Service Host (svchost)",
       "summary": "A container that runs Windows services such as audio, networking and updates. Seeing dozens of them is normal.",
       "normal": "Windows gives most services their own container when the PC has more than 3.5 GB of memory. One failing service then does not affect the others.",
-      "options": ["Do not end these processes. Windows may restart, or lose sound or network, until you do."],
+      "options": ["Do not end these processes. Windows may restart, or lose sound or network, until you do.", "Check where the file is if you doubt one. The real svchost.exe is in C:\\Windows\\System32."],
       "technical": "Services implemented as DLLs need a host process. Since Windows 10 version 1703 they are split into separate hosts on PCs with more than 3.5 GB of memory, which uses slightly more memory and makes each service easier to track.",
       "sources": [{ "title": "Service host grouping in Windows", "url": "https://learn.microsoft.com/windows/application-management/svchost-service-refactoring" }],
-      "related": ["processes"]
+      "related": ["processes"],
+      "processes": ["svchost.exe"]
+    },
+    {
+      "id": "memory-compression",
+      "title": "Memory Compression",
+      "summary": "This is not an app. It is where Windows keeps data that apps have not used for a while, squeezed so that more of it fits in memory.",
+      "onThisPc": ["{memory.compressed} of memory holds compressed data right now, and {memory.available} is available."],
+      "normal": "Compressing data is much faster than moving it to the page file on disk, so this usually helps. A large amount means that your apps have asked for more memory than fits comfortably.",
+      "options": ["Leave it on. Without it, Windows would write more to the page file.", "Close large apps that you are not using if available memory is low. The compressed data belongs to them."],
+      "technical": "Windows 10 and later compress memory pages that would otherwise be written to the page file. The compressed pages belong to a system process with this name. Task Manager leaves that process out of its list and shows the amount as compressed memory on its Performance page.",
+      "sources": [{ "title": "Memory compression in Windows 10", "url": "https://learn.microsoft.com/shows/seth-juarez/memory-compression-in-windows-10-rtm" }],
+      "related": ["memory", "memory-pressure"],
+      "processes": ["Memory Compression"]
+    },
+    {
+      "id": "search-indexing",
+      "title": "Windows Search indexing",
+      "summary": "Windows reads your files in the background and keeps a list of their names and words. Searches then look in the list, so results appear faster.",
+      "normal": "The first run can take a couple of hours. After that, only new and changed files are read, so short bursts are normal after you add many files.",
+      "options": ["Let it finish. It usually becomes quiet again by itself.", "Leave out folders with many small files that change often, such as code projects, under Searching Windows in Settings.", "Choose Classic instead of Enhanced there to index only your main folders. Searches elsewhere are then slower.", "Turning indexing off saves little on most PCs, and searching gets slower."],
+      "technical": "SearchIndexer.exe keeps the index. SearchProtocolHost.exe and SearchFilterHost.exe open the files for it. Microsoft says the index is usually less than 10% of the size of the indexed files, and more when there are many very small files or code.",
+      "sources": [{ "title": "Search indexing in Windows", "url": "https://support.microsoft.com/windows/search-indexing-in-windows-da061c83-af6b-095c-0f7a-4dfecda4d15a" }],
+      "related": ["processes", "disk-activity"],
+      "processes": ["SearchIndexer.exe", "SearchProtocolHost.exe", "SearchFilterHost.exe"]
+    },
+    {
+      "id": "defender",
+      "title": "Microsoft Defender Antivirus",
+      "summary": "This is the virus protection built into Windows. It checks files as they are opened, and scans the PC from time to time.",
+      "normal": "It is busier during a scan, after its virus definitions update, and while you install or unpack something. Programs without a digital signature take more checking.",
+      "options": ["Let a scan finish if the PC is slow for a while.", "Keep it on. Turning it off for speed removes protection that you need.", "Be careful with exclusions. Anything in an excluded folder is not scanned, so malware can hide there."],
+      "technical": "MsMpEng.exe is the Antimalware Service Executable. Any program that opens many files makes it work too, so the cause of high use can be the other program. Microsoft's performance analyzer for Defender shows which files and programs cost the most.",
+      "sources": [{ "title": "Troubleshoot performance issues related to real-time protection", "url": "https://learn.microsoft.com/defender-endpoint/troubleshoot-performance-issues" }],
+      "related": ["processes", "disk-activity"],
+      "processes": ["MsMpEng.exe"]
+    },
+    {
+      "id": "window-manager",
+      "title": "Desktop Window Manager",
+      "summary": "Windows uses this to combine all open windows into the picture on your screen, including animations and transparency.",
+      "normal": "It always runs and uses some graphics power. It uses more with several screens, high refresh rates, or something moving on the screen.",
+      "options": ["Leave it alone. The screen goes black for a moment if it stops, and Windows starts it again."],
+      "technical": "Apps draw into separate surfaces in video memory. dwm.exe then renders those surfaces into the desktop image. The work it does for an app is counted here and not under the app.",
+      "sources": [{ "title": "Desktop Window Manager", "url": "https://learn.microsoft.com/windows/win32/dwm/dwm-overview" }],
+      "related": ["gpu", "processes"],
+      "processes": ["dwm.exe"]
+    },
+    {
+      "id": "wsl-memory",
+      "title": "Virtual machine memory (vmmem)",
+      "summary": "This stands for the memory and processor time of a virtual machine. On most PCs that is Linux on Windows (WSL), which Docker Desktop can also use.",
+      "normal": "WSL may use up to half of the PC's memory unless you set another limit. Linux also fills spare memory with recently used files, so the number can stay high after the work is done.",
+      "options": ["Close Docker Desktop and Linux windows when you do not need them.", "Set a lower limit with the memory setting in the .wslconfig file in your user folder. Work inside Linux can then run out of memory sooner."],
+      "technical": "The process is called vmmemWSL on newer versions and vmmem on older ones and for other virtual machines. The autoMemoryReclaim setting controls how WSL gives cached memory back to Windows.",
+      "sources": [{ "title": "Advanced settings configuration in WSL", "url": "https://learn.microsoft.com/windows/wsl/wsl-config" }],
+      "related": ["memory", "processes"],
+      "processes": ["vmmem", "vmmemWSL"]
     },
     {
       "id": "free-space",

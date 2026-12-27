@@ -64,7 +64,10 @@
                   </TextBlock>
                 </Button>
                 <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Style="{StaticResource Small}" TextWrapping="NoWrap" VerticalAlignment="Center" Margin="12,0,0,0" />
-                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Name}" />
+                <Grid>
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Name}" Visibility="{Binding TopicId, Converter={StaticResource Hidden}}" />
+                  <Button Content="{Binding Name}" Style="{StaticResource Term}" Foreground="{DynamicResource Ink}" CommandParameter="{Binding TopicId}" VerticalAlignment="Center" Margin="0,3,0,0" Focusable="False" Visibility="{Binding TopicId, Converter={StaticResource NotEmpty}}" />
+                </Grid>
               </DockPanel>
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
