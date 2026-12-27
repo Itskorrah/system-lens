@@ -89,7 +89,7 @@ public class StorePackagesTests
             Assert.Equal(StepStatus.Succeeded, undo.Status);
             Assert.True(undo.Message.StartsWith(ActionExecutor.UndoFailed + "Windows ", StringComparison.Ordinal) && undo.Message.EndsWith(RemoveAppStep.StoreHint, StringComparison.Ordinal) && !undo.Message.Contains("0x"), undo.Message);
             var problem = Assert.Throws<AppSourceException>(() => packages.PutBack("SystemLens.DoesNotExist_8wekyb3d8bbwe", new Quiet()));
-            Assert.StartsWith("Windows kept no copy", problem.Message);
+            Assert.EndsWith(RemoveAppStep.StoreHint, problem.Message); // Windows Server says that there is no copy, Windows 11 only that it failed.
             Assert.Null(packages.Installed(last.FamilyName));
         }
 

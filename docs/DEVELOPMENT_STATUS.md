@@ -35,6 +35,7 @@ Do these one at a time and in this order. A feature is finished when it is merge
 - After changing the reader, run its tests with a few values of `SYSTEMLENS_TEST_SEED`. `SystemLens.Bench -- --repositories [folder]` reads the real repositories and caches of a PC and prints counts only.
 - `preinstalled-apps.json` decides which apps may be removed. [ADR 7](adr/0007-remove-apps-for-one-user.md) gives the rule for adding one. Check its Store page first, because Microsoft withdraws apps. `SystemLens.Bench -- --preinstalled` reads the real packages of a PC and prints counts only.
 - `PackageStatus.VerifyIsOK` says no for nearly every app on a new Windows 11, without a reason. `StorePackages` looks at the named states instead.
+- When Windows has no copy of an app to put back, Windows Server answers 0x80073CF1 and Windows 11 the general 0x80073CF9. Do not claim more than that in a message.
 - Asking every package what it depends on takes about 0.3 seconds for 130 packages. `IStorePackages.Installed` avoids it, so use that where only the version matters.
 - GitHub's `windows-latest` is Windows Server and comes with almost no apps. The `windows-11-arm` machine has the usual ones, so the CI job for removing apps runs there.
 - `MoveStep` covers both moving and renaming. `MoveStepHandler` moves within a drive, and `DriveCopy` does the copy, compare and remove for another one. Tests on a PC with one drive pass `isOtherDrive` to take that path.
