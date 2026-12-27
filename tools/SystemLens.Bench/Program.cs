@@ -1,9 +1,27 @@
 // Read-only timings of the two costs users would notice: scanning and monitoring.
 // Prints totals only, never names or paths, so results can be shared.
+// "--updates" times the check for app updates instead. That one uses the internet, as it does in the app.
 using System.Diagnostics;
+using SystemLens.Core.Apps;
 using SystemLens.Core.Storage;
+using SystemLens.Windows.Apps;
 using SystemLens.Windows.Storage;
 using SystemLens.Windows.Telemetry;
+
+if (args is ["--updates"])
+{
+    var source = new WinGetSource();
+    for (int run = 1; run <= 2; run++)
+    {
+        long start = Stopwatch.GetTimestamp();
+        UpdateCheck check = source.Check(CancellationToken.None);
+        AppUpdate? one = check.Updates.Count > 0 ? check.Updates[0] : null;
+        bool same = one is null || source.InstalledVersion(one.PackageId) == one.InstalledVersion;
+        Console.WriteLine($"updates {run}: {check.Installed} apps, {check.Known} in the catalogue, {check.Updates.Count} updates, {check.Updates.Count(u => u.NeedsAgreement)} need an agreement, {check.Updates.Count(u => u.AsksForAdmin)} may ask for approval, version read back {(same ? "matches" : "DIFFERS")}, {Stopwatch.GetElapsedTime(start).TotalSeconds:N1} s");
+    }
+
+    return;
+}
 
 string root = args.Length > 0 ? args[0] : Path.GetPathRoot(Environment.SystemDirectory)!;
 var self = Process.GetCurrentProcess();

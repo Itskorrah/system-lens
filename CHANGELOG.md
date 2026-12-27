@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Clean-up of temporary files, crash dumps and the DirectX shader cache through the Recycle Bin, plus guidance for package caches and Windows' own files.
 - Startup apps that can be turned on and off for the current user.
 - Installed apps, hardware details and a history of changes, crashes and free space.
-- 25 explanations with live values and sources.
-- Review, verification, a durable record and undo for every change.
+- App updates through WinGet, chosen one by one and reviewed first.
+- 26 explanations with live values and sources.
+- Review, verification and a durable record for every change, and undo wherever it is possible.
 - A demo mode with a made-up PC.

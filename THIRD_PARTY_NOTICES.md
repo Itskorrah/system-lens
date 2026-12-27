@@ -9,6 +9,7 @@ SystemLens includes these components in its release builds.
 | [Microsoft.Data.Sqlite](https://github.com/dotnet/dotnet) | 10.0.16 | MIT | Microsoft Corporation |
 | [System.Management](https://github.com/dotnet/dotnet) | 10.0.16 | MIT | Microsoft Corporation |
 | [System.Diagnostics.EventLog](https://github.com/dotnet/dotnet) | 10.0.16 | MIT | Microsoft Corporation |
+| [Windows Package Manager COM interop](https://github.com/microsoft/winget-cli) | 1.29.380 | MIT | Microsoft Corporation |
 | [SQLitePCLRaw](https://github.com/ericsink/SQLitePCL.raw) | 2.1.14 | Apache-2.0 | SourceGear, LLC |
 | [SQLite](https://www.sqlite.org/copyright.html) | bundled with SQLitePCLRaw | Public domain | |
 

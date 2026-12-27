@@ -1,0 +1,10 @@
+<Project>
+  <!-- WinGet calls fail with "Interface not registered" unless this file is beside the program. Single-file publishing would put it inside. -->
+  <Target Name="KeepWinGetMetadataBesideTheProgram" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Condition="'%(Filename)%(Extension)' == 'Microsoft.Management.Deployment.winmd'">
+        <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+</Project>

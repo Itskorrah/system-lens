@@ -19,9 +19,8 @@
     <NuGetAuditMode>all</NuGetAuditMode>
     <UseArtifactsOutput>true</UseArtifactsOutput>
     <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
-    <!-- Which native part of the WinGet package to copy. Every project that runs needs it next to its program. -->
+    <!-- Which native part of the WinGet package to copy. A program that calls WinGet needs the package's .dll and .winmd files beside it, so it must reference the package itself. -->
     <MicrosoftManagementDeployment-Platform>x64</MicrosoftManagementDeployment-Platform>
-    <MicrosoftManagementDeployment-OutputWinMD>false</MicrosoftManagementDeployment-OutputWinMD>
   </PropertyGroup>
   <!-- Optional, git-ignored. Lets a developer keep build output outside a synced folder such as OneDrive. -->
   <Import Project="$(MSBuildThisFileDirectory)Directory.Build.local.props" Condition="Exists('$(MSBuildThisFileDirectory)Directory.Build.local.props')" />

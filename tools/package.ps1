@@ -18,6 +18,9 @@ try {
     dotnet publish "$root/src/SystemLens.App/SystemLens.App.csproj" -c Release -r win-x64 --self-contained `
         -p:PublishSingleFile=true -p:PublishReadyToRun=true -p:DebugType=none @versionArguments -o $folder
     if ($LASTEXITCODE -ne 0) { throw 'Publishing failed.' }
+    foreach ($name in 'Microsoft.Management.Deployment.dll', 'Microsoft.Management.Deployment.winmd') {
+        if (-not (Test-Path (Join-Path $folder $name))) { throw "$name is missing, so app updates would not work." }
+    }
     Copy-Item "$root/LICENSE", "$root/THIRD_PARTY_NOTICES.md" $folder
     $zip = Join-Path (Resolve-Path $Output) "SystemLens-$Version-win-x64.zip"
     Compress-Archive -Path $folder -DestinationPath $zip -Force

@@ -26,11 +26,13 @@ What each word means:
 | Startup apps on and off for the current user | Verified in CI | Real registry on a temporary machine. |
 | Startup apps for all users | Partial | Shown. Changing them needs administrator rights, so the app opens Windows Settings. |
 | Installed apps list | Verified | Desktop and Store apps. Sizes are what each installer stated. |
-| Uninstalling, updating and installing apps | Planned | Uninstall opens Windows Settings. |
+| Checking for app updates | Verified | Real WinGet catalogue on one PC, read-only. Apps that WinGet does not know are not covered, and the page gives the count. |
+| Updating apps | Partly verified | Tested with stand-ins. A test with a real app runs in CI when WinGet works there. Not run on a personal PC by the developers. |
+| Uninstalling and installing apps | Planned | Uninstall opens Windows Settings. |
 | Crash and shutdown history | Verified | Last 30 days of the Windows event log. |
 | Free space over time | Verified | One reading for each day the app is opened. |
-| Explanations | Verified | 25 topics, checked for sources and valid links between topics. |
-| Light and dark themes, scaling, keyboard | Partly verified | Contrast and names are tested. A screen reader has not been tried. |
+| Explanations | Verified | 26 topics, checked for sources and valid links between topics. |
+| Light and dark themes, scaling, keyboard | Partly verified | Contrast, names and table keys are tested. A screen reader has not been tried. |
 | File management, debloating, Windows settings, gaming, developer tools, profiles | Planned | See the [roadmap](ROADMAP.md). |
 
 Supported systems: 64-bit Windows 11, and Windows 10 version 2004 or later. Development and checks so far used Windows 11. Windows 10 and Arm are untested.

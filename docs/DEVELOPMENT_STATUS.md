@@ -10,7 +10,7 @@ The app, action pipeline, storage tools, findings, explanations, history, demo, 
 
 ## Next
 
-1. App updates through WinGet. Use the `Microsoft.WindowsPackageManager.ComInterop` package. Calls fail in elevated unpackaged processes ([winget-cli issue 4377](https://github.com/microsoft/winget-cli/issues/4377)), which is one more reason to stay unelevated. It needs a new step type and a clear notice that it uses the internet.
+1. Finding and installing new apps through WinGet. The update step and `WinGetSource` are the starting point.
 2. Moving and renaming files, as new step types.
 3. Developer space: WSL disks, Docker and `node_modules` by project.
 
@@ -20,4 +20,6 @@ The app, action pipeline, storage tools, findings, explanations, history, demo, 
 - WPF allows one `Application` per process, so app tests share one interface thread. See `Ui.cs`.
 - A stock WPF `ListBox` or `TextBox` template brings its own disabled colours and padding. The theme replaces them.
 - `StartupApproved` values are 12 bytes. The lowest bit of the first byte means "off". Undo writes back the exact earlier bytes.
+- WinGet's COM interface can fail in elevated unpackaged processes ([winget-cli issue 4377](https://github.com/microsoft/winget-cli/issues/4377)). Its lists support indexing but not `foreach`, and reading properties one by one is slow, so `WinGetSource` uses a few threads.
+- `SystemLens.Bench -- --updates` checks for updates on a real PC and prints counts only. Run it after touching packaging. WinGet needs `Microsoft.Management.Deployment.winmd` beside the program, and nothing else fails when that file is missing.
 - Reading a Recycle Bin item back means moving its `$R` file and deleting the matching `$I` file.
