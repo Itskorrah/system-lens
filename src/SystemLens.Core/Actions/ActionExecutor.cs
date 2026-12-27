@@ -34,6 +34,10 @@ public sealed record ActionRun
     public bool CanRestore => Steps.Any(s => s.Result is { RestoreData: not null, Status: StepStatus.Succeeded or StepStatus.Unverified });
 }
 
+/// <param name="RestoreData">What the handler needs to undo the step, or null when it cannot be undone.</param>
+/// <param name="Note">Something the user still has to know, such as a restart that finishes the change.</param>
+public sealed record StepOutcome(string? RestoreData, string? Note = null);
+
 /// <summary>Knows how to look at, change and undo one kind of step.</summary>
 public interface IStepHandler
 {
@@ -48,8 +52,11 @@ public interface IStepHandler
     /// <summary>Checks that belong to the step beyond its own state. Returns a reason to refuse, or null.</summary>
     string? Refuse(PlanStep step);
 
-    /// <summary>Makes the change and returns data for undoing it. Throws on failure.</summary>
-    string? Execute(PlanStep step, CancellationToken cancellation);
+    /// <summary>
+    /// Makes the change. Throws on failure, and throws <see cref="OperationCanceledException"/> only when nothing was changed.
+    /// Long steps say what they are doing through <paramref name="activity"/>.
+    /// </summary>
+    StepOutcome Execute(PlanStep step, IProgress<string> activity, CancellationToken cancellation);
 
     /// <summary>Puts back the earlier state. Throws when that is no longer possible, leaving things as they are.</summary>
     void Restore(PlanStep step, string restoreData);
@@ -115,7 +122,7 @@ public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJo
         for (int i = 0; i < records.Length && !cancellation.IsCancellationRequested; i++)
         {
             PlanStep step = records[i].Step;
-            records[i] = records[i] with { Result = RunStep(run.Id, records[i], HandlerFor(step), cancellation) };
+            records[i] = records[i] with { Result = RunStep(run.Id, records[i], HandlerFor(step), progress, cancellation) };
             journal.RecordStep(run.Id, records[i]);
             progress?.Report(records[i]);
         }
@@ -126,7 +133,7 @@ public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJo
         return run with { Steps = records, Status = status, FinishedAt = finished };
     }
 
-    private StepResult RunStep(Guid runId, StepRecord record, IStepHandler handler, CancellationToken cancellation)
+    private StepResult RunStep(Guid runId, StepRecord record, IStepHandler handler, IProgress<StepRecord>? progress, CancellationToken cancellation)
     {
         PlanStep step = record.Step;
         try
@@ -148,8 +155,12 @@ public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJo
             }
 
             journal.RecordStep(runId, record with { Result = new StepResult(StepStatus.Started, "Started") });
-            string? restoreData = handler.Execute(step, cancellation);
-            return Verify(step, handler, restoreData);
+            var activity = new Relay(text => progress?.Report(record with { Result = new StepResult(StepStatus.Started, text) }));
+            return Verify(step, handler, handler.Execute(step, activity, cancellation));
+        }
+        catch (OperationCanceledException)
+        {
+            return new StepResult(StepStatus.NotRun, "Stopped before anything was changed.");
         }
         catch (Exception ex) when (ex is not (OutOfMemoryException or StackOverflowException))
         {
@@ -157,19 +168,19 @@ public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJo
         }
     }
 
-    private static StepResult Verify(PlanStep step, IStepHandler handler, string? restoreData)
+    private static StepResult Verify(PlanStep step, IStepHandler handler, StepOutcome outcome)
     {
         try
         {
             StepState after = handler.Observe(step);
             return handler.IsSatisfied(step, after)
-                ? new StepResult(StepStatus.Succeeded, "Done and checked.", restoreData, after)
-                : new StepResult(StepStatus.Unverified, "Windows accepted the change, but checking found: " + after.Description, restoreData, after);
+                ? new StepResult(StepStatus.Succeeded, outcome.Note ?? "Done and checked.", outcome.RestoreData, after)
+                : new StepResult(StepStatus.Unverified, "No error was reported, but checking found: " + after.Description + "." + (outcome.Note is null ? "" : " " + outcome.Note), outcome.RestoreData, after);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             // The change happened, so its undo data must survive a failure to look at it afterwards.
-            return new StepResult(StepStatus.Unverified, "The change was made but could not be checked: " + ex.Message, restoreData);
+            return new StepResult(StepStatus.Unverified, "The change was made but could not be checked: " + ex.Message, outcome.RestoreData);
         }
     }
 
@@ -202,6 +213,12 @@ public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJo
         }
 
         return run with { Steps = records };
+    }
+
+    /// <summary>Unlike Progress of T, this reports at once and in order.</summary>
+    private sealed class Relay(Action<string> report) : IProgress<string>
+    {
+        public void Report(string value) => report(value);
     }
 
     private IStepHandler HandlerFor(PlanStep step) =>

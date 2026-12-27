@@ -266,7 +266,7 @@ internal sealed class DemoRecycleHandler(DemoDisk disk) : IStepHandler
     public bool IsSatisfied(PlanStep step, StepState state) => state.Token == "missing";
     public string? Refuse(PlanStep step) => _guard.Check(step.Target);
 
-    public string? Execute(PlanStep step, CancellationToken cancellation)
+    public StepOutcome Execute(PlanStep step, IProgress<string> activity, CancellationToken cancellation)
     {
         Thread.Sleep(120);
         disk.Hide(step.Target, true);

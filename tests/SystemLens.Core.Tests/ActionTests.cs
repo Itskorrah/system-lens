@@ -197,7 +197,7 @@ public sealed class ActionTests : IDisposable
         public bool IsSatisfied(PlanStep step, StepState state) => state.Token == "off";
         public string? Refuse(PlanStep step) => step.Target == RefuseOn ? "no" : null;
 
-        public string? Execute(PlanStep step, CancellationToken cancellation)
+        public StepOutcome Execute(PlanStep step, IProgress<string> activity, CancellationToken cancellation)
         {
             BeforeExecute?.Invoke();
             if (step.Target == FailOn)

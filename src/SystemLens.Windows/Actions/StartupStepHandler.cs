@@ -32,12 +32,12 @@ public sealed class StartupStepHandler(IStartupApprovals approvals, TimeProvider
             ? null
             : "This entry applies to every user of the PC and needs administrator rights, which SystemLens does not use yet.";
 
-    public string? Execute(PlanStep step, CancellationToken cancellation)
+    public StepOutcome Execute(PlanStep step, IProgress<string> activity, CancellationToken cancellation)
     {
         var startup = (StartupStep)step;
         byte[]? before = approvals.Read(startup.Source, startup.Name);
         approvals.Write(startup.Source, startup.Name, startup.Enable ? StartupApproval.Enabled() : StartupApproval.Disabled(_time.GetUtcNow()));
-        return Encode(before);
+        return new StepOutcome(Encode(before));
     }
 
     public void Restore(PlanStep step, string restoreData)

@@ -1,3 +1,4 @@
+using SystemLens.Core.Apps;
 using SystemLens.Core.Formatting;
 using SystemLens.Core.Machine;
 using SystemLens.Core.Storage;
@@ -79,6 +80,45 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
                 HowToReverse = "Switch it back here, in History, or in Task Manager.",
             },
             refusal is null ? [] : [(entry.Name, refusal)]);
+    }
+
+    public ProposedPlan Update(IReadOnlyList<AppUpdate> updates)
+    {
+        IStepHandler handler = _handlers[typeof(UpdateStep)];
+        var steps = new List<PlanStep>();
+        var leftOut = new List<(string, string)>();
+        foreach (AppUpdate update in updates)
+        {
+            var draft = new UpdateStep(update.PackageId, update.Name, update.NewVersion) { Before = new StepState("", "") };
+            StepState now = handler.Observe(draft);
+            string? reason = update.NeedsAgreement ? "Its publisher wants you to accept an agreement first. Update it from the app itself."
+                : handler.IsSatisfied(draft, now) ? "It is already up to date."
+                : now.Token != update.InstalledVersion ? "It changed since the last check. Check for updates again."
+                : handler.Refuse(draft);
+            if (reason is null)
+            {
+                steps.Add(draft with { Before = now });
+            }
+            else
+            {
+                leftOut.Add((update.Name, reason));
+            }
+        }
+
+        return new ProposedPlan(
+            new ActionPlan
+            {
+                Title = steps.Count == 1 ? "Update " + ((UpdateStep)steps[0]).Name : $"Update {Format.Count(steps.Count)} apps",
+                Why = "Newer versions often fix faults and security problems.",
+                Steps = steps,
+                ExpectedBenefit = "You get the current version from the publisher. SystemLens has not judged what changed in it.",
+                SideEffects = ["An app that is open may close or fail to update. Save your work and close it first.", "WinGet downloads each installer and checks it against the fingerprint in its catalogue.", "The installer comes from the publisher, so what it does beyond updating the app is up to them."],
+                Reversibility = Reversibility.None,
+                HowToReverse = "SystemLens cannot undo an update. To go back, uninstall the app and install the older version from its publisher.",
+                RequiresAdmin = updates.Any(u => u.AsksForAdmin && steps.Any(s => ((UpdateStep)s).PackageId == u.PackageId)),
+                UsesInternet = true,
+            },
+            leftOut);
     }
 
     /// <summary>When a folder is selected together with something inside it, the folder already covers it.</summary>

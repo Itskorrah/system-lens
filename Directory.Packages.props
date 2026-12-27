@@ -6,6 +6,7 @@
   <ItemGroup>
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.WindowsPackageManager.ComInterop" Version="1.29.380" />
     <PackageVersion Include="System.Diagnostics.EventLog" Version="10.0.16" />
     <PackageVersion Include="System.Management" Version="10.0.16" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />

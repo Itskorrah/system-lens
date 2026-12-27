@@ -12,6 +12,7 @@ namespace SystemLens.Core.Actions;
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
 [JsonDerivedType(typeof(RecycleStep), "recycle")]
 [JsonDerivedType(typeof(StartupStep), "startup")]
+[JsonDerivedType(typeof(UpdateStep), "update")]
 public abstract record PlanStep
 {
     /// <summary>State seen when the plan was made. If it differs at run time, the step is skipped.</summary>
@@ -52,6 +53,13 @@ public sealed record StartupStep(string Name, Machine.StartupSource Source, bool
     public override string ProposedState => Enable ? "On" : "Off";
 }
 
+public sealed record UpdateStep(string PackageId, string Name, string NewVersion) : PlanStep
+{
+    public override string Title => "Update";
+    public override string Target => Name + " (" + PackageId + ")";
+    public override string ProposedState => NewVersion;
+}
+
 public enum Reversibility { Full, Conditional, None }
 
 public sealed record ActionPlan
@@ -66,6 +74,7 @@ public sealed record ActionPlan
     public required string HowToReverse { get; init; }
     public bool RequiresAdmin { get; init; }
     public bool RequiresRestart { get; init; }
+    public bool UsesInternet { get; init; }
 
     /// <summary>Identifies the exact steps and the state they were based on. Any difference changes it.</summary>
     [JsonIgnore]

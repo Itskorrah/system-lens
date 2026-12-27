@@ -88,11 +88,11 @@ public sealed class RecycleStepHandler(PathGuard guard) : IStepHandler
             ?? (recycle.KeptCopyPath is null ? null : CheckDuplicate(recycle));
     }
 
-    public string? Execute(PlanStep step, CancellationToken cancellation)
+    public StepOutcome Execute(PlanStep step, IProgress<string> activity, CancellationToken cancellation)
     {
         string path = ((RecycleStep)step).Path;
         string recycled = OnStaThread(() => Shell32.Recycle(path));
-        return JsonSerializer.Serialize(new RestoreInfo(path, recycled));
+        return new StepOutcome(JsonSerializer.Serialize(new RestoreInfo(path, recycled)));
     }
 
     public void Restore(PlanStep step, string restoreData)
