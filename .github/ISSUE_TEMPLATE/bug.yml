@@ -1,0 +1,18 @@
+name: Something is wrong
+description: A wrong reading, a crash or something confusing
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please check text and screenshots for your name or private paths before posting.
+  - type: textarea
+    id: what
+    attributes: { label: What happened, and what did you expect? }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: SystemLens and Windows versions, placeholder: "0.1.0, Windows 11 25H2" }
+    validations: { required: true }
+  - type: textarea
+    id: hardware
+    attributes: { label: Hardware, if it matters, description: "This PC, Copy as text" }
