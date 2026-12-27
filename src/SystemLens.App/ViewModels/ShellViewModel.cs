@@ -242,6 +242,15 @@ public sealed partial class SearchViewModel : ObservableObject
         StorageView(StorageTab.Duplicates, "Duplicate files", "copies same");
         StorageView(StorageTab.Cleanup, "Clean up", "temp temporary cache junk free space delete");
 
+        AppsViewModel apps = shell.Pages.OfType<AppsViewModel>().Single();
+        void AppsView(AppsTab tab, string title, string keywords) => Add(title, "Apps", apps.Icon, keywords, () =>
+        {
+            shell.SelectedPage = apps;
+            apps.Tab = tab;
+        });
+        AppsView(AppsTab.Updates, "App updates", "update upgrade newer version winget");
+        AppsView(AppsTab.Find, "Get new apps", "install download find software programs winget");
+
         foreach ((string title, string uri, string keywords) in new[]
         {
             ("Windows Update", "ms-settings:windowsupdate", "patch restart"),
@@ -314,7 +323,7 @@ public sealed partial class SearchViewModel : ObservableObject
         "activity" => "task manager processes cpu processor memory disk network gpu graphics performance",
         "storage" => "disk space folders files",
         "startup" => "boot sign in",
-        "apps" => "programs software installed update upgrade winget version",
+        "apps" => "programs software installed update upgrade install winget version",
         "machine" => "hardware specs system information",
         "history" => "changes undo crashes free space",
         _ => "theme dark light privacy data",

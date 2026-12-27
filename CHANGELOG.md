@@ -6,7 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Get apps, a new tab in Apps. Search the WinGet catalogue, read who publishes an app and under which licence, choose several across searches, and review them before anything is installed. The installed version is read back afterwards.
+- An explanation of how to choose a new app safely, and search entries for app updates and new apps.
 - A Developer view in Storage. It shows which project owns each `node_modules`, build output and Python environment, when that project last changed, and what happens without them. Docker and Linux virtual disks are listed too, but never offered for removal.
+
+### Fixed
+
+- Screen readers now get a name for the checkbox column in the list of updates.
 
 ## [0.1.0-alpha.2] - 2026-12-27
 

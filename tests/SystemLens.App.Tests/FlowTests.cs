@@ -96,6 +96,61 @@ public class FlowTests
     });
 
     [Fact]
+    public Task New_apps_are_chosen_over_several_searches_reviewed_and_installed() => Ui.WithDemo(async (shell, services) =>
+    {
+        AppsViewModel apps = shell.Pages.OfType<AppsViewModel>().Single();
+        FindAppsViewModel find = apps.Find;
+        await find.SearchAsync();
+        Assert.Equal(FindPhase.Ask, find.Phase); // Without words nothing goes online.
+        find.Words = "note";
+        await find.SearchAsync();
+        FoundAppRow Row(string name) => find.Rows.Single(r => r.Name == name);
+        Assert.False(Row("Code Editor").CanChoose); // Already installed.
+        Row("Note Taker").IsChosen = true;
+        Row("Banknote Reader").IsChosen = true;
+        Row("Note Sync").IsChosen = true;
+        find.Words = "video";
+        await find.SearchAsync();
+        Row("Video Player").IsChosen = true;
+        find.Words = "note";
+        await find.SearchAsync();
+        Assert.True(Row("Note Taker").IsChosen);
+
+        await find.ReviewAsync();
+        PlanDialogViewModel review = shell.Dialog!;
+        Assert.Equal(["Note Taker (ExampleSoftware.NoteTaker)", "Video Player (ExampleMedia.VideoPlayer)"], review.Steps.Select(s => s.Target));
+        Assert.Equal(2, review.LeftOut.Count); // One needs an agreement, one does not fit this PC.
+        Assert.Empty(services.History.Recent(5));
+        await review.ConfirmAsync();
+        Assert.All(review.Steps, s => Assert.Equal("Done", s.Outcome));
+        Assert.False(review.CanUndo);
+        review.Cancel();
+
+        Assert.Equal("8.2.1", Row("Note Taker").Installed);
+        Assert.False(Row("Note Taker").CanChoose);
+        Assert.StartsWith("2 apps chosen", find.ChosenText, StringComparison.Ordinal);
+        await Ui.Until(() => apps.Rows.Any(r => r.Name == "Video Player"));
+        find.ClearChosen();
+        Assert.False(find.HasChosen);
+        Assert.DoesNotContain(find.Rows, r => r.IsChosen);
+    });
+
+    [Fact]
+    public Task Only_the_app_that_is_still_selected_shows_its_details() => Ui.WithDemo(async (shell, _) =>
+    {
+        FindAppsViewModel find = shell.Pages.OfType<AppsViewModel>().Single().Find;
+        find.Words = "note";
+        await find.SearchAsync();
+        find.Current = find.Rows[0];
+        Assert.Null(find.Offer);
+        find.Current = find.Rows[1];
+        await Ui.Until(() => find.Offer is not null);
+        Assert.Equal(find.Rows[1].PackageId, find.Offer!.PackageId);
+        find.Current = null;
+        Assert.Null(find.Offer);
+    });
+
+    [Fact]
     public Task Stopping_a_check_returns_to_the_start() => Ui.WithDemo(async (shell, _) =>
     {
         AppsViewModel apps = shell.Pages.OfType<AppsViewModel>().Single();

@@ -37,6 +37,34 @@ public class WinGetTests
         Directory.Delete(folder, true);
     }
 
+    /// <summary>Finds, reviews and installs a small open-source tool with nothing but SystemLens.</summary>
+    [DisposableMachineFact]
+    public async Task A_new_app_is_found_installed_and_checked()
+    {
+        const string Wanted = "junegunn.fzf";
+        var source = new WinGetSource();
+        AppSearch search = source.Find("fzf", default);
+        Assert.Equal((Wanted, null), (search.Apps[0].PackageId, search.Apps[0].InstalledVersion));
+        AppOffer offer = source.Describe(Wanted, default);
+        Assert.True(offer is { FitsThisPc: true, NeedsAgreement: false, Publisher.Length: > 0, License.Length: > 0 }, offer.ToString());
+
+        var handler = new InstallStepHandler(source);
+        var factory = new PlanFactory([handler]);
+        ActionPlan plan = factory.Install([offer]).Plan;
+        string folder = Directory.CreateTempSubdirectory("systemlens-test-").FullName;
+        using (var history = new HistoryStore(Path.Combine(folder, "h.db")))
+        using (var executor = new ActionExecutor([handler], history))
+        {
+            StepResult result = (await executor.RunAsync(plan.Approve(plan.Fingerprint), null, default)).Steps[0].Result;
+            Assert.True(result.Status == StepStatus.Succeeded, result.Message);
+        }
+
+        Assert.Equal(offer.Version, source.InstalledVersion(Wanted));
+        Assert.Equal(offer.Version, source.Find("fzf", default).Apps[0].InstalledVersion);
+        Assert.Contains("already installed", Assert.Single(factory.Install([offer]).LeftOut).Reason);
+        Directory.Delete(folder, true);
+    }
+
     private static string? WinGet(params string[] arguments)
     {
         try

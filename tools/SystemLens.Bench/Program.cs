@@ -1,6 +1,6 @@
 // Read-only timings of the two costs users would notice: scanning and monitoring.
 // Prints totals only, never names or paths, so results can be shared.
-// "--updates" times the check for app updates instead. That one uses the internet, as it does in the app.
+// "--updates" times the check for app updates instead, and "--find words" a search for new apps. Both use the internet, as they do in the app.
 using System.Diagnostics;
 using SystemLens.Core.Apps;
 using SystemLens.Core.Storage;
@@ -18,6 +18,25 @@ if (args is ["--updates"])
         AppUpdate? one = check.Updates.Count > 0 ? check.Updates[0] : null;
         bool same = one is null || source.InstalledVersion(one.PackageId) == one.InstalledVersion;
         Console.WriteLine($"updates {run}: {check.Installed} apps, {check.Known} in the catalogue, {check.Updates.Count} updates, {check.Updates.Count(u => u.NeedsAgreement)} need an agreement, {check.Updates.Count(u => u.AsksForAdmin)} may ask for approval, version read back {(same ? "matches" : "DIFFERS")}, {Stopwatch.GetElapsedTime(start).TotalSeconds:N1} s");
+    }
+
+    return;
+}
+
+if (args is ["--find", .. var searches])
+{
+    var source = new WinGetSource();
+    foreach (string words in searches)
+    {
+        long start = Stopwatch.GetTimestamp();
+        AppSearch search = source.Find(words, CancellationToken.None);
+        Console.WriteLine($"\"{words}\": {search.Apps.Count} apps{(search.IsCut ? ", more left out" : "")}, {Stopwatch.GetElapsedTime(start).TotalSeconds:N1} s. First: " + string.Join(", ", search.Apps.Take(8).Select(a => a.PackageId)) + $". Installed here: {search.Apps.Count(a => a.InstalledVersion is not null)}");
+        if (search.Apps is [var first, ..])
+        {
+            start = Stopwatch.GetTimestamp();
+            AppOffer offer = source.Describe(first.PackageId, CancellationToken.None);
+            Console.WriteLine($"  {offer.Name} {offer.Version} by {offer.Publisher}, {offer.License}, {offer.HomePage}, approval {offer.AsksForAdmin}, agreement {offer.NeedsAgreement}, fits {offer.FitsThisPc}, {Stopwatch.GetElapsedTime(start).TotalSeconds:N1} s. {offer.Description}");
+        }
     }
 
     return;

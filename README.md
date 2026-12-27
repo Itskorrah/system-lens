@@ -2,7 +2,7 @@
 
 SystemLens shows you what your Windows PC is doing, explains it in plain language, and lets you change things with a preview first and an undo after.
 
-It runs entirely on your PC. There is no account and no telemetry. It uses the internet only when you check for app updates or install one.
+It runs entirely on your PC. There is no account and no telemetry. It uses the internet only when you look for apps or updates, or install one.
 
 > **Status: early alpha.** It works and is tested, but it is new software that can move files to the Recycle Bin. Read [what is verified and what is not](docs/FEATURE_MATRIX.md) before you rely on it. The builds are not digitally signed.
 
@@ -17,7 +17,7 @@ It runs entirely on your PC. There is no account and no telemetry. It uses the i
 - **Storage.** Scans a drive and shows it as a map and a table. Counts hard links once, separates online-only files, finds the largest files, and finds duplicates by comparing full content.
 - **Clean up.** Measures known leftovers and says what you lose by removing them. Nothing is preselected. Items go to the Recycle Bin.
 - **Startup apps.** Turns your own startup entries on or off, the same way Task Manager does.
-- **Apps.** What is installed, and which apps have a newer version in the WinGet catalogue. You choose which to update and review them first.
+- **Apps.** What is installed, and which apps have a newer version in the WinGet catalogue. You choose which to update and review them first. You can also search the catalogue for new apps, see who publishes them, and install several at once.
 - **This PC.** The hardware as Windows reports it.
 - **History.** Every change SystemLens made, with undo. Also crashes from the Windows event log, and free space over time.
 

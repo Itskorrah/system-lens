@@ -13,6 +13,7 @@ namespace SystemLens.Core.Actions;
 [JsonDerivedType(typeof(RecycleStep), "recycle")]
 [JsonDerivedType(typeof(StartupStep), "startup")]
 [JsonDerivedType(typeof(UpdateStep), "update")]
+[JsonDerivedType(typeof(InstallStep), "install")]
 public abstract record PlanStep
 {
     /// <summary>State seen when the plan was made. If it differs at run time, the step is skipped.</summary>
@@ -61,6 +62,15 @@ public sealed record UpdateStep(string PackageId, string Name, string NewVersion
     public override string Title => "Update";
     public override string Target => Name + " (" + PackageId + ")";
     public override string ProposedState => NewVersion;
+}
+
+public sealed record InstallStep(string PackageId, string Name, string Publisher, string Version) : PlanStep
+{
+    public string? License { get; init; }
+
+    public override string Title => "Install";
+    public override string Target => Name + " (" + PackageId + ")";
+    public override string ProposedState => Version;
 }
 
 public enum Reversibility { Full, Conditional, None }

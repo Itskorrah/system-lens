@@ -1,0 +1,65 @@
+<UserControl x:Class="SystemLens.App.Views.FindAppsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <DockPanel>
+    <DockPanel DockPanel.Dock="Top" Margin="0,12,0,8">
+      <TextBox x:Name="WordsBox" Width="280" Tag="Name of an app or publisher" Text="{Binding Words, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Search for new apps">
+        <TextBox.InputBindings><KeyBinding Key="Return" Command="{Binding SearchCommand}" /></TextBox.InputBindings>
+      </TextBox>
+      <Button Content="Search" Style="{StaticResource PrimaryButton}" Command="{Binding SearchCommand}" IsEnabled="{Binding CanSearch}" Margin="8,0,0,0" MinWidth="84" />
+      <Button Content="How to choose safely" Style="{StaticResource Term}" CommandParameter="new-apps" HorizontalAlignment="Right" VerticalAlignment="Center" />
+    </DockPanel>
+
+    <TextBlock DockPanel.Dock="Top" Text="{Binding Problem}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,8" Visibility="{Binding Problem, Converter={StaticResource NotEmpty}}" AutomationProperties.LiveSetting="Assertive" />
+
+    <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,10" Visibility="{Binding HasChosen, Converter={StaticResource Visible}}">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0,0,0">
+          <Button Content="Clear" Style="{StaticResource QuietButton}" Command="{Binding ClearChosenCommand}" />
+          <Button Content="Review installation" Style="{StaticResource PrimaryButton}" Command="{Binding ReviewCommand}" IsEnabled="{Binding CanReview}" Margin="8,0,0,0" />
+        </StackPanel>
+        <TextBlock Text="{Binding ChosenText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding ChosenText}" />
+      </DockPanel>
+    </Border>
+
+    <Grid>
+      <StackPanel Visibility="{Binding Phase, Converter={StaticResource Matches}, ConverterParameter=Ask}" MaxWidth="600" HorizontalAlignment="Left" Margin="0,8,0,0">
+        <TextBlock Text="Find an app and install it from its publisher" Style="{StaticResource SectionTitle}" />
+        <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" Text="Searching uses the internet. WinGet, the package manager in Windows, downloads its catalogue from Microsoft and searches it on this PC. When you select an app, its description is downloaded too." />
+        <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0" Text="Nothing is installed until you have reviewed and confirmed it." />
+      </StackPanel>
+
+      <StackPanel Visibility="{Binding Phase, Converter={StaticResource Matches}, ConverterParameter=Searching}" Width="600" HorizontalAlignment="Left" Margin="0,8,0,0">
+        <TextBlock Text="Searching. The first search can take a minute while WinGet gets its catalogue." TextWrapping="Wrap" />
+        <ProgressBar IsIndeterminate="True" Margin="0,12,0,16" AutomationProperties.Name="Searching for apps" />
+        <Button Content="Stop" Command="{Binding StopSearchCommand}" HorizontalAlignment="Left" MinWidth="84" />
+      </StackPanel>
+
+      <DockPanel Visibility="{Binding Phase, Converter={StaticResource Matches}, ConverterParameter=Ready}">
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Summary}" Style="{StaticResource Muted}" Margin="0,0,0,8" Visibility="{Binding HasRows, Converter={StaticResource Visible}}" AutomationProperties.LiveSetting="Polite" />
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,12" Visibility="{Binding HasCurrent, Converter={StaticResource Visible}}">
+          <Button DockPanel.Dock="Right" Content="Publisher's website" Command="{Binding OpenHomePageCommand}" Margin="16,0,0,0" VerticalAlignment="Top" Visibility="{Binding HasHomePage, Converter={StaticResource Visible}}" ToolTip="{Binding Offer.HomePage}" />
+          <StackPanel MinHeight="60">
+            <TextBlock Text="{Binding Current.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{Binding OfferDescription}" Margin="0,2,0,0" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="38" ToolTip="{Binding OfferDescription}" />
+            <TextBlock Text="{Binding OfferFacts}" Style="{StaticResource Muted}" Margin="0,2,0,0" />
+          </StackPanel>
+        </DockPanel>
+        <Grid>
+          <DataGrid x:Name="FoundTable" ItemsSource="{Binding Rows}" SelectedItem="{Binding Current}" AutomationProperties.Name="Apps found" Visibility="{Binding HasRows, Converter={StaticResource Visible}}">
+            <DataGrid.Columns>
+              <DataGridTemplateColumn Width="40" CanUserSort="False" CanUserResize="False">
+                <DataGridTemplateColumn.HeaderStyle><Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}"><Setter Property="AutomationProperties.Name" Value="Choose" /></Style></DataGridTemplateColumn.HeaderStyle>
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate><CheckBox IsChecked="{Binding IsChosen, UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding CanChoose, Converter={StaticResource Visible}}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat='Choose {0}'}" /></DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="3*" MinWidth="180" ElementStyle="{StaticResource CellText}" />
+              <DataGridTextColumn x:Name="PackageColumn" Header="Publisher and package" Binding="{Binding PackageId}" Width="3*" MinWidth="160" ElementStyle="{StaticResource CellMuted}" />
+              <DataGridTextColumn Header="Installed" Binding="{Binding Installed}" Width="130" ElementStyle="{StaticResource CellMuted}" CanUserSort="False" />
+            </DataGrid.Columns>
+          </DataGrid>
+          <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0" MaxWidth="600" HorizontalAlignment="Left" Text="No app in the WinGet catalogue matches that. Try fewer words, or the name of the publisher." Visibility="{Binding IsEmpty, Converter={StaticResource Visible}}" />
+        </Grid>
+      </DockPanel>
+    </Grid>
+  </DockPanel>
+</UserControl>

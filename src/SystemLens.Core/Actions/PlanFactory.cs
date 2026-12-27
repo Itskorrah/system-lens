@@ -121,6 +121,51 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
             leftOut);
     }
 
+    public ProposedPlan Install(IReadOnlyList<AppOffer> offers)
+    {
+        IStepHandler handler = _handlers[typeof(InstallStep)];
+        var steps = new List<PlanStep>();
+        var leftOut = new List<(string, string)>();
+        foreach (AppOffer offer in offers.DistinctBy(o => o.PackageId, StringComparer.OrdinalIgnoreCase))
+        {
+            var draft = new InstallStep(offer.PackageId, offer.Name, offer.Publisher, offer.Version) { License = offer.License, Before = new StepState("", "") };
+            StepState now = handler.Observe(draft);
+            string? reason = now.Token != AppState.Missing ? $"It is already installed ({now.Description})."
+                : offer.NeedsAgreement ? "Its publisher wants you to accept an agreement first. Install it from the publisher's website."
+                : !offer.FitsThisPc ? "WinGet has no installer of it for this PC."
+                : handler.Refuse(draft);
+            if (reason is null)
+            {
+                steps.Add(draft with { Before = now });
+            }
+            else
+            {
+                leftOut.Add((offer.Name, reason));
+            }
+        }
+
+        return new ProposedPlan(
+            new ActionPlan
+            {
+                Title = steps.Count == 1 ? "Install " + ((InstallStep)steps[0]).Name : $"Install {Format.Count(steps.Count)} apps",
+                Why = "Check that the publisher is the one you expect. A name alone does not prove who made an app.",
+                Steps = steps,
+                ExpectedBenefit = "You get the version shown, from the address its publisher gave. SystemLens has not tried or judged the app.",
+                SideEffects =
+                [
+                    "WinGet downloads each installer and checks it against the fingerprint in its catalogue.",
+                    "If an app needs another package, such as a Microsoft runtime, WinGet installs that too. It is not listed here, and it stays even if you stop.",
+                    "Installers run without asking questions, so their usual choices apply. An app may add shortcuts, start when you sign in or update itself.",
+                    "Each publisher licenses its app to you under the licence shown above. SystemLens has no part in that.",
+                ],
+                Reversibility = Reversibility.None,
+                HowToReverse = "Uninstall it in Windows Settings, under Installed apps. Files and settings it made may stay behind.",
+                RequiresAdmin = offers.Any(o => o.AsksForAdmin && steps.Any(s => ((InstallStep)s).PackageId == o.PackageId)),
+                UsesInternet = true,
+            },
+            leftOut);
+    }
+
     /// <summary>When a folder is selected together with something inside it, the folder already covers it.</summary>
     private static IEnumerable<RecycleRequest> WithoutNested(IEnumerable<RecycleRequest> requests)
     {

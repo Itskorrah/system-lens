@@ -177,6 +177,21 @@ public partial class ScreenTests
                 await Check("history " + tab);
             }
 
+            AppsViewModel apps = shell.Pages.OfType<AppsViewModel>().Single();
+            shell.SelectedPage = apps;
+            apps.Tab = AppsTab.Updates;
+            await apps.CheckForUpdatesAsync();
+            await Check("updates");
+            apps.Tab = AppsTab.Find;
+            await Check("find apps");
+            apps.Find.Words = "note";
+            await apps.Find.SearchAsync();
+            apps.Find.Rows[0].IsChosen = true;
+            apps.Find.Current = apps.Find.Rows[0];
+            await Check("found apps, details on their way");
+            await Ui.Until(() => apps.Find.Offer is not null);
+            await Check("found apps");
+
             shell.SelectedPage = shell.Pages[0];
             ((OverviewViewModel)shell.Pages[0]).Findings[0].IsOpen = true;
             shell.Explain.Open("memory");

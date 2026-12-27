@@ -98,12 +98,76 @@ public sealed class UpdateTests : IDisposable
         Assert.Single(_source.Requests);
     }
 
+    private static AppOffer Offer(string id) => new(id, id, "P", "2.0");
+
+    [Fact]
+    public void Installing_leaves_out_what_is_there_does_not_fit_or_needs_an_agreement()
+    {
+        ProposedPlan plan = new PlanFactory([new InstallStepHandler(_source)]).Install(
+            [Offer("new") with { AsksForAdmin = true }, Offer("NEW"), Offer("a"), Offer("agree2") with { NeedsAgreement = true, AsksForAdmin = true }, Offer("arm") with { FitsThisPc = false }]);
+        Assert.Equal(["new (new)"], plan.Plan.Steps.Select(s => s.Target));
+        Assert.Equal(["a", "agree2", "arm"], plan.LeftOut.Select(l => l.Target));
+        Assert.True(plan.Plan is { RequiresAdmin: true, UsesInternet: true, Reversibility: Reversibility.None });
+    }
+
+    [Fact]
+    public async Task An_app_is_installed_once_in_the_reviewed_version_and_never_over_an_existing_one()
+    {
+        var handler = new InstallStepHandler(_source);
+        using var executor = new ActionExecutor([handler], _store);
+        ActionPlan plan = new PlanFactory([handler]).Install([Offer("new"), Offer("raced")]).Plan;
+        _source.Installed["raced"] = "1.9"; // Someone installed it between the review and the confirmation.
+        ActionRun run = await executor.RunAsync(plan.Approve(plan.Fingerprint), null, default);
+        Assert.Equal([StepStatus.Succeeded, StepStatus.SkippedChanged], run.Steps.Select(s => s.Result.Status));
+        Assert.Equal([("new", "2.0")], _source.Requests);
+        Assert.Equal("1.9", _source.Installed["raced"]);
+        Assert.False(run.CanRestore);
+        Assert.IsType<InstallStep>(_store.Recent(1)[0].Plan.Steps[0]);
+    }
+
+    [Fact]
+    public async Task An_installer_that_brings_another_version_is_reported_as_it_is()
+    {
+        var handler = new InstallStepHandler(_source);
+        using var executor = new ActionExecutor([handler], _store);
+        _source.Brings = "3.0";
+        ActionPlan plan = new PlanFactory([handler]).Install([Offer("new")]).Plan;
+        StepResult result = (await executor.RunAsync(plan.Approve(plan.Fingerprint), null, default)).Steps[0].Result;
+        Assert.Equal(StepStatus.Unverified, result.Status);
+        Assert.Contains("3.0", result.Message);
+    }
+
+    [Theory]
+    [InlineData("vscode", "Microsoft.VisualStudioCode")]
+    [InlineData("7zip", "7zip.7zip")]
+    [InlineData("git", "Git.Git")]
+    [InlineData("browser", "Known.WebBrowser")]
+    [InlineData("valve", "Valve.Steam")]
+    public void The_app_that_was_meant_comes_first(string words, string expected)
+    {
+        FoundApp[] apps =
+        [
+            new("Zed.Browser", "Zed", null),
+            new("Tools.VSCodeHelper", "VSCode Helper", null),
+            new("Microsoft.VisualStudioCode", "Microsoft Visual Studio Code", null) { IsKnownAsTyped = words == "vscode" },
+            new("GitHub.Desktop", "GitHub Desktop", null),
+            new("Other.GitThing", "Git Thing", null),
+            new("Git.Git", "Git", null),
+            new("Fork.7zip", "7-Zip fork", null),
+            new("7zip.7zip", "7-Zip", null),
+            new("Known.WebBrowser", "Browser", null),
+            new("Valve.Steam", "Steam", null),
+        ];
+        Assert.Equal(expected, AppSearch.Rank(words, apps)[0].PackageId);
+        Assert.Equal(apps.Length, AppSearch.Rank(words, apps).Count);
+    }
+
     private sealed class Sync(Action<StepRecord> report) : IProgress<StepRecord>
     {
         public void Report(StepRecord value) => report(value);
     }
 
-    private sealed class FakeSource : IAppUpdateSource
+    private sealed class FakeSource : IAppSource
     {
         public Dictionary<string, string> Installed { get; } = new() { ["a"] = "1.0", ["b"] = "1.0", ["agree"] = "1.0" };
         public List<(string, string)> Requests { get; } = [];
@@ -111,9 +175,19 @@ public sealed class UpdateTests : IDisposable
         public bool Ignore { get; set; }
         public string? Note { get; set; }
         public UpdateCheck Check(CancellationToken cancellation) => throw new InvalidOperationException("Nothing here may look online.");
+        public string? Brings { get; set; }
+        public AppSearch Find(string words, CancellationToken cancellation) => throw new InvalidOperationException("Nothing here may look online.");
+        public AppOffer Describe(string packageId, CancellationToken cancellation) => throw new InvalidOperationException("Nothing here may look online.");
         public string? InstalledVersion(string packageId) => Installed.GetValueOrDefault(packageId);
 
         public string? Install(string packageId, string version, IProgress<string> activity, CancellationToken cancellation)
+        {
+            Requests.Add((packageId, version));
+            Installed.Add(packageId, Brings ?? version);
+            return Note;
+        }
+
+        public string? Update(string packageId, string version, IProgress<string> activity, CancellationToken cancellation)
         {
             Requests.Add((packageId, version));
             activity.Report("Downloading");
