@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- A Developer view in Storage. It shows which project owns each `node_modules`, build output and Python environment, when that project last changed, and what happens without them. Docker and Linux virtual disks are listed too, but never offered for removal.
+
 ## [0.1.0-alpha.2] - 2026-12-27
 
 ### Added

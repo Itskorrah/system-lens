@@ -20,7 +20,7 @@ Overview, activity, storage, clean-up, startup apps, installed apps, app updates
 
 ## 0.4: fit the PC to its use
 
-- Developer space: WSL disks, Docker, package caches and the projects that own `node_modules`.
+- More developer space: Git repositories, containers and images. The view of projects and virtual disks is in the app already.
 - Preinstalled apps, explained one by one and matched to the Windows version, removed for the current user only where they can be reinstalled.
 - Windows preferences for taskbar, File Explorer, notifications and privacy, where Microsoft documents the setting.
 

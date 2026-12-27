@@ -40,6 +40,15 @@ internal sealed class DemoDisk : IDirectoryReader, IFileContent
         Many(Profile + @"\Documents\Work", "report {0}.pdf", 180, 2.1 * GB);
         Many(Profile + @"\Music", "track {0:000}.flac", 420, 14 * GB);
         Many(Profile + @"\source\shop-app\node_modules", "bundle{0:000}.js", 600, 1.4 * GB);
+        File(Profile + @"\source\shop-app\package.json", MB / 256, 9);
+        File(Profile + @"\source\old-portfolio\package.json", MB / 256, 610);
+        Many(Profile + @"\source\old-portfolio\node_modules", "module{0:000}.js", 300, 0.8 * GB);
+        File(Profile + @"\source\inventory\Inventory.csproj", MB / 256, 34);
+        Many(Profile + @"\source\inventory\bin", "output{0:00}.dll", 40, 0.6 * GB);
+        Many(Profile + @"\source\inventory\obj", "part{0:00}.cache", 30, 0.2 * GB);
+        File(Profile + @"\source\ml-notes\requirements.txt", MB / 256, 21);
+        File(Profile + @"\source\ml-notes\.venv\pyvenv.cfg", MB / 256, 21);
+        Many(Profile + @"\source\ml-notes\.venv\Lib", "package{0:00}.pyd", 50, 5.2 * GB);
         Many(Profile + @"\source\shop-app\.git\objects", "pack-{0:x8}.pack", 5, 0.9 * GB);
         Many(Profile + @"\source\ml-notes\models", "weights-{0}.safetensors", 3, 21 * GB);
         Many(LocalAppData + @"\Docker\wsl\disk", "docker_data{0}.vhdx", 1, 58 * GB);

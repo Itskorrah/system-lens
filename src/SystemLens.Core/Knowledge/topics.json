@@ -321,6 +321,16 @@
       "related": ["app-updates", "free-space", "startup-apps"]
     },
     {
+      "id": "developer-storage",
+      "title": "Development folders",
+      "summary": "Programming projects collect packages and build output that tools can make again. These are often far larger than the code itself.",
+      "normal": "Several gigabytes across a few projects is common. The space comes back each time you work on a project, so removing it helps most for projects you no longer touch.",
+      "options": ["Start with projects that have not changed for months.", "Check that you can still get the packages. Old or private ones may no longer be available.", "Leave virtual disks alone and clean up inside Docker or Linux. They hold original data."],
+      "technical": "SystemLens goes by evidence beside the folder: package.json for node_modules, a project file for bin and obj, Cargo.toml or pom.xml for target, build.gradle for build, and pyvenv.cfg inside a Python environment. It skips installed programs, AppData and folders that start with a dot, except Python environments. It does not check whether you put files of your own in there.",
+      "sources": [{ "title": "How to manage WSL disk space", "url": "https://learn.microsoft.com/windows/wsl/disk-space" }, { "title": "dotnet clean", "url": "https://learn.microsoft.com/dotnet/core/tools/dotnet-clean" }],
+      "related": ["caches", "recycle-bin", "wsl-memory"]
+    },
+    {
       "id": "app-updates",
       "title": "App updates",
       "summary": "WinGet is the package manager that comes with Windows. It matches the apps on your PC with a public catalogue, so many apps can be updated from one place.",

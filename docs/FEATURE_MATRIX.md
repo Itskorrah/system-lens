@@ -18,6 +18,7 @@ What each word means:
 | Hardware and Windows details | Partly verified | Battery, hard disk and Arm paths have not run on such hardware. |
 | Findings | Verified | 11 rules, each tested for reporting and for staying quiet. |
 | Storage scan, map and largest files | Verified | Tested with hard links, junctions, denied folders, long paths and online-only files. |
+| Developer folders and virtual disks | Partly verified | Node, .NET, Rust, Maven, Gradle and Python projects, plus Docker and WSL disks. Recognised by project files, tested with made-up folders and counted on one real PC. Moving uses the Recycle Bin step below. Virtual disks are shown only. |
 | Folder growth between scans | Verified | Compares with the previous scan of the same place. |
 | Duplicates | Verified | Full SHA-256 match. Hard links and online-only files are excluded. |
 | Move to the Recycle Bin and undo | Verified in CI | Real Recycle Bin on a temporary machine. Not run on a personal PC by the developers. |
@@ -31,8 +32,8 @@ What each word means:
 | Uninstalling and installing apps | Planned | Uninstall opens Windows Settings. |
 | Crash and shutdown history | Verified | Last 30 days of the Windows event log. |
 | Free space over time | Verified | One reading for each day the app is opened. |
-| Explanations | Verified | 31 topics, checked for sources and valid links between topics. |
+| Explanations | Verified | 32 topics, checked for sources and valid links between topics. |
 | Light and dark themes, scaling, keyboard | Partly verified | Contrast, names and table keys are tested. A screen reader has not been tried. |
-| File management, debloating, Windows settings, gaming, developer tools, profiles | Planned | See the [roadmap](ROADMAP.md). |
+| File management, debloating, Windows settings, gaming, profiles | Planned | See the [roadmap](ROADMAP.md). |
 
 Supported systems: 64-bit Windows 11, and Windows 10 version 2004 or later. Development and checks so far used Windows 11. Windows 10 and Arm are untested.

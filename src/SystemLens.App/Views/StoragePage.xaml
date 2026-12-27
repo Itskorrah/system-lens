@@ -23,6 +23,7 @@
           <RadioButton Content="Folders" Style="{StaticResource ViewTab}" GroupName="StorageTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Map}" />
           <RadioButton Content="Largest files" Style="{StaticResource ViewTab}" GroupName="StorageTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Largest}" />
           <RadioButton Content="Duplicates" Style="{StaticResource ViewTab}" GroupName="StorageTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Duplicates}" />
+          <RadioButton Content="Developer" Style="{StaticResource ViewTab}" GroupName="StorageTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Developer}" />
           <RadioButton Content="Clean up" Style="{StaticResource ViewTab}" GroupName="StorageTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Cleanup}" />
         </StackPanel>
       </Border>
@@ -150,6 +151,23 @@
           </ListBox.ItemTemplate>
         </ListBox>
       </DockPanel>
+
+      <DockPanel Grid.Row="2" Visibility="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Developer}" Margin="0,14,0,0">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+          <Button DockPanel.Dock="Right" Content="What is safe to remove?" Style="{StaticResource Term}" CommandParameter="developer-storage" Margin="20,0,0,0" VerticalAlignment="Top" />
+          <TextBlock Text="{Binding DeveloperStatus}" Style="{StaticResource Muted}" MaxWidth="720" HorizontalAlignment="Left" />
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Bottom" Text="{Binding DeveloperNote}" TextWrapping="Wrap" LineHeight="19" MaxWidth="860" HorizontalAlignment="Left" Margin="0,10" Visibility="{Binding DeveloperNote, Converter={StaticResource NotEmpty}}" />
+        <DataGrid x:Name="DeveloperTable" ItemsSource="{Binding DeveloperRows}" SelectionMode="Extended" SelectionChanged="OnDeveloperSelected" Visibility="{Binding DeveloperRows, Converter={StaticResource NotEmpty}}" AutomationProperties.Name="Developer folders">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Project" Binding="{Binding Owner}" Width="2*" MinWidth="120" ElementStyle="{StaticResource CellText}" />
+            <DataGridTextColumn Header="What" Binding="{Binding What}" Width="170" ElementStyle="{StaticResource CellText}" />
+            <DataGridTextColumn x:Name="DeveloperPath" Header="Location" Binding="{Binding FullPath}" Width="3*" MinWidth="120" ElementStyle="{StaticResource CellMuted}" />
+            <DataGridTextColumn Header="Project changed" Binding="{Binding Changed}" SortMemberPath="ChangedTicks" Width="130" ElementStyle="{StaticResource CellMuted}" />
+            <DataGridTextColumn Header="Size" Binding="{Binding Size}" SortMemberPath="Bytes" Width="90" ElementStyle="{StaticResource CellNumber}" HeaderStyle="{StaticResource NumberHeader}" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </DockPanel>
       </Grid>
 
       <ScrollViewer Grid.Row="2" Visibility="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Cleanup}" VerticalScrollBarVisibility="Auto" Focusable="False">
@@ -191,7 +209,7 @@
               <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0,0,0">
                 <Button Content="Open folder" Command="{Binding OpenSelectionCommand}" Margin="0,0,8,0" Visibility="{Binding CanOpenSelection, Converter={StaticResource Visible}}" />
                 <Button Content="Show in File Explorer" Command="{Binding RevealSelectionCommand}" Margin="0,0,8,0" Visibility="{Binding IsSingleSelection, Converter={StaticResource Visible}}" />
-                <Button Content="Review move to Recycle Bin" Command="{Binding RecycleSelectionCommand}" />
+                <Button Content="Review move to Recycle Bin" Command="{Binding RecycleSelectionCommand}" Visibility="{Binding CanRecycleSelection, Converter={StaticResource Visible}}" />
               </StackPanel>
               <TextBlock Text="{Binding SelectionText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding SelectionText}" />
             </DockPanel>

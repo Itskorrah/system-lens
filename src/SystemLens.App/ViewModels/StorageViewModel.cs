@@ -11,7 +11,7 @@ using SystemLens.Core.Storage;
 
 namespace SystemLens.App.ViewModels;
 
-public enum StorageTab { Map, Largest, Duplicates, Cleanup }
+public enum StorageTab { Map, Largest, Duplicates, Developer, Cleanup }
 
 public enum StoragePhase { Choose, Scanning, Ready }
 
@@ -25,6 +25,17 @@ public sealed record Crumb(string Name, DirectoryNode Node);
 public sealed record CategoryShare(string Label, string BrushKey, string Size, double Share);
 
 public sealed record LargeFile(string Name, string Folder, string FullPath, string Kind, string Size, string Changed, long Bytes);
+
+public sealed record DeveloperRow(DeveloperItem Item)
+{
+    public string Owner { get; } = Path.GetFileName(Item.Owner) is { Length: > 0 } name ? name : Item.Owner;
+    public string What { get; } = DeveloperStorage.Label(Item.Kind) + (Item.Kind == DeveloperKind.DotNetOutput ? $" ({Path.GetFileName(Item.FullPath)})" : "");
+    public string Changed { get; } = Item.ProjectChangedTicks == 0 ? "" : new DateTimeOffset(Item.ProjectChangedTicks, TimeSpan.Zero).LocalDateTime.ToString("d MMM yyyy");
+    public long ChangedTicks => Item.ProjectChangedTicks;
+    public string Size { get; } = Format.Bytes(Item.Bytes);
+    public long Bytes => Item.Bytes;
+    public string FullPath => Item.FullPath;
+}
 
 public sealed partial class DuplicateCopy(FoundFile file) : ObservableObject
 {
@@ -72,11 +83,28 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
     public ObservableCollection<CleanupRow> CleanupRows { get; } = [];
 
     [ObservableProperty]
+    public partial IReadOnlyList<DeveloperRow> DeveloperRows { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial string DeveloperStatus { get; private set; } = "";
+
+    /// <summary>What the selected developer folders are, and what happens without them.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanRecycleSelection))]
+    public partial IReadOnlyList<DeveloperRow> DeveloperSelection { get; set; } = [];
+
+    [ObservableProperty]
+    public partial string DeveloperNote { get; private set; } = "";
+
+    /// <summary>A virtual disk holds original data, so the Developer view never offers to move one.</summary>
+    public bool CanRecycleSelection => Tab != StorageTab.Developer || DeveloperSelection.All(r => r.Item.CanBeMadeAgain);
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsChooser), nameof(ShowsResults), nameof(Subtitle))]
     public partial StoragePhase Phase { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsChooser), nameof(ShowsResults), nameof(Subtitle))]
+    [NotifyPropertyChangedFor(nameof(ShowsChooser), nameof(ShowsResults), nameof(Subtitle), nameof(CanRecycleSelection))]
     public partial StorageTab Tab { get; set; }
 
     /// <summary>Clean up looks at fixed places, so it is the one view that needs no scan.</summary>
@@ -173,7 +201,21 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
     }
 
     [RelayCommand]
-    public Task RecycleSelectionAsync() => Selection.Count == 0 ? Task.CompletedTask : ReviewRecycleAsync(Selection);
+    public Task RecycleSelectionAsync() => Selection.Count == 0 || !CanRecycleSelection ? Task.CompletedTask
+        : Tab == StorageTab.Developer ? ReviewDeveloperAsync()
+        : ReviewRecycleAsync(Selection);
+
+    private Task ReviewDeveloperAsync() => ReviewAsync(
+        DeveloperSelection.Count == 1 ? $"Move {Path.GetFileName(DeveloperSelection[0].FullPath)} of {DeveloperSelection[0].Owner} to the Recycle Bin" : $"Move {Format.Count(DeveloperSelection.Count)} developer folders to the Recycle Bin",
+        "Development tools made these folders and can make them again. SystemLens recognised each by the project file beside it or by its own settings file.",
+        [.. DeveloperSelection.Select(r => r.Item.Kind).Distinct().Select(k => DeveloperStorage.Label(k) + ": " + DeveloperStorage.Explain(k)), "Close editors, terminals and running programs that use these projects first."],
+        [.. DeveloperSelection.Select(r => new RecycleRequest(r.FullPath, true, r.Bytes))]);
+
+    partial void OnDeveloperSelectionChanged(IReadOnlyList<DeveloperRow> value)
+    {
+        Selection = [.. value.Select(r => (r.FullPath, r.Item.CanBeMadeAgain, r.Bytes))];
+        DeveloperNote = string.Join("\n", value.Select(r => r.Item.Kind).Distinct().Select(DeveloperStorage.Explain));
+    }
 
     protected override void OnShown()
     {
@@ -441,6 +483,7 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
     partial void OnTabChanged(StorageTab value)
     {
         Selection = [];
+        DeveloperSelection = [];
         if (value == StorageTab.Cleanup && CleanupRows.Count == 0)
         {
             _ = MeasureCleanupAsync();
@@ -567,6 +610,13 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
                 file.Entry.LastWrite.LocalDateTime.ToString("d MMM yyyy"),
                 file.Entry.CountedBytes));
         }
+
+        DeveloperRows = [.. DeveloperStorage.Find(result.Root).Select(i => new DeveloperRow(i))];
+        long again = DeveloperRows.Where(r => r.Item.CanBeMadeAgain).Sum(r => r.Bytes);
+        DeveloperStatus = DeveloperRows.Count == 0
+            ? "No development projects or virtual disks were found in this scan."
+            : again == 0 ? "Only virtual disks were found. They hold original data."
+            : $"{Format.Bytes(again)} can be made again by development tools. A project that has not changed for a long time is usually the best place to start.";
 
         long total = Math.Max(1, result.Root.AllocatedBytes);
         Categories = [.. FileCategories.Totals(result.Root).Where(c => c.Value > 0)

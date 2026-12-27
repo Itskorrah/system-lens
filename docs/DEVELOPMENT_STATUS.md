@@ -12,7 +12,7 @@ The app, action pipeline, storage tools, findings, explanations, history, demo, 
 
 1. Finding and installing new apps through WinGet. The update step and `WinGetSource` are the starting point.
 2. Moving and renaming files, as new step types.
-3. Developer space: WSL disks, Docker and `node_modules` by project.
+3. More of the developer view: Git repositories with unpushed work, and package caches next to the projects that use them.
 
 ## Good to know
 

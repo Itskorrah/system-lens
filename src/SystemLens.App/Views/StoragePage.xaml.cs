@@ -20,6 +20,7 @@ public partial class StoragePage : UserControl
     {
         InitializeComponent();
         TableKeys.HideWhenNarrow(LargestTable, 640, KindColumn);
+        TableKeys.HideWhenNarrow(DeveloperTable, 760, DeveloperPath);
         Loaded += (_, _) =>
         {
             Model.PropertyChanged += OnModelChanged;
@@ -45,6 +46,7 @@ public partial class StoragePage : UserControl
             // The bar below starts empty on every tab, so no row may still look selected.
             FolderTable.UnselectAll();
             LargestTable.UnselectAll();
+            DeveloperTable.UnselectAll();
         }
     }
 
@@ -106,6 +108,9 @@ public partial class StoragePage : UserControl
     private void OnLargestSelected(object sender, SelectionChangedEventArgs e) =>
         Model.Selection = [.. LargestTable.SelectedItems.Cast<LargeFile>().Select(f => (f.FullPath, false, f.Bytes))];
 
+    private void OnDeveloperSelected(object sender, SelectionChangedEventArgs e) =>
+        Model.DeveloperSelection = [.. DeveloperTable.SelectedItems.Cast<DeveloperRow>()];
+
     private void OnCellSelected(object? sender, TreemapCellEventArgs e)
     {
         TreemapCell cell = e.Cell;
@@ -136,7 +141,7 @@ public sealed class IsBrowsing : IValueConverter
 {
     public static IsBrowsing Instance { get; } = new();
 
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is StorageTab.Map or StorageTab.Largest ? Visibility.Visible : Visibility.Collapsed;
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is StorageTab.Map or StorageTab.Largest or StorageTab.Developer ? Visibility.Visible : Visibility.Collapsed;
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
 }

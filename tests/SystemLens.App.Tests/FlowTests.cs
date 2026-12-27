@@ -163,6 +163,28 @@ public class FlowTests
     });
 
     [Fact]
+    public Task Developer_folders_can_be_moved_but_virtual_disks_cannot() => Ui.WithDemo(async (shell, _) =>
+    {
+        StorageViewModel storage = shell.Storage;
+        await storage.StartScanAsync(@"C:\");
+        storage.Tab = StorageTab.Developer;
+        DeveloperRow disk = storage.DeveloperRows.Single(r => r.Owner == "Docker Desktop");
+        DeveloperRow packages = storage.DeveloperRows.Single(r => r.Owner == "old-portfolio");
+
+        // One virtual disk in the selection blocks all of it, so nothing is dropped without saying so.
+        storage.DeveloperSelection = [disk, packages];
+        await storage.RecycleSelectionAsync();
+        Assert.Null(shell.Dialog);
+
+        storage.DeveloperSelection = [packages];
+        await storage.RecycleSelectionAsync();
+        Assert.Contains(shell.Dialog!.Plan.SideEffects, s => s.Contains("npm install"));
+        await shell.Dialog.ConfirmAsync();
+        shell.Dialog.Cancel();
+        Assert.DoesNotContain(storage.DeveloperRows, r => r.Owner == "old-portfolio");
+    });
+
+    [Fact]
     public Task Totals_follow_a_move_and_an_undo_marks_the_scan() => Ui.WithDemo(async (shell, _) =>
     {
         await shell.Storage.StartScanAsync(@"C:\");

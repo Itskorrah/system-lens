@@ -68,6 +68,11 @@ internal static class Capture
                     await Task.Delay(50);
                 }
 
+                if (tab == StorageTab.Developer)
+                {
+                    storage.DeveloperSelection = [.. storage.DeveloperRows.Where(r => r.Item.CanBeMadeAgain).Take(1)];
+                }
+
                 await Shoot("storage-" + tab.ToString().ToLowerInvariant() + suffix, 1280, 820);
             }
 
@@ -135,6 +140,11 @@ internal static class Capture
 
             if (services.IsDemo)
             {
+                shell.SelectedPage = storage;
+                storage.Tab = StorageTab.Developer;
+                storage.DeveloperSelection = [.. storage.DeveloperRows.Take(1)];
+                await Shoot(label + "-developer", width, height, scale);
+                storage.Tab = StorageTab.Map;
                 AppsViewModel apps = shell.Pages.OfType<AppsViewModel>().Single();
                 shell.SelectedPage = apps;
                 apps.Tab = AppsTab.Updates;
