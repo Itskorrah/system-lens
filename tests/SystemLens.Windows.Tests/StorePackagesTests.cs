@@ -87,7 +87,7 @@ public class StorePackagesTests
             Assert.Empty(manager.FindPackages(last.FamilyName));
             StepResult undo = (await executor.RestoreAsync(run, null, default)).Steps[0].Result;
             Assert.Equal(StepStatus.Succeeded, undo.Status);
-            Assert.StartsWith(ActionExecutor.UndoFailed + "Windows kept no copy", undo.Message);
+            Assert.True(undo.Message.StartsWith(ActionExecutor.UndoFailed + "Windows kept no copy", StringComparison.Ordinal), undo.Message);
             Assert.Null(packages.Installed(last.FamilyName));
         }
 

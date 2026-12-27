@@ -18,6 +18,8 @@ public sealed class StorePackages : IStorePackages
     private const int InUse = unchecked((int)0x80073D02);
     private const int BlockedByPolicy = unchecked((int)0x80073D01);
 
+    private const string StoreHint = Core.Actions.RemoveAppStep.StoreHint;
+
     private readonly PackageManager _manager = new();
 
     public IReadOnlyList<StorePackage> Read()
@@ -36,12 +38,13 @@ public sealed class StorePackages : IStorePackages
         : null;
 
     public void Remove(string fullName, IProgress<string> activity) =>
-        Wait(_manager.RemovePackageAsync(fullName, RemovalOptions.None), "Removing", activity);
+        Wait(_manager.RemovePackageAsync(fullName, RemovalOptions.None), "Removing", activity, Explain);
 
     public void PutBack(string familyName, IProgress<string> activity) =>
-        Wait(_manager.RegisterPackageByFamilyNameAsync(familyName, [], DeploymentOptions.None, null, []), "Setting up", activity);
+        Wait(_manager.RegisterPackageByFamilyNameAsync(familyName, [], DeploymentOptions.None, null, []), "Setting up", activity,
+            code => code == NotFound ? "Windows kept no copy of this app. " + StoreHint : Explain(code) + " " + StoreHint);
 
-    private static void Wait(IAsyncOperationWithProgress<DeploymentResult, DeploymentProgress> operation, string doing, IProgress<string> activity)
+    private static void Wait(IAsyncOperationWithProgress<DeploymentResult, DeploymentProgress> operation, string doing, IProgress<string> activity, Func<int, string> explain)
     {
         activity.Report(doing);
         try
@@ -50,13 +53,13 @@ public sealed class StorePackages : IStorePackages
         }
         catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or IOException or ArgumentException or InvalidOperationException)
         {
-            throw new AppSourceException(Explain(ex.HResult), ex);
+            throw new AppSourceException(explain(ex.HResult), ex);
         }
     }
 
-    internal static string Explain(int code) => code switch
+    private static string Explain(int code) => code switch
     {
-        NotFound => "Windows kept no copy of this app. " + Core.Actions.RemoveAppStep.StoreHint,
+        NotFound => "Windows no longer has this app for your account.",
         PartOfWindows => "Windows does not allow removing this app.",
         InUse => "Windows could not close the app or a part it uses. Close it and try again.",
         BlockedByPolicy => "A rule on this PC, such as one from an employer or school, prevents it.",
