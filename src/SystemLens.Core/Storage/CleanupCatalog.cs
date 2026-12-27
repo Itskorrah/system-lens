@@ -27,7 +27,7 @@ public sealed record CleanupLocation
     public string? SettingsUri { get; init; }
 }
 
-public sealed record CleanupItem(string Path, bool IsDirectory, long Bytes, long FileCount, DateTimeOffset NewestWrite);
+public sealed record CleanupItem(string Path, bool IsDirectory, long Bytes, long FileCount, DateTimeOffset LastTouched);
 
 public sealed record CleanupOpportunity(CleanupLocation Location, IReadOnlyList<CleanupItem> Items, long HeldBackBytes, int HeldBackItems)
 {
@@ -83,7 +83,7 @@ public sealed class CleanupCatalog
 
                 foreach (CleanupItem item in TopLevelItems(scan.Root))
                 {
-                    if (now - item.NewestWrite >= TimeSpan.FromDays(location.MinimumAgeDays))
+                    if (now - item.LastTouched >= TimeSpan.FromDays(location.MinimumAgeDays))
                     {
                         items.Add(item);
                     }
@@ -124,7 +124,7 @@ public sealed class CleanupCatalog
         {
             if ((file.Traits & (FileTraits.Link | FileTraits.OnlineOnly)) == 0)
             {
-                yield return new CleanupItem(Path.Combine(root.FullPath, file.Name), false, file.CountedBytes, 1, file.LastWrite);
+                yield return new CleanupItem(Path.Combine(root.FullPath, file.Name), false, file.CountedBytes, 1, new DateTimeOffset(file.TouchedUtcTicks, TimeSpan.Zero));
             }
         }
 
@@ -134,19 +134,20 @@ public sealed class CleanupCatalog
             bool fullyRead = directory.SelfAndDescendants().All(d => d.Status == DirectoryStatus.Read);
             if (fullyRead && directory.FileCount > 0)
             {
-                yield return new CleanupItem(directory.FullPath, true, directory.AllocatedBytes, directory.FileCount, NewestWrite(directory));
+                yield return new CleanupItem(directory.FullPath, true, directory.AllocatedBytes, directory.FileCount, LastTouched(directory));
             }
         }
     }
 
-    private static DateTimeOffset NewestWrite(DirectoryNode directory)
+    private static DateTimeOffset LastTouched(DirectoryNode directory)
     {
         long newest = 0;
         foreach (DirectoryNode node in directory.SelfAndDescendants())
         {
+            newest = Math.Max(newest, node.TouchedUtcTicks);
             foreach (FileEntry file in node.Files)
             {
-                newest = Math.Max(newest, file.LastWriteUtcTicks);
+                newest = Math.Max(newest, file.TouchedUtcTicks);
             }
         }
 

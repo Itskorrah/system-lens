@@ -11,9 +11,12 @@ public enum FileTraits : byte
     /// <summary>A link to another location, not followed.</summary>
     Link = 4,
     Compressed = 8,
+    /// <summary>The file has more than one name in this scan, so removing one name frees nothing.</summary>
+    HasOtherNames = 16,
 }
 
-public readonly record struct FileEntry(string Name, long LogicalBytes, long AllocatedBytes, long LastWriteUtcTicks, ulong FileId, FileTraits Traits)
+/// <param name="TouchedUtcTicks">The latest of created, written and changed. Unpacked files keep old write dates, so the write date alone does not show that a file is new.</param>
+public readonly record struct FileEntry(string Name, long LogicalBytes, long AllocatedBytes, long LastWriteUtcTicks, long TouchedUtcTicks, ulong FileId, FileTraits Traits)
 {
     /// <summary>Space this name accounts for. Extra hard links share data that is already counted.</summary>
     public long CountedBytes => (Traits & FileTraits.ExtraHardLink) != 0 ? 0 : AllocatedBytes;
@@ -32,6 +35,7 @@ public sealed class DirectoryNode(string name, DirectoryNode? parent)
     public FileEntry[] Files { get; internal set; } = [];
     public DirectoryStatus Status { get; internal set; }
     public string? Error { get; internal set; }
+    public long TouchedUtcTicks { get; internal set; }
 
     /// <summary>Totals include everything below this folder.</summary>
     public long AllocatedBytes { get; internal set; }
@@ -116,7 +120,7 @@ public sealed record ScanResult(DirectoryNode Root, DateTimeOffset StartedAt, Ti
 }
 
 /// <summary>What the platform reports about one directory entry, before any interpretation.</summary>
-public readonly record struct RawEntry(string Name, bool IsDirectory, FileAttributes Attributes, uint ReparseTag, long LogicalBytes, long AllocatedBytes, long LastWriteUtcTicks, ulong FileId);
+public readonly record struct RawEntry(string Name, bool IsDirectory, FileAttributes Attributes, uint ReparseTag, long LogicalBytes, long AllocatedBytes, long LastWriteUtcTicks, ulong FileId, long TouchedUtcTicks = 0);
 
 public interface IDirectoryReader
 {

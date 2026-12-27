@@ -156,7 +156,8 @@ internal sealed class DemoStartup : Windows.Machine.IStartupApprovals
 
     public void Write(StartupSource source, string name, byte[]? value) => _values[name] = value;
 
-    public bool EntryExists(StartupSource source, string name) => _values.ContainsKey(name);
+    public Windows.Machine.StartupTarget? Find(StartupSource source, string name) =>
+        Entries().FirstOrDefault(e => e.Name == name) is { } entry ? new(entry.Command, entry.Command) : null;
 
     public IReadOnlyList<StartupEntry> Entries()
     {

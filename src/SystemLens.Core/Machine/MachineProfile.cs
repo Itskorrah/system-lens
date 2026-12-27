@@ -39,11 +39,12 @@ public sealed record PhysicalDrive(string Model, DriveMedia Media, string Bus, l
 
 public sealed record VolumeInfo(string Root, string Label, string FileSystem, long TotalBytes, long FreeBytes, bool IsSystem)
 {
+    public bool IsRemovable { get; init; }
     public long UsedBytes => TotalBytes - FreeBytes;
     public double FreePercent => TotalBytes > 0 ? 100.0 * FreeBytes / TotalBytes : 0;
 }
 
-public sealed record BatteryInfo(int ChargePercent, bool OnMains, long? DesignCapacityMilliwattHours, long? FullCapacityMilliwattHours)
+public sealed record BatteryInfo(int? ChargePercent, bool OnMains, long? DesignCapacityMilliwattHours, long? FullCapacityMilliwattHours)
 {
     public double? HealthPercent => DesignCapacityMilliwattHours is > 0 && FullCapacityMilliwattHours is > 0
         ? 100.0 * FullCapacityMilliwattHours / DesignCapacityMilliwattHours

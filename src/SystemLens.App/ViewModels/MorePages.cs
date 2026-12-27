@@ -244,7 +244,7 @@ public sealed partial class MachineViewModel : PageViewModel
         if (p.Battery is { } battery)
         {
             Add("Battery",
-                new Fact("Charge", battery.ChargePercent + "%" + (battery.OnMains ? ", plugged in" : "")),
+                new Fact("Charge", (battery.ChargePercent is { } charge ? charge + "%" : "Not reported") + (battery.OnMains ? ", plugged in" : "")),
                 Optional("Capacity", battery.HealthPercent is { } health ? Format.Percent(health) + " of the original" : null, "battery"));
         }
 

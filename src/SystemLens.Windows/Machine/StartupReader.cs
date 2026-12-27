@@ -1,8 +1,13 @@
 using System.Diagnostics;
+using System.Globalization;
 using Microsoft.Win32;
 using SystemLens.Core.Machine;
 
 namespace SystemLens.Windows.Machine;
+
+/// <param name="Command">What the entry runs, as shown to the user.</param>
+/// <param name="Stamp">Differs when the entry would run something else.</param>
+public sealed record StartupTarget(string Command, string Stamp);
 
 /// <summary>Where Windows keeps the on/off record of startup entries. Behind an interface so tests never touch a real registry.</summary>
 public interface IStartupApprovals
@@ -12,7 +17,8 @@ public interface IStartupApprovals
     /// <summary>Null removes the record, which is how Windows represents an entry nobody has switched.</summary>
     void Write(StartupSource source, string name, byte[]? value);
 
-    bool EntryExists(StartupSource source, string name);
+    /// <summary>Null when there is no such entry.</summary>
+    StartupTarget? Find(StartupSource source, string name);
 }
 
 public sealed class RegistryStartupApprovals : IStartupApprovals
@@ -38,7 +44,7 @@ public sealed class RegistryStartupApprovals : IStartupApprovals
         }
     }
 
-    public bool EntryExists(StartupSource source, string name) => StartupReader.Exists(source, name);
+    public StartupTarget? Find(StartupSource source, string name) => StartupReader.Find(source, name);
 
     private static RegistryKey Hive(StartupSource source) =>
         source is StartupSource.UserRegistry or StartupSource.UserFolder ? Registry.CurrentUser : Registry.LocalMachine;
@@ -88,15 +94,18 @@ public static class StartupReader
         return [.. entries.OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase)];
     }
 
-    internal static bool Exists(StartupSource source, string name)
+    internal static StartupTarget? Find(StartupSource source, string name)
     {
         if (source is StartupSource.UserFolder or StartupSource.MachineFolder)
         {
-            return Path.GetFileName(name) == name && File.Exists(Path.Combine(Folder(source), name));
+            var file = new FileInfo(Path.Combine(Folder(source), name));
+            return Path.GetFileName(name) == name && file.Exists
+                ? new StartupTarget(file.FullName, string.Create(CultureInfo.InvariantCulture, $"{file.Length} {file.LastWriteTimeUtc.Ticks}"))
+                : null;
         }
 
         using RegistryKey? key = OpenRun(source);
-        return key?.GetValue(name) is not null;
+        return key?.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames) is string { Length: > 0 } command ? new StartupTarget(command, command) : null;
     }
 
     private static StartupEntry Describe(string name, string command, string? path, StartupSource source, IStartupApprovals approvals)

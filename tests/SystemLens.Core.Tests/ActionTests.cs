@@ -25,7 +25,7 @@ public sealed class ActionTests : IDisposable
         Directory.Delete(_folder, recursive: true);
     }
 
-    private static StartupStep Off(string name) => new(name, StartupSource.UserRegistry, false) { Before = new StepState("on", "On") };
+    private static StartupStep Off(string name) => new(name, StartupSource.UserRegistry, false) { Command = "", Before = new StepState("on", "On") };
 
     private static ActionPlan Plan(params PlanStep[] steps) => new()
     {
@@ -76,9 +76,49 @@ public sealed class ActionTests : IDisposable
         ActionPlan plan = Plan(Off("a"));
         await Run(plan);
         ActionRun second = await Run(plan);
-        Assert.Equal(StepStatus.AlreadyDone, second.Steps[0].Result.Status);
+        Assert.Equal(StepStatus.SkippedChanged, second.Steps[0].Result.Status);
         Assert.Single(_handler.Executed);
         Assert.False(second.CanRestore);
+    }
+
+    [Fact]
+    public async Task A_target_that_reached_the_goal_by_itself_is_not_reported_as_done()
+    {
+        ActionPlan plan = Plan(Off("a"));
+        _handler.States["a"] = "off";
+        ActionRun run = await Run(plan);
+        Assert.Equal((RunStatus.Failed, StepStatus.SkippedChanged), (run.Status, run.Steps[0].Result.Status));
+    }
+
+    [Fact]
+    public async Task When_the_record_cannot_be_saved_the_run_stops_and_undo_still_works()
+    {
+        using var executor = new ActionExecutor([_handler], new BrokenJournal());
+        ActionPlan plan = Plan(Off("a"), Off("b"));
+        ActionRun run = await executor.RunAsync(plan.Approve(plan.Fingerprint), null, default);
+        Assert.Equal([StepStatus.Succeeded, StepStatus.NotRun], run.Steps.Select(s => s.Result.Status));
+        Assert.Equal("disk full", run.RecordProblem);
+        Assert.Equal(StepStatus.Restored, (await executor.RestoreAsync(run, null, default)).Steps[0].Result.Status);
+        Assert.Equal(["a"], _handler.Restored);
+    }
+
+    [Fact]
+    public async Task Undo_data_survives_any_failure_to_check_the_result()
+    {
+        _handler.AfterExecute = () => _handler.ObserveError = new System.Security.SecurityException("no");
+        ActionRun run = await Run(Plan(Off("a")));
+        Assert.Equal(StepStatus.Unverified, run.Steps[0].Result.Status);
+        Assert.True(run.CanRestore);
+    }
+
+    [Fact]
+    public void Changing_anything_the_review_shows_needs_a_new_review()
+    {
+        ActionPlan plan = Plan(Off("a"));
+        foreach (ActionPlan changed in new[] { plan with { Title = "x" }, plan with { SideEffects = ["x"] }, plan with { Reversibility = Reversibility.None }, plan with { RequiresAdmin = true } })
+        {
+            Assert.Throws<InvalidOperationException>(() => changed.Approve(plan.Fingerprint));
+        }
     }
 
     [Fact]
@@ -180,6 +220,21 @@ public sealed class ActionTests : IDisposable
         Assert.Equal(step, JsonSerializer.Deserialize<PlanStep>(JsonSerializer.Serialize(step)));
     }
 
+    private sealed class BrokenJournal : IActionJournal
+    {
+        public void Begin(ActionRun run) { }
+        public void RecordStep(Guid runId, StepRecord step)
+        {
+            if (step.Result.Status != StepStatus.Started)
+            {
+                throw new IOException("disk full");
+            }
+        }
+
+        public void Finish(Guid runId, RunStatus status, DateTimeOffset at) { }
+        public IReadOnlyList<ActionRun> Recent(int count) => [];
+    }
+
     private sealed class FakeHandler : IStepHandler
     {
         public Dictionary<string, string> States { get; } = [];
@@ -193,7 +248,8 @@ public sealed class ActionTests : IDisposable
         public Action? AfterExecute { get; set; }
 
         public Type StepType => typeof(StartupStep);
-        public StepState Observe(PlanStep step) => new(States.GetValueOrDefault(step.Target, "on"), "state");
+        public Exception? ObserveError { get; set; }
+        public StepState Observe(PlanStep step) => ObserveError is not null ? throw ObserveError : new(States.GetValueOrDefault(step.Target, "on"), "state");
         public bool IsSatisfied(PlanStep step, StepState state) => state.Token == "off";
         public string? Refuse(PlanStep step) => step.Target == RefuseOn ? "no" : null;
 

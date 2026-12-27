@@ -64,6 +64,13 @@ public class FlowTests
         await shell.Dialog.ConfirmAsync(); // A second click must not run it again.
         shell.Dialog.Cancel();
         await Ui.Until(() => !startup.Rows.Single(r => r.Name == row.Name).IsEnabled);
+
+        startup.Change(startup.Rows.Single(r => r.Name == row.Name));
+        await shell.Dialog!.ConfirmAsync();
+        Assert.True(shell.Dialog.CanUndo);
+        await shell.Dialog.UndoAsync();
+        Assert.False(shell.Dialog.CanUndo);
+        Assert.Equal("Everything is back as it was.", shell.Dialog.Summary);
     });
 
     [Fact]
@@ -84,7 +91,7 @@ public class FlowTests
 
         set.Copies[1].IsSelected = false;
         await shell.Storage.ReviewDuplicatesAsync();
-        Assert.All(shell.Dialog!.Steps, s => Assert.Equal("Keeping " + set.Copies[1].FullPath, s.KeptCopy));
+        Assert.All(shell.Dialog!.Steps, s => Assert.Equal("Keeping " + set.Copies[1].FullPath, s.Detail));
     });
 
     [Fact]

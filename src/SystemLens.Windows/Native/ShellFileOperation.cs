@@ -115,7 +115,6 @@ internal static partial class Shell32
 {
     private const uint DisplayFileSystemPath = 0x8005_8000;
     private const uint ContextInProcess = 1;
-    private const int CancelledByUser = unchecked((int)0x8027_0000);
 
     private const uint Silent = 0x4;
     private const uint NoConfirmation = 0x10;
@@ -130,6 +129,9 @@ internal static partial class Shell32
 
     [LibraryImport("shell32", StringMarshalling = StringMarshalling.Utf16)]
     private static partial int SHCreateItemFromParsingName(string path, nint context, in Guid iid, out IShellItem item);
+
+    [LibraryImport("shell32")]
+    private static partial int SHGetKnownFolderPath(in Guid id, uint flags, nint token, out nint path);
 
     [LibraryImport("ole32")]
     private static partial int CoCreateInstance(in Guid type, nint outer, uint context, in Guid iid, out IFileOperation instance);
@@ -155,10 +157,28 @@ internal static partial class Shell32
         if (sink.DeleteResult is < 0 || result < 0)
         {
             int error = sink.DeleteResult is < 0 ? sink.DeleteResult.Value : result;
-            throw new IOException(error == CancelledByUser ? "Windows cancelled the operation." : Marshal.GetPInvokeErrorMessage(error & 0xFFFF), error);
+            throw new IOException(Describe(error), error);
         }
 
         return sink.RecycledPath ?? throw new IOException("Windows did not report where the item went.");
+    }
+
+    /// <summary>The shell has its own error codes, which are not Win32 codes even though they look similar.</summary>
+    internal static string Describe(int error) => (uint)error switch
+    {
+        0x8027_0000 or 0x8027_0001 => "Windows cancelled the operation.",
+        0x8027_0002 or 0x8027_0021 or 0x8027_0022 => "Windows does not allow you to move this.",
+        0x8027_0027 or 0x8027_0028 => "Another program is using it, or something inside it. Close that program and try again.",
+        >= 0x8007_0000 and <= 0x8007_FFFF => Marshal.GetPInvokeErrorMessage(error & 0xFFFF),
+        _ => "Windows could not move it (code 0x" + error.ToString("X8", System.Globalization.CultureInfo.InvariantCulture) + ").",
+    };
+
+    public static string? KnownFolder(Guid id)
+    {
+        int result = SHGetKnownFolderPath(id, 0, 0, out nint text);
+        string? path = result == 0 ? Marshal.PtrToStringUni(text) : null;
+        Marshal.FreeCoTaskMem(text);
+        return path;
     }
 
     public static string? FileSystemPath(IShellItem item)

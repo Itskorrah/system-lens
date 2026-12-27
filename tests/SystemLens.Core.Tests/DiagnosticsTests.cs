@@ -33,6 +33,10 @@ public class DiagnosticsTests
     };
 
     [Fact]
+    public void A_nearly_full_usb_stick_is_not_a_problem() =>
+        Assert.Empty(Evaluate(Facts(Healthy with { Volumes = [new VolumeInfo(@"E:\", "", "FAT32", 8 * GB, GB / 10, false) { IsRemovable = true }] })));
+
+    [Fact]
     public void A_healthy_pc_gets_no_findings() => Assert.Empty(Evaluate(Facts()));
 
     [Fact]

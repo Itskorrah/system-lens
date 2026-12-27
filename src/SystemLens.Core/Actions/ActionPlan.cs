@@ -47,6 +47,9 @@ public sealed record RecycleStep(string Path, bool IsDirectory, long Bytes) : Pl
 
 public sealed record StartupStep(string Name, Machine.StartupSource Source, bool Enable) : PlanStep
 {
+    /// <summary>What the entry runs. If this changes after the review, the step is refused.</summary>
+    public required string Command { get; init; }
+
     public override string Title => Enable ? "Turn on at sign-in" : "Turn off at sign-in";
     public override string Target => Name;
     public override string ProposedState => Enable ? "On" : "Off";
@@ -67,9 +70,9 @@ public sealed record ActionPlan
     public bool RequiresAdmin { get; init; }
     public bool RequiresRestart { get; init; }
 
-    /// <summary>Identifies the exact steps and the state they were based on. Any difference changes it.</summary>
+    /// <summary>Covers everything the review shows, including the state each step was based on. Any difference changes it.</summary>
     [JsonIgnore]
-    public string Fingerprint => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(Steps))));
+    public string Fingerprint => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(this))));
 
     /// <summary>
     /// The only way to get something the executor accepts. The caller passes the fingerprint of what was on

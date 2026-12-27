@@ -31,7 +31,7 @@ internal sealed class FakeDisk : IDirectoryReader, IFileContent
         return this;
     }
 
-    public FakeDisk File(string path, long size, ulong id = 0, FileAttributes attributes = 0, long? allocated = null, byte[]? content = null, long writtenTicks = 0)
+    public FakeDisk File(string path, long size, ulong id = 0, FileAttributes attributes = 0, long? allocated = null, byte[]? content = null, long writtenTicks = 0, long touchedTicks = 0)
     {
         string parent = Path.GetDirectoryName(path)!;
         if (!_folders.ContainsKey(parent))
@@ -39,7 +39,7 @@ internal sealed class FakeDisk : IDirectoryReader, IFileContent
             Folder(parent);
         }
 
-        _folders[parent].Add(new RawEntry(Path.GetFileName(path), false, attributes, 0, size, allocated ?? size, writtenTicks, id));
+        _folders[parent].Add(new RawEntry(Path.GetFileName(path), false, attributes, 0, size, allocated ?? size, writtenTicks, id, touchedTicks));
         if (content is not null)
         {
             _contents[path] = content;
@@ -105,6 +105,14 @@ public class ScannerTests
             Assert.Equal(50, scan.ExtraHardLinks);
             Assert.Equal(0, scan.Root.Find(@"C:\win")!.AllocatedBytes);
         }
+    }
+
+    [Fact]
+    public void A_file_with_two_names_counts_at_its_largest_listed_size()
+    {
+        // Windows refreshes the listing only for the name that was used to write.
+        ScanResult scan = new FakeDisk().File(@"C:\a", 0, id: 7, allocated: 4096).File(@"C:\b", 3_000_000, id: 7).Scan();
+        Assert.Equal(3_000_000, scan.Root.AllocatedBytes);
     }
 
     [Fact]
@@ -280,6 +288,14 @@ public class DuplicateTests
     }
 
     [Fact]
+    public void A_file_with_two_names_is_not_offered_even_when_a_separate_copy_exists()
+    {
+        var disk = new FakeDisk()
+            .File(@"C:\a", 4, id: 1, content: Text("same")).File(@"C:\b", 4, id: 1, content: Text("same")).File(@"C:\c", 4, id: 2, content: Text("same"));
+        Assert.Empty(Find(disk).Groups);
+    }
+
+    [Fact]
     public void Locked_or_resized_files_are_skipped_and_counted()
     {
         var disk = new FakeDisk()
@@ -303,6 +319,20 @@ public class CleanupTests
             Assert.False(location.Disposal == CleanupDisposal.Guidance && location.Guidance is null, location.Id + " needs guidance");
             Assert.False(location.Disposal == CleanupDisposal.Recycle && location.MinimumAgeDays < 7, location.Id + " needs an age limit");
         }
+    }
+
+    [Fact]
+    public void Freshly_unpacked_files_with_old_dates_are_held_back()
+    {
+        var now = new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero);
+        long old = now.AddYears(-3).UtcTicks;
+        var disk = new FakeDisk()
+            .File(@"C:\Local\Temp\new.tmp", 5, writtenTicks: old, touchedTicks: now.AddMinutes(-1).UtcTicks)
+            .File(@"C:\Local\Temp\setup\part.cab", 5, writtenTicks: old, touchedTicks: now.AddMinutes(-1).UtcTicks)
+            .File(@"C:\Local\Temp\old.tmp", 5, writtenTicks: old);
+        CleanupOpportunity temp = CleanupCatalog.Load().Measure(new StorageScanner(disk), new Dictionary<string, string> { ["LocalAppData"] = @"C:\Local" }, now, default).Single();
+        Assert.Equal(@"C:\Local\Temp\old.tmp", Assert.Single(temp.Items).Path);
+        Assert.Equal(2, temp.HeldBackItems);
     }
 
     [Fact]

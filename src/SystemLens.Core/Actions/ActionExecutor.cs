@@ -6,7 +6,6 @@ public enum StepStatus
     /// <summary>Written to the journal before the change. Seeing it later means SystemLens stopped mid-step.</summary>
     Started,
     Succeeded,
-    AlreadyDone,
     /// <summary>The target is no longer as reviewed, so nothing was done to it.</summary>
     SkippedChanged,
     Failed,
@@ -30,6 +29,9 @@ public sealed record ActionRun
     public DateTimeOffset? FinishedAt { get; init; }
     public required RunStatus Status { get; init; }
     public required IReadOnlyList<StepRecord> Steps { get; init; }
+
+    /// <summary>Set when a change happened but its record could not be saved. Undo then only works from this object.</summary>
+    public string? RecordProblem { get; init; }
 
     public bool CanRestore => Steps.Any(s => s.Result is { RestoreData: not null, Status: StepStatus.Succeeded or StepStatus.Unverified });
 }
@@ -110,20 +112,21 @@ public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJo
     {
         var records = plan.Steps.Select((s, i) => new StepRecord(i, s, new StepResult(StepStatus.NotRun, "Not started"))).ToArray();
         var run = new ActionRun { Id = Guid.NewGuid(), Plan = plan, StartedAt = _time.GetUtcNow(), Status = RunStatus.Running, Steps = records };
-        journal.Begin(run);
+        journal.Begin(run); // Without a record nothing may change, so a failure here stops everything.
 
-        for (int i = 0; i < records.Length && !cancellation.IsCancellationRequested; i++)
+        string? recordProblem = null;
+        for (int i = 0; i < records.Length && !cancellation.IsCancellationRequested && recordProblem is null; i++)
         {
             PlanStep step = records[i].Step;
             records[i] = records[i] with { Result = RunStep(run.Id, records[i], HandlerFor(step), cancellation) };
-            journal.RecordStep(run.Id, records[i]);
+            recordProblem = TryRecord(() => journal.RecordStep(run.Id, records[i]));
             progress?.Report(records[i]);
         }
 
         RunStatus status = Summarise(records, cancellation.IsCancellationRequested);
         DateTimeOffset finished = _time.GetUtcNow();
-        journal.Finish(run.Id, status, finished);
-        return run with { Steps = records, Status = status, FinishedAt = finished };
+        recordProblem ??= TryRecord(() => journal.Finish(run.Id, status, finished));
+        return run with { Steps = records, Status = status, FinishedAt = finished, RecordProblem = recordProblem };
     }
 
     private StepResult RunStep(Guid runId, StepRecord record, IStepHandler handler, CancellationToken cancellation)
@@ -132,11 +135,6 @@ public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJo
         try
         {
             StepState now = handler.Observe(step);
-            if (handler.IsSatisfied(step, now))
-            {
-                return new StepResult(StepStatus.AlreadyDone, "Already as requested. Nothing was changed.", After: now);
-            }
-
             if (now.Token != step.Before.Token)
             {
                 return new StepResult(StepStatus.SkippedChanged, "Changed since you reviewed it (now: " + now.Description + "). Left alone.", After: now);
@@ -166,7 +164,7 @@ public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJo
                 ? new StepResult(StepStatus.Succeeded, "Done and checked.", restoreData, after)
                 : new StepResult(StepStatus.Unverified, "Windows accepted the change, but checking found: " + after.Description, restoreData, after);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception ex) when (ex is not (OutOfMemoryException or StackOverflowException))
         {
             // The change happened, so its undo data must survive a failure to look at it afterwards.
             return new StepResult(StepStatus.Unverified, "The change was made but could not be checked: " + ex.Message, restoreData);
@@ -176,6 +174,7 @@ public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJo
     private ActionRun Restore(ActionRun run, IProgress<StepRecord>? progress, CancellationToken cancellation)
     {
         StepRecord[] records = [.. run.Steps];
+        string? recordProblem = null;
         for (int i = records.Length - 1; i >= 0 && !cancellation.IsCancellationRequested; i--)
         {
             StepRecord record = records[i];
@@ -197,11 +196,24 @@ public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJo
             }
 
             records[i] = record with { Result = result };
-            journal.RecordStep(run.Id, records[i]);
+            recordProblem = TryRecord(() => journal.RecordStep(run.Id, records[i])) ?? recordProblem;
             progress?.Report(records[i]);
         }
 
-        return run with { Steps = records };
+        return run with { Steps = records, RecordProblem = recordProblem };
+    }
+
+    private static string? TryRecord(Action write)
+    {
+        try
+        {
+            write();
+            return null;
+        }
+        catch (Exception ex) when (ex is not (OutOfMemoryException or StackOverflowException))
+        {
+            return ex.Message;
+        }
     }
 
     private IStepHandler HandlerFor(PlanStep step) =>
@@ -211,7 +223,7 @@ public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJo
 
     private static RunStatus Summarise(StepRecord[] records, bool cancelled)
     {
-        int good = records.Count(r => r.Result.Status is StepStatus.Succeeded or StepStatus.AlreadyDone);
+        int good = records.Count(r => r.Result.Status == StepStatus.Succeeded);
         return good == records.Length ? RunStatus.Completed
             : cancelled ? RunStatus.Cancelled
             : good == 0 && records.All(r => r.Result.Status != StepStatus.Unverified) ? RunStatus.Failed

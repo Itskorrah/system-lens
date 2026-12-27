@@ -15,22 +15,27 @@ public sealed class StartupStepHandler(IStartupApprovals approvals, TimeProvider
     public StepState Observe(PlanStep step)
     {
         var startup = (StartupStep)step;
-        if (!approvals.EntryExists(startup.Source, startup.Name))
+        if (approvals.Find(startup.Source, startup.Name) is not { } target)
         {
             return new StepState("missing", "No longer a startup entry");
         }
 
         byte[]? value = approvals.Read(startup.Source, startup.Name);
-        return new StepState(Encode(value), StartupApproval.IsEnabled(value) ? "On" : "Off");
+        return new StepState(Encode(value) + "|" + target.Stamp, StartupApproval.IsEnabled(value) ? "On" : "Off");
     }
 
     public bool IsSatisfied(PlanStep step, StepState state) =>
-        state.Token != "missing" && StartupApproval.IsEnabled(Decode(state.Token)) == ((StartupStep)step).Enable;
+        state.Token != "missing" && StartupApproval.IsEnabled(Decode(state.Token.Split('|')[0])) == ((StartupStep)step).Enable;
 
-    public string? Refuse(PlanStep step) =>
-        ((StartupStep)step).Source is StartupSource.UserRegistry or StartupSource.UserFolder
-            ? null
-            : "This entry applies to every user of the PC and needs administrator rights, which SystemLens does not use yet.";
+    public string? Refuse(PlanStep step)
+    {
+        var startup = (StartupStep)step;
+        return startup.Source is not (StartupSource.UserRegistry or StartupSource.UserFolder)
+            ? "This entry applies to every user of the PC and needs administrator rights, which SystemLens does not use."
+            : approvals.Find(startup.Source, startup.Name) is { } target && target.Command != startup.Command
+                ? "This entry now runs something else. Open Startup apps again to see the current one."
+                : null;
+    }
 
     public string? Execute(PlanStep step, CancellationToken cancellation)
     {

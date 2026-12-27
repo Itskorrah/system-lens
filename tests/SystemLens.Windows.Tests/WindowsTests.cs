@@ -142,7 +142,7 @@ public class TelemetryTests
     public void Network_totals_match_dotnet_for_the_same_adapters()
     {
         // Confirms the row offsets. The sum can only be one that some set of real adapters produces.
-        (long received, long _) = NetworkCounters.Read()!.Value;
+        long received = NetworkCounters.Read()!.Values.Sum(a => a.Received);
         long all = NetworkInterface.GetAllNetworkInterfaces().Sum(n => n.GetIPStatistics().BytesReceived);
         Assert.InRange(received, 0, all + 50_000_000);
     }
@@ -181,6 +181,17 @@ public class MachineTests
     }
 }
 
+public class NetworkRateTests
+{
+    [Fact]
+    public void An_adapter_that_reconnects_does_not_count_its_whole_history_as_traffic()
+    {
+        var before = new Dictionary<ulong, (long, long)> { [1] = (1000, 500) };
+        var now = new Dictionary<ulong, (long, long)> { [1] = (3000, 700), [2] = (5_000_000_000, 9_000_000) };
+        Assert.Equal((1000.0, 100.0), SystemLens.Windows.Telemetry.NetworkCounters.Rate(before, now, 2));
+    }
+}
+
 public sealed class RecycleTests : FixtureFolder
 {
     private readonly RecycleStepHandler _handler = new(RecycleStepHandler.CreateGuard());
@@ -194,6 +205,56 @@ public sealed class RecycleTests : FixtureFolder
         string before = RecycleStepHandler.Observe(Path.Combine(Root, "f")).Token;
         Write(@"f\sub\b", 0);
         Assert.NotEqual(before, RecycleStepHandler.Observe(Path.Combine(Root, "f")).Token);
+    }
+
+    [Fact]
+    public void Swapping_one_file_for_another_of_the_same_size_counts_as_a_change()
+    {
+        string newest = Write(@"f\newest", 10);
+        string old = Write(@"f\old", 10);
+        File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-9));
+        File.SetLastWriteTimeUtc(newest, DateTime.UtcNow);
+        string before = RecycleStepHandler.Observe(Path.Combine(Root, "f")).Token;
+        File.Move(old, Path.Combine(Root, @"f\thesis"));
+        Assert.NotEqual(before, RecycleStepHandler.Observe(Path.Combine(Root, "f")).Token);
+    }
+
+    [Fact]
+    public void A_kept_copy_behind_a_junction_is_refused()
+    {
+        string extra = Write(@"real\a", 5);
+        Link("/J", Path.Combine(Root, "alias"), Path.Combine(Root, "real"));
+        string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(new byte[5]));
+        Assert.Contains("link", _handler.Refuse(Step(extra) with { KeptCopyPath = Path.Combine(Root, @"alias\a"), ContentSha256 = hash }));
+    }
+
+    [Fact]
+    public void Undo_of_something_already_put_back_succeeds()
+    {
+        string file = Write("back", 5);
+        _handler.Restore(Step(file), System.Text.Json.JsonSerializer.Serialize(new RecycleStepHandler.RestoreInfo(file, @"C:\$Recycle.Bin\S-1-5-0\$Rgone")));
+        Assert.True(File.Exists(file));
+    }
+
+    [Theory]
+    [InlineData(0x80270027, "using")]
+    [InlineData(0x80270021, "not allow")]
+    [InlineData(0x80279999, "80279999")]
+    public void Shell_errors_are_not_read_as_unrelated_windows_errors(uint code, string expected) =>
+        Assert.Contains(expected, SystemLens.Windows.Native.Shell32.Describe(unchecked((int)code)));
+
+    [Fact]
+    public void Folders_a_profile_depends_on_cannot_be_moved()
+    {
+        PathGuard guard = RecycleStepHandler.CreateGuard();
+        string profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        string shared = Environment.GetEnvironmentVariable("PUBLIC")!;
+        foreach (string path in new[] { profile, Path.Combine(profile, "Downloads"), Path.Combine(profile, "AppData", "LocalLow"), Path.Combine(profile, "AppData", "Roaming", "Microsoft"), shared, Path.Combine(shared, "Documents") })
+        {
+            Assert.NotNull(guard.Check(path));
+        }
+
+        Assert.Null(guard.Check(Path.Combine(profile, "Downloads", "setup.exe")));
     }
 
     [Fact]
@@ -272,7 +333,7 @@ public class StartupHandlerTests
 {
     private static readonly byte[] Original = Convert.FromHexString("010000000102030405060708");
 
-    private static StartupStep Step(bool enable, string token) => new("App", StartupSource.UserRegistry, enable) { Before = new StepState(token, "") };
+    private static StartupStep Step(bool enable, string token) => new("App", StartupSource.UserRegistry, enable) { Command = "app.exe", Before = new StepState(token, "") };
 
     [Fact]
     public void Turning_on_and_restoring_puts_back_the_exact_bytes()
@@ -313,8 +374,21 @@ public class StartupHandlerTests
     }
 
     [Fact]
+    public void An_entry_that_now_runs_something_else_is_a_change_and_is_refused()
+    {
+        var approvals = new FakeApprovals();
+        var handler = new StartupStepHandler(approvals);
+        StartupStep step = Step(true, "none");
+        string before = handler.Observe(step).Token;
+        Assert.Null(handler.Refuse(step));
+        approvals.Command = "other.exe";
+        Assert.NotEqual(before, handler.Observe(step).Token);
+        Assert.NotNull(handler.Refuse(step));
+    }
+
+    [Fact]
     public void Entries_for_all_users_are_refused() =>
-        Assert.NotNull(new StartupStepHandler(new FakeApprovals()).Refuse(new StartupStep("x", StartupSource.MachineRegistry, false) { Before = new StepState("", "") }));
+        Assert.NotNull(new StartupStepHandler(new FakeApprovals()).Refuse(new StartupStep("x", StartupSource.MachineRegistry, false) { Command = "", Before = new StepState("", "") }));
 
     [DisposableMachineFact]
     public void The_real_registry_round_trips()
@@ -322,13 +396,15 @@ public class StartupHandlerTests
         const string run = @"Software\Microsoft\Windows\CurrentVersion\Run";
         const string name = "SystemLensTestEntry";
         using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(run);
-        key.SetValue(name, @"C:\Windows\System32\cmd.exe /c exit");
+        const string command = @"C:\Windows\System32\cmd.exe /c exit";
+        key.SetValue(name, command);
         try
         {
             var approvals = new RegistryStartupApprovals();
             var handler = new StartupStepHandler(approvals);
-            var step = new StartupStep(name, StartupSource.UserRegistry, false) { Before = new StepState("none", "On") };
-            Assert.Equal("none", handler.Observe(step).Token);
+            var step = new StartupStep(name, StartupSource.UserRegistry, false) { Command = command, Before = new StepState("none", "On") };
+            Assert.Equal("none|" + command, handler.Observe(step).Token);
+            Assert.Null(handler.Refuse(step));
             string data = handler.Execute(step, default)!;
             Assert.False(StartupReader.Read(approvals).Single(e => e.Name == name).IsEnabled);
             handler.Restore(step, data);
@@ -346,6 +422,7 @@ public class StartupHandlerTests
         public bool Exists { get; set; } = true;
         public byte[]? Read(StartupSource source, string name) => Value;
         public void Write(StartupSource source, string name, byte[]? value) => Value = value;
-        public bool EntryExists(StartupSource source, string name) => Exists;
+        public string Command { get; set; } = "app.exe";
+        public StartupTarget? Find(StartupSource source, string name) => Exists ? new StartupTarget(Command, Command) : null;
     }
 }
