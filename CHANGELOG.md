@@ -4,6 +4,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.0-alpha.5] - 2026-12-27
+
+### Added
+
+- App lists, a new tab in Apps. Choose which apps of this PC go in a list, save it as a file, and open it on another PC. SystemLens shows what is already there, what can be installed and what cannot, with the reason. The usual review comes before anything is installed.
+- Lists use the file format of `winget export`, so files from WinGet can be opened, and WinGet can import files from SystemLens.
+- An explanation of what an app list holds and what it leaves behind.
+
 ## [0.1.0-alpha.4] - 2026-12-27
 
 ### Added
