@@ -1,0 +1,36 @@
+# Feature matrix
+
+What each word means:
+
+- **Verified.** Works, and automated tests or a check on a real PC confirmed it.
+- **Partly verified.** Works in tests, but part of it has not been checked on real hardware or by a person.
+- **Partial.** Covers some cases and says which.
+- **Planned.** Not in the app.
+
+"CI" means the test ran on GitHub's temporary Windows machines, not on a personal PC.
+
+| Feature | State | Notes |
+|---|---|---|
+| Processor, memory, disk, graphics and network readings | Verified | Compared with Windows on one desktop PC. Graphics shows the busiest engine. |
+| Processes grouped by app | Verified | Network use per app is not available without administrator rights. |
+| Activity for the last 24 hours | Verified | Only covers time when SystemLens was open. |
+| Temperatures | Unsupported | Needs a kernel driver or administrator rights on most PCs. |
+| Hardware and Windows details | Partly verified | Battery, hard disk and Arm paths have not run on such hardware. |
+| Findings | Verified | 11 rules, each tested for reporting and for staying quiet. |
+| Storage scan, map and largest files | Verified | Tested with hard links, junctions, denied folders, long paths and online-only files. |
+| Folder growth between scans | Verified | Compares with the previous scan of the same place. |
+| Duplicates | Verified | Full SHA-256 match. Hard links and online-only files are excluded. |
+| Move to the Recycle Bin and undo | Verified in CI | Real Recycle Bin on a temporary machine. Not run on a personal PC by the developers. |
+| Clean-up of temporary files, crash dumps and shader cache | Partly verified | Measuring is verified on a real PC. The move uses the same step as above. |
+| Clean-up guidance for npm, pip, NuGet and Windows files | Verified | Measures and explains only. |
+| Startup apps on and off for the current user | Verified in CI | Real registry on a temporary machine. |
+| Startup apps for all users | Partial | Shown. Changing them needs administrator rights, so the app opens Windows Settings. |
+| Installed apps list | Verified | Desktop and Store apps. Sizes are what each installer stated. |
+| Uninstalling, updating and installing apps | Planned | Uninstall opens Windows Settings. |
+| Crash and shutdown history | Verified | Last 30 days of the Windows event log. |
+| Free space over time | Verified | One reading for each day the app is opened. |
+| Explanations | Verified | 25 topics, checked for sources and valid links between topics. |
+| Light and dark themes, scaling, keyboard | Partly verified | Contrast and names are tested. A screen reader has not been tried. |
+| File management, debloating, Windows settings, gaming, developer tools, profiles | Planned | See the [roadmap](ROADMAP.md). |
+
+Supported systems: 64-bit Windows 11, and Windows 10 version 2004 or later. Development and checks so far used Windows 11. Windows 10 and Arm are untested.

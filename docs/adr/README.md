@@ -1,0 +1,8 @@
+# Decisions
+
+Each record explains one decision that would be costly to reverse. Add a new record instead of rewriting an old one.
+
+1. [C#, .NET 10 and WPF](0001-dotnet-and-wpf.md)
+2. [Changes are typed plans, not commands](0002-changes-are-typed-plans.md)
+3. [Scan through documented APIs](0003-scan-through-documented-apis.md)
+4. [Keep history in local SQLite](0004-local-sqlite-history.md)

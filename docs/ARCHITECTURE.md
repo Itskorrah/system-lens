@@ -1,0 +1,49 @@
+# Architecture
+
+```
+SystemLens.App       WPF interface, view models, demo PC
+      |
+SystemLens.Windows   reads Windows and carries out changes
+      |
+SystemLens.Core      rules, scanning, plans, history, explanations (no Windows calls)
+```
+
+References only point downward. Core defines interfaces such as `IDirectoryReader`, `ITelemetrySource`, `IStepHandler` and `IActionJournal`. The Windows project implements them. The demo and the tests implement them too, which is why both run without touching a real PC. `AppServices` is the one place where everything is wired together.
+
+## How data flows
+
+**Monitoring.** `MonitorService` reads a `SystemSample` every second while the window is visible and every five seconds when it is minimised. Processes are read every second sample, and not at all when minimised. Samples stay in memory. One summary per minute goes to the history database.
+
+**Slow facts.** `SystemState` loads hardware, stability events and startup entries once, in the background, and tells the pages when they change.
+
+**Findings.** `DiagnosticEngine` gives a `SystemFacts` snapshot to each rule in `Rules.cs`. A rule returns a `Finding` with evidence, a basis (measured, reported by Windows, or inferred), limits, actions and a way to check. A rule that lacks data returns nothing.
+
+**Scanning.** `StorageScanner` walks folders in parallel through `IDirectoryReader`, then adds up totals in one ordered pass so the result does not depend on timing. The Windows reader uses `GetFileInformationByHandleEx`, which returns names, sizes, allocation and file IDs in batches without opening files. That is how hard links are counted once without administrator rights. Links and junctions are listed but not followed. See [ADR 3](adr/0003-scan-through-documented-apis.md).
+
+**Changes.** See the [safety model](SAFETY_MODEL.md). `PlanFactory` observes the current state and builds an `ActionPlan`. The user approves that exact plan. `ActionExecutor` runs it through the `IStepHandler` for each step type.
+
+**Explanations.** `KnowledgeBase` loads topics from `topics.json`. Lines for "On this PC" contain placeholders such as `{memory.inUse}`. A line appears only when every value in it is known.
+
+## Storage on disk
+
+`%LOCALAPPDATA%\SystemLens\history.db` is a SQLite database with minute summaries (30 days), daily free space (two years), folder totals (last 20 scans of each place), settings, and the record of changes. It opens with `synchronous=FULL`, because the record of changes is what makes undo possible after a crash. A database written by a newer version is refused rather than changed.
+
+## Threads
+
+View models live on the interface thread. Reading, scanning, hashing and changes run elsewhere and report back through `IProgress` or the dispatcher. Everything long can be cancelled.
+
+## Measured cost
+
+Release build on one desktop PC (20 processor threads, NVMe drive, Windows 11), December 2026. These describe one fast PC, not a promise.
+
+| What | Result |
+|---|---|
+| First scan of the system drive, 773,572 files | 10.1 s |
+| Second scan, with folders cached by Windows | 2.5 s |
+| One reading of totals | 1.5 ms |
+| One reading with every process | 4.2 ms |
+| App open on Overview | 4.9% of one processor thread, 213 MB working set |
+| App minimised | 0.1% of one processor thread |
+| Window visible after launch | 2.6 s the first time, 0.7 to 0.8 s after that |
+
+Budgets to stay within: under 8% of one thread while visible, under 0.5% while minimised, and a window within 1.5 s when files are cached. `tools/SystemLens.Bench` repeats the scan and reading measurements.

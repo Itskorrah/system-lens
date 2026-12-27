@@ -1,0 +1,66 @@
+# SystemLens
+
+SystemLens shows you what your Windows PC is doing, explains it in plain language, and lets you change things with a preview first and an undo after.
+
+It runs entirely on your PC. There is no account, no telemetry and no network connection of its own.
+
+> **Status: early alpha.** It works and is tested, but it is new software that can move files to the Recycle Bin. Read [what is verified and what is not](docs/FEATURE_MATRIX.md) before you rely on it. The builds are not digitally signed.
+
+![The overview page, with findings, live readings, the busiest apps and drives](docs/images/overview-light.png)
+
+*Every screenshot shows the built-in demo, which is a made-up PC.*
+
+## What it does today
+
+- **Overview.** Runs 11 checks on real evidence, such as crashes, drive health, memory pressure and a display running below its best refresh rate. Each finding shows what was seen, how sure it is, and how to check it yourself. There is no health score.
+- **Activity.** Processor, memory, disk, graphics and network, live and for the last 24 hours. Processes are grouped by app.
+- **Storage.** Scans a drive and shows it as a map and a table. Counts hard links once, separates online-only files, finds the largest files, and finds duplicates by comparing full content.
+- **Clean up.** Measures known leftovers and says what you lose by removing them. Nothing is preselected. Items go to the Recycle Bin.
+- **Startup apps.** Turns your own startup entries on or off, the same way Task Manager does.
+- **Installed apps** and **This PC.** What is installed, and the hardware as Windows reports it.
+- **History.** Every change SystemLens made, with undo. Also crashes from the Windows event log, and free space over time.
+
+Any term with a dotted underline opens an explanation that uses the readings from your own PC.
+
+![The storage page in dark mode, with a folder table and a map of the drive](docs/images/storage-dark.png)
+
+![The review step, listing each item, what you gain, what to expect and how to undo it](docs/images/review-light.png)
+
+## What it will not do
+
+It does not clean the registry, "free" memory, switch off services in bulk or apply gaming tweaks without evidence. It does not weaken security settings. The [safety model](docs/SAFETY_MODEL.md) explains how changes are controlled.
+
+## Install
+
+You need 64-bit Windows 11, or Windows 10 version 2004 or later. Administrator rights are not needed.
+
+1. Download the zip from [Releases](https://github.com/Itskorrah/system-lens/releases).
+2. Check it against `SHA256SUMS.txt`:
+
+   ```powershell
+   Get-FileHash .\SystemLens-*-win-x64.zip
+   ```
+
+3. Unzip it anywhere and run `SystemLens.exe`.
+
+The build is unsigned, so SmartScreen will warn you. If you would rather not trust a download, build it yourself.
+
+To look around without reading anything from your PC, run `SystemLens.exe --demo`.
+
+To remove it, delete the folder you unzipped and `%LOCALAPPDATA%\SystemLens`, which holds its history.
+
+## Build
+
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), then:
+
+```powershell
+dotnet build
+dotnet test
+dotnet run --project src/SystemLens.App -- --demo
+```
+
+[CONTRIBUTING.md](CONTRIBUTING.md) has the details, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the parts fit together.
+
+## Licence
+
+[Apache 2.0](LICENSE). Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

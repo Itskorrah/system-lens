@@ -1,0 +1,23 @@
+# Testing
+
+```powershell
+dotnet test
+```
+
+| Project | Covers |
+|---|---|
+| `SystemLens.Core.Tests` | Scanning, duplicates, clean-up, plans, execution, undo, rules, history and explanations, with fake disks and handlers |
+| `SystemLens.Windows.Tests` | The real Windows calls. Reads this PC, and writes only inside its own temporary folder |
+| `SystemLens.App.Tests` | View models and every screen, on the demo PC. Fails on binding errors, controls without an accessible name and low contrast |
+
+## Tests that change a real system
+
+Some behaviour can only be proven by doing it: moving a file to the real Recycle Bin and back, meeting a locked file, and switching a real registry value. Those tests use `[DisposableMachineFact]`. They are skipped unless `SYSTEMLENS_DISPOSABLE_MACHINE=1` is set, and the CI workflow sets it on GitHub's temporary machines.
+
+Do not set that variable on a PC you care about.
+
+## What tests do not cover
+
+- Windows on Arm, Windows 10, laptops with batteries, several graphics cards, and drives that report problems. The code handles them, but nobody has checked it on real hardware.
+- A real screen reader. Tests check names and roles only.
+- Full disks and power loss during a change. The journal is designed for the second, and tests imitate it by reopening the database.
