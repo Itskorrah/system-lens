@@ -33,6 +33,7 @@ internal sealed class WorkingFolder(IDirectoryReader directories, IFileContent c
     public void Compare(List<IndexEntry> entries, long indexWritten, IgnoreRules rules, Func<byte[]?> infoAttributes, HashSet<string> changed)
     {
         (_indexWritten, _infoAttributes) = (indexWritten, infoAttributes);
+        var budget = new TextBudget();
         foreach (IndexEntry entry in entries.Where(e => !e.IsConflict))
         {
             // Two names that differ only in case cannot both be on this disk.
@@ -43,6 +44,7 @@ internal sealed class WorkingFolder(IDirectoryReader directories, IFileContent c
 
             for (int slash = entry.Path.LastIndexOf('/'); slash > 0 && _foldersWithListed.Add(entry.Path[..slash]); slash = entry.Path.LastIndexOf('/', slash - 1))
             {
+                budget.Spend(slash);
             }
         }
 
@@ -75,6 +77,7 @@ internal sealed class WorkingFolder(IDirectoryReader directories, IFileContent c
                     continue;
                 }
 
+                files.Cancellation.ThrowIfCancellationRequested();
                 string path = folder.Path + entry.Name;
                 bool isListed = _listed.TryGetValue(path, out IndexEntry listed);
                 bool isFolder = entry.IsDirectory && !entry.IsLink;
@@ -85,7 +88,7 @@ internal sealed class WorkingFolder(IDirectoryReader directories, IFileContent c
                 }
                 else if (isFolder)
                 {
-                    bool isIgnored = folder.IsIgnored || here.Ignores(path, isFolder: true);
+                    bool isIgnored = folder.IsIgnored || here.Ignores(path, isFolder: true, files.Cancellation);
                     if (_foldersWithListed.Contains(path))
                     {
                         Enter(entry, path, here, isIgnored);
@@ -103,7 +106,7 @@ internal sealed class WorkingFolder(IDirectoryReader directories, IFileContent c
                         changed.Add(listed.Path);
                     }
                 }
-                else if (!conflicts.Contains(path) && !folder.IsIgnored && !here.Ignores(path, isFolder: false))
+                else if (!conflicts.Contains(path) && !folder.IsIgnored && !here.Ignores(path, isFolder: false, files.Cancellation))
                 {
                     NewFiles++;
                 }
@@ -176,7 +179,7 @@ internal sealed class WorkingFolder(IDirectoryReader directories, IFileContent c
         }
 
         bool? matches = entry.LogicalBytes > LargestToRead ? null : Matches(OnDisk(path), entry.LogicalBytes, listed.Id);
-        if (matches is false && Conversions(path).Converts(path))
+        if (matches is false && Conversions(path).Converts(path, files.Cancellation))
         {
             matches = null;
         }

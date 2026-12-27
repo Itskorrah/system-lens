@@ -195,6 +195,19 @@ public sealed class RepositoryHistoryTests : GitSandbox
     }
 
     [Fact]
+    public void A_pushed_commit_stays_pushed_below_many_with_older_dates()
+    {
+        string repo = Create("older");
+        string commits = "commit refs/remotes/origin/main\nmark :1\ncommitter a <a> 200000 +0000\ndata 1\nx\n"
+            + string.Concat(Enumerable.Range(0, 1500).Select(i => $"commit refs/remotes/origin/main\ncommitter a <a> {100_000 + (i % 7)} +0000\ndata 1\nx\n"))
+            + "reset refs/heads/main\nfrom :1\n";
+        Run(repo, ["fast-import", "--quiet"], commits, mustWork: true);
+        Assert.Equal(0, Read(repo).Unpushed.Count);
+        Git(repo, "commit", "-q", "--allow-empty", "-m", "new");
+        Assert.Equal(1, Read(repo).Unpushed.Count);
+    }
+
+    [Fact]
     public void Stashes_are_counted()
     {
         string repo = Create("stash");

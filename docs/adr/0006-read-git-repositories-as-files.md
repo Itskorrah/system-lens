@@ -18,7 +18,7 @@ SystemLens reads the files itself, in managed code, and never starts a program. 
 
 - Links are not followed, and files that are only online are not opened. A path that a repository names, such as the place of a linked working folder, must be on a local drive. Otherwise a repository could make Windows sign in to a stranger's server.
 - Names in the index are only compared with a folder listing. They never become a path to open.
-- Sizes, counts and depth are limited, and each repository has a time limit.
+- Sizes, counts and depth are limited, one by one and in total, because a small file can stand for many gigabytes. Each repository has a time limit.
 - What cannot be read is unknown, with the reason. It is never counted as zero.
 
 "Not pushed" means commits on local branches that no remote-tracking branch contains. That is what Git last heard from the server, because SystemLens does not contact it.

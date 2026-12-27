@@ -6,6 +6,23 @@ namespace SystemLens.Core.Repositories;
 internal sealed class UnreadableException(string reason) : Exception(reason);
 
 /// <summary>
+/// Limits how much text one task may keep. A small hostile file can stand for very many or very long paths,
+/// so a limit for each of them is not enough. A million files with paths of 100 letters fit well.
+/// </summary>
+internal struct TextBudget()
+{
+    private long _left = 150_000_000;
+
+    public void Spend(int letters)
+    {
+        if ((_left -= letters) < 0)
+        {
+            throw new UnreadableException("It holds too many files to compare.");
+        }
+    }
+}
+
+/// <summary>
 /// Reaches files only through folder listings. Repositories are untrusted, and a link or a network path inside one
 /// could make Windows sign in to someone else's server, so neither is ever followed.
 /// </summary>

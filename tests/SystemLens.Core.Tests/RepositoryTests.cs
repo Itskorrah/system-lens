@@ -162,6 +162,11 @@ public class PackageCacheTests
         Assert.True(found[0] is { IsFound: true, Bytes: null });
         Assert.True(found[1] is { Bytes: 10, IsPartlyRead: true });
         Assert.True(found[2] is { IsFound: false, Bytes: null, Folders: [@"C:\Users\me\go\pkg\mod"] });
+
+        // The total must not count what is unknown as nothing.
+        Assert.Equal("At least 10 B in 2 package caches, because 2 could not be read in full.", PackageCaches.Total(found));
+        Assert.Equal("The size of 1 package cache is unknown, because Windows did not let SystemLens read it.", PackageCaches.Total([found[0]]));
+        Assert.Equal("No package caches were found in their usual places.", PackageCaches.Total([found[2]]));
     }
 
     [Fact]

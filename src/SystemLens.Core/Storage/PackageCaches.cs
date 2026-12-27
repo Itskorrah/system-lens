@@ -1,3 +1,5 @@
+using SystemLens.Core.Formatting;
+
 namespace SystemLens.Core.Storage;
 
 /// <param name="Folders">Where the cache is on this PC, or where it would be when it was not found.</param>
@@ -77,6 +79,18 @@ public static class PackageCaches
         }
 
         return [.. found.OrderByDescending(c => c.IsFound).ThenByDescending(c => c.Bytes ?? long.MaxValue)];
+    }
+
+    /// <summary>One sentence about all caches together. What could not be read makes the total a lowest value, never a smaller one.</summary>
+    public static string Total(IReadOnlyList<PackageCache> caches)
+    {
+        PackageCache[] here = [.. caches.Where(c => c.IsFound)];
+        string count = Format.Plural(here.Length, "package cache", "package caches");
+        int unsure = here.Count(c => c.Bytes is null || c.IsPartlyRead);
+        return here.Length == 0 ? "No package caches were found in their usual places."
+            : here.All(c => c.Bytes is null) ? $"The size of {count} is unknown, because Windows did not let SystemLens read {(here.Length == 1 ? "it" : "them")}."
+            : unsure == 0 ? $"{Format.Bytes(here.Sum(c => c.Bytes!.Value))} in {count}."
+            : $"At least {Format.Bytes(here.Sum(c => c.Bytes ?? 0))} in {count}, because {Format.Count(unsure)} could not be read in full.";
     }
 
     private static Dictionary<string, List<string>> Users(CleanupLocation[] caches, DirectoryNode root)

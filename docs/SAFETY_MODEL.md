@@ -36,7 +36,7 @@ A scan can find a repository that came from anywhere. The Git repositories view 
 - **Nothing in a repository is run.** SystemLens reads the files in `.git` itself and never starts Git or another program. Hooks, filters, `core.fsmonitor`, credential helpers and included settings files are not used. [ADR 6](adr/0006-read-git-repositories-as-files.md) gives the reasons.
 - **No contact with a server.** A remote address is shown by its host name only. It is never opened, and a password in it is never shown. A path that would lead to another computer is not followed.
 - **No way out of the folder.** Links and online-only files are not opened, and names in the index are only compared with a folder listing.
-- **Limits.** Sizes, counts and depth are limited, and one repository may take at most 60 seconds.
+- **Limits.** Sizes, counts and depth are limited, one by one and in total, and one repository may take at most 60 seconds.
 - **Unknown stays unknown.** What is damaged, too large or in a format that SystemLens does not read is shown as unknown with the reason, and never as safe.
 
 ## Privacy

@@ -18,6 +18,7 @@ internal sealed class GitObjects(PlainFiles files, string folder, int hashBytes)
     private const int Largest = 64 << 20;
     private const int CacheLimit = 48 << 20;
     private const int LongestChain = 4100; // Git allows at most 4095.
+    private const long LargestChain = 256L << 20;
     private readonly Dictionary<(Pack Pack, long At), GitObject> _bases = [];
     private long _cached;
     private List<string>? _stores;
@@ -33,8 +34,11 @@ internal sealed class GitObjects(PlainFiles files, string folder, int hashBytes)
 
         ObjectId tree = default;
         var parents = new List<ObjectId>();
-        foreach (string line in Encoding.Latin1.GetString(found.Data).Split('\n'))
+        for (int start = 0, end; start < found.Data.Length; start = end + 1)
         {
+            end = Array.IndexOf(found.Data, (byte)'\n', start);
+            end = end < 0 ? found.Data.Length : end;
+            string line = Encoding.Latin1.GetString(found.Data, start, end - start);
             if (line.StartsWith("tree ", StringComparison.Ordinal))
             {
                 tree = ObjectId.Parse(line.AsSpan(5), hashBytes) ?? throw Damaged();
@@ -149,6 +153,7 @@ internal sealed class GitObjects(PlainFiles files, string folder, int hashBytes)
     {
         var changes = new Stack<(long At, byte[] Delta)>();
         GitObject current;
+        long held = 0;
         while (true)
         {
             if (_bases.TryGetValue((pack, at), out current))
@@ -165,7 +170,8 @@ internal sealed class GitObjects(PlainFiles files, string folder, int hashBytes)
             }
 
             changes.Push((at, data));
-            if (changes.Count > LongestChain)
+            held += data.Length;
+            if (changes.Count > LongestChain || held > LargestChain)
             {
                 throw Damaged();
             }

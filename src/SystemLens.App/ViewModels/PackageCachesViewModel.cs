@@ -90,9 +90,8 @@ public sealed partial class PackageCachesViewModel(AppServices services, Action 
 
             Rows = [.. found.Select(c => new PackageCacheRow(c))];
             Current = Rows.FirstOrDefault(r => r.Cache.Location.Id == kept);
-            PackageCache[] here = [.. found.Where(c => c.IsFound)];
-            Status = here.Length == 0 ? "No package caches were found in their usual places."
-                : $"{Format.Bytes(here.Sum(c => c.Bytes ?? 0))} in {Format.Plural(here.Length, "package cache", "package caches")}. All projects of this PC share them, whatever folder you scanned. Each tool has its own way to clear its cache, so SystemLens only shows it.";
+            Status = PackageCaches.Total(found) + (!found.Any(c => c.IsFound) ? ""
+                : " All projects of this PC share them, whatever folder you scanned. Each tool has its own way to clear its cache, so SystemLens only shows it.");
         }
         catch (OperationCanceledException)
         {

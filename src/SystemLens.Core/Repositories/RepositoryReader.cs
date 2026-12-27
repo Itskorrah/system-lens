@@ -291,6 +291,7 @@ public sealed class RepositoryReader(IDirectoryReader directories, IFileContent 
             }
         }
 
+        var budget = new TextBudget();
         var folders = new Stack<(string Path, ObjectId Id)>();
         if (tree is { } root)
         {
@@ -303,6 +304,7 @@ public sealed class RepositoryReader(IDirectoryReader directories, IFileContent 
             foreach ((string name, uint mode, ObjectId id) in objects.Tree(folder.Id))
             {
                 string path = folder.Path + name;
+                budget.Spend(path.Length);
                 if (++seen > most || path.Length > 32_000)
                 {
                     throw new UnreadableException("It holds too many files to compare.");

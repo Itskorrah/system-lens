@@ -34,6 +34,7 @@ internal static class GitIndex
             throw GitObjects.Damaged();
         }
 
+        var budget = new TextBudget();
         var entries = new List<IndexEntry>((int)count);
         byte[] path = [];
         int at = 12;
@@ -72,6 +73,7 @@ internal static class GitIndex
                 throw GitObjects.Damaged();
             }
 
+            budget.Spend(keep + stop - at);
             path = [.. path.AsSpan(0, keep), .. data.AsSpan(at, stop - at)];
 
             // Older versions pad every entry with one to eight zeros.

@@ -7,6 +7,9 @@ internal sealed class GitPattern
 {
     /// <summary>Matching calls itself for each star, so a hostile line must not decide how deep that goes.</summary>
     private const int LongestPattern = 1000;
+
+    /// <summary>More tries than any sensible pattern needs for one name.</summary>
+    private const int MostTries = 200_000;
     private readonly string _text;
     private readonly bool _isAnchored;
     private readonly bool _isPlain;
@@ -133,6 +136,11 @@ internal sealed class GitPattern
             return false; // A success would have ended the search.
         }
 
+        if (failed.Count > MostTries)
+        {
+            throw new UnreadableException("Its list of files to ignore is too complicated.");
+        }
+
         int after = p;
         while (after < pattern.Length && pattern[after] == '*')
         {
@@ -237,13 +245,14 @@ internal sealed class GitPattern
 internal sealed record IgnoreRules(IgnoreRules? Above, string Folder, IReadOnlyList<GitPattern> Patterns)
 {
     /// <param name="path">Relative to the repository, with forward slashes.</param>
-    public bool Ignores(string path, bool isFolder)
+    public bool Ignores(string path, bool isFolder, CancellationToken cancellation)
     {
         for (IgnoreRules? rules = this; rules is not null; rules = rules.Above)
         {
             string within = path[rules.Folder.Length..];
             for (int i = rules.Patterns.Count - 1; i >= 0; i--)
             {
+                cancellation.ThrowIfCancellationRequested();
                 if (rules.Patterns[i].Matches(within, isFolder))
                 {
                     return !rules.Patterns[i].IsNegated;
@@ -292,11 +301,12 @@ internal sealed class ConversionRules(bool ignoreCase)
         }
     }
 
-    public bool Converts(string path)
+    public bool Converts(string path, CancellationToken cancellation)
     {
         var set = new HashSet<string>();
         foreach ((string folder, GitPattern pattern, string[] attributes) in _lines)
         {
+            cancellation.ThrowIfCancellationRequested();
             if (!path.StartsWith(folder, StringComparison.OrdinalIgnoreCase) || !pattern.Matches(path[folder.Length..], isFolder: false))
             {
                 continue;
