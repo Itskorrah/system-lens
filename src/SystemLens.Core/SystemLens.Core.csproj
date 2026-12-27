@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <EmbeddedResource Include="Knowledge\topics.json" LogicalName="topics.json" />
+    <EmbeddedResource Include="Storage\cleanup-catalog.json" LogicalName="cleanup-catalog.json" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,267 @@
+{
+  "version": 1,
+  "topics": [
+    {
+      "id": "cpu",
+      "title": "Processor use",
+      "summary": "The processor runs every instruction your apps and Windows need. The percentage is how much of its time was spent working instead of waiting.",
+      "onThisPc": ["Your {cpu.name} can work on {cpu.threads} tasks at once. It was {cpu.percent} busy at the last reading.", "{cpu.top} is using the most processor time right now."],
+      "normal": "Short jumps to 100% are the processor doing its job quickly. High use that lasts for minutes while you are doing nothing is worth a look.",
+      "options": ["Sort the Activity list by processor to see which app is responsible.", "Close or update an app that stays busy when it should be idle."],
+      "technical": "SystemLens compares idle time with total time across all logical processors using GetSystemTimes. Task Manager shows \"processor utility\", which also counts how fast the cores run, so its number can be higher when the processor boosts above its base speed. One app that uses a single core fully shows as a small percentage on a processor with many threads.",
+      "sources": [{ "title": "GetSystemTimes function", "url": "https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-getsystemtimes" }],
+      "related": ["processes", "gpu"]
+    },
+    {
+      "id": "memory",
+      "title": "Memory use",
+      "summary": "Memory holds what your apps are working with right now. It is much faster than storage, and it empties when the PC turns off.",
+      "onThisPc": ["{memory.inuse} of {memory.total} is in use, and {memory.available} is ready for apps that ask for it.", "Windows is keeping {memory.cached} of recently used files in memory so they open faster. It gives that space back when an app needs it.", "{memory.top} is using the most memory right now."],
+      "normal": "High use is not a problem by itself. Windows fills spare memory with useful data, because empty memory does nothing for you. It becomes a problem when little is available and apps start waiting for the disk.",
+      "options": ["Close apps or browser tabs you are not using if the PC feels slow.", "Add memory if available space is low during your normal work.", "Skip apps that promise to free or clean memory. They push useful data out, and Windows has to load it again."],
+      "technical": "In use is total physical memory minus available memory. Available memory includes the standby list, which is cached data that can be reused at once. Per-app numbers are the private working set, meaning memory in physical RAM that no other process shares. They do not add up to the total, because shared pages, the Windows kernel and drivers are counted elsewhere.",
+      "sources": [{ "title": "GetPerformanceInfo function", "url": "https://learn.microsoft.com/windows/win32/api/psapi/nf-psapi-getperformanceinfo" }, { "title": "Working set", "url": "https://learn.microsoft.com/windows/win32/memory/working-set" }],
+      "related": ["memory-pressure", "committed-memory"]
+    },
+    {
+      "id": "committed-memory",
+      "title": "Committed memory",
+      "summary": "Committed memory is what Windows has promised to apps, whether or not they have used it yet. The promise is backed by physical memory and the page file together.",
+      "onThisPc": ["{memory.committed} is promised so far, out of a limit of {memory.limit}."],
+      "normal": "It is often larger than the memory in use, because apps ask for more than they touch. Trouble starts near the limit, when Windows has to refuse and apps can crash.",
+      "options": ["Leave the page file managed by Windows. Turning it off lowers the limit and makes failures more likely."],
+      "technical": "The commit limit is physical memory plus the current size of all page files. With a system-managed page file, Windows can raise the limit by growing the file. An allocation that would pass the limit fails, even when physical memory is available.",
+      "sources": [{ "title": "Introduction to the page file", "url": "https://learn.microsoft.com/troubleshoot/windows-client/performance/introduction-to-the-page-file" }],
+      "related": ["memory", "memory-pressure"]
+    },
+    {
+      "id": "memory-pressure",
+      "title": "Memory pressure",
+      "summary": "Pressure means apps want more memory than the PC can comfortably give. Windows then moves less-used data to the page file on disk, which is far slower.",
+      "onThisPc": ["{memory.available} is available, and {memory.committed} of a {memory.limit} limit is promised to apps."],
+      "normal": "A little paging is routine. Constant paging makes the whole PC stutter, especially when you switch apps.",
+      "options": ["Close the largest apps in the Activity list.", "Restart an app whose memory keeps growing. That can be a leak.", "Add memory if this happens during your normal work."],
+      "technical": "SystemLens reports pressure only when less than 8% of memory is available and more than 85% of the commit limit is used, for most of the last minute. Those limits are a judgement made by SystemLens, not a Windows standard.",
+      "sources": [{ "title": "Introduction to the page file", "url": "https://learn.microsoft.com/troubleshoot/windows-client/performance/introduction-to-the-page-file" }],
+      "related": ["memory", "committed-memory"]
+    },
+    {
+      "id": "disk-activity",
+      "title": "Disk activity",
+      "summary": "This shows how much of the time your drives were busy reading or writing.",
+      "onThisPc": ["Your drives were busy {disk.active} of the time at the last reading."],
+      "normal": "Bursts are normal when apps open, updates install or files are indexed. A drive that stays near 100% while the PC feels slow is holding everything else up.",
+      "options": ["Sort the Activity list by disk to find the app that is reading or writing.", "Let updates and virus scans finish. They usually stop by themselves."],
+      "technical": "Active time comes from the PhysicalDisk performance counters and averages all drives. Modern solid-state drives handle many requests at once, so 100% active does not mean the drive is at its top speed. Read the throughput next to it.",
+      "sources": [{ "title": "About performance counters", "url": "https://learn.microsoft.com/windows/win32/perfctrs/about-performance-counters" }],
+      "related": ["processes", "drive-health"]
+    },
+    {
+      "id": "network-activity",
+      "title": "Network activity",
+      "summary": "The amount of data moving in and out of this PC through all of its network connections.",
+      "normal": "Some background traffic is always there: updates, cloud sync, chat apps and time checks.",
+      "options": ["Pause cloud sync or downloads if a call or game stutters."],
+      "technical": "SystemLens reads byte counters from each physical network adapter. Virtual adapters are left out, because their traffic already passes through a physical one. It never looks at what the traffic contains or where it goes.",
+      "sources": [{ "title": "GetIfTable2 function", "url": "https://learn.microsoft.com/windows/win32/api/netioapi/nf-netioapi-getiftable2" }],
+      "related": ["processes"]
+    },
+    {
+      "id": "gpu",
+      "title": "Graphics use",
+      "summary": "The graphics processor draws everything on screen. It also handles games, video and some heavy calculations.",
+      "onThisPc": ["{gpu.name} was {gpu.percent} busy at the last reading."],
+      "normal": "Near 100% in a game is usually good, because it means the graphics card is the limit and nothing is holding it back. High use on the desktop with nothing open is unusual.",
+      "options": ["Lower the resolution or graphics settings if a game is limited by the graphics card.", "Close browser tabs with video if you need the capacity elsewhere."],
+      "technical": "A graphics card has several engines, such as 3D, copy and video decode. SystemLens adds up each engine type across processes and shows the busiest one, which is how Task Manager reports it.",
+      "sources": [{ "title": "GPUs in the task manager", "url": "https://devblogs.microsoft.com/directx/gpus-in-the-task-manager/" }],
+      "related": ["cpu", "refresh-rate"]
+    },
+    {
+      "id": "processes",
+      "title": "Apps and processes",
+      "summary": "A process is a running program. Many apps use several, so SystemLens groups processes that share a name.",
+      "normal": "A few hundred processes is typical for Windows 11, and most are idle. Browsers use one for each site or tab, so one bad page cannot take down the rest.",
+      "options": ["Expand a group to see the processes inside it.", "Close an app from its own window when you can, so it can save its work."],
+      "technical": "One call to NtQuerySystemInformation returns processor time, memory and disk counters for every process, including protected ones, without opening any of them. Grouping by file name is a convenience. Two unrelated programs with the same file name appear together.",
+      "sources": [{ "title": "Processes and threads", "url": "https://learn.microsoft.com/windows/win32/procthread/processes-and-threads" }],
+      "related": ["cpu", "memory", "svchost"]
+    },
+    {
+      "id": "svchost",
+      "title": "Service Host (svchost)",
+      "summary": "A container that runs Windows services such as audio, networking and updates. Seeing dozens of them is normal.",
+      "normal": "Windows gives most services their own container when the PC has more than 3.5 GB of memory. One failing service then does not affect the others.",
+      "options": ["Do not end these processes. Windows may restart, or lose sound or network, until you do."],
+      "technical": "Services implemented as DLLs need a host process. Since Windows 10 version 1703 they are split into separate hosts on PCs with more than 3.5 GB of memory, which uses slightly more memory and makes each service easier to track.",
+      "sources": [{ "title": "Service host grouping in Windows", "url": "https://learn.microsoft.com/windows/application-management/svchost-service-refactoring" }],
+      "related": ["processes"]
+    },
+    {
+      "id": "free-space",
+      "title": "Free space",
+      "summary": "Windows needs spare room to install updates, extend memory onto the disk and hold temporary files.",
+      "onThisPc": ["Your Windows drive has {drive.free} free of {drive.total}."],
+      "normal": "A drive does not need to be mostly empty. Keeping a few tens of gigabytes free on the Windows drive avoids failed updates.",
+      "options": ["Scan the drive on the Storage page to see what is large.", "Move big files you rarely open to another drive.", "Uninstall games and apps you no longer use."],
+      "technical": "Solid-state drives use free blocks to spread wear and keep writes fast, so write speed can drop when one is nearly full. How much depends on the drive.",
+      "sources": [{ "title": "Free up drive space in Windows", "url": "https://support.microsoft.com/windows/free-up-drive-space-in-windows-85529ccb-c365-490d-b548-831022bc9b32" }],
+      "related": ["size-on-disk", "caches"]
+    },
+    {
+      "id": "size-on-disk",
+      "title": "Size and size on disk",
+      "summary": "Size is how much data a file holds. Size on disk is the space it takes up. SystemLens uses size on disk, because that is what you get back.",
+      "onThisPc": ["The last scan found {scan.links} of extra names for data that was already counted.", "{scan.online} in the last scan is stored online only and takes almost no space here."],
+      "normal": "The two are close for most files. Compressed files take less space than their size. Very small files take a little more.",
+      "options": ["Do not expect space back from deleting an online-only file or an extra name of the same data."],
+      "technical": "One file can have several names, called hard links. Windows uses them heavily between WinSxS and System32. Adding up every name would count the same data more than once, so SystemLens compares file IDs and counts each file once. Extra data streams and NTFS's own records are not included, so the total is a little lower than the used space of the drive.",
+      "sources": [{ "title": "Hard links and junctions", "url": "https://learn.microsoft.com/windows/win32/fileio/hard-links-and-junctions" }, { "title": "Determine the actual size of the WinSxS folder", "url": "https://learn.microsoft.com/windows-hardware/manufacture/desktop/determine-the-actual-size-of-the-winsxs-folder" }],
+      "related": ["free-space", "online-only"]
+    },
+    {
+      "id": "online-only",
+      "title": "Online-only files",
+      "summary": "OneDrive and similar apps can show a file that is stored in the cloud and downloads when you open it.",
+      "onThisPc": ["The last scan found {scan.online} stored this way."],
+      "normal": "They look like ordinary files with a cloud icon and use almost no local space.",
+      "options": ["Right-click a folder in File Explorer and choose \"Always keep on this device\" to have it offline, or \"Free up space\" to do the reverse."],
+      "technical": "These are cloud files placeholders. SystemLens reads folder listings only and never opens files during a scan, so scanning does not download them. The duplicate search leaves them out for the same reason.",
+      "sources": [{ "title": "Cloud files API", "url": "https://learn.microsoft.com/windows/win32/cfapi/cloud-files-api-portal" }],
+      "related": ["size-on-disk"]
+    },
+    {
+      "id": "caches",
+      "title": "Caches and temporary files",
+      "summary": "A cache is a copy kept to save time later. Deleting one frees space now, and the app often builds it again.",
+      "normal": "Large caches are common and often useful. Clearing them regularly makes apps slower without gaining lasting space.",
+      "options": ["Clear a cache when space is short or an app misbehaves.", "Use the app's own command when it has one. SystemLens shows it.", "Leave the cache alone if you have plenty of space."],
+      "technical": "SystemLens offers only locations listed in its cleanup catalog, and only items that nothing has written to recently. It moves them to the Recycle Bin, so the space comes back when you empty the bin.",
+      "sources": [{ "title": "Manage drive space with Storage Sense", "url": "https://support.microsoft.com/windows/manage-drive-space-with-storage-sense-654f6ada-7bfc-45e5-966b-e24aded96ad5" }],
+      "related": ["free-space", "recycle-bin"]
+    },
+    {
+      "id": "recycle-bin",
+      "title": "The Recycle Bin",
+      "summary": "Deleted files wait here so you can get them back. They keep using space until you empty the bin.",
+      "normal": "Each drive has its own bin with a size limit. When it is full, Windows permanently removes the oldest items to make room.",
+      "options": ["Restore items from History in SystemLens, or from the Recycle Bin itself.", "Empty the bin when you are sure. That cannot be undone."],
+      "technical": "SystemLens asks the Windows shell to recycle each item and refuses to continue if Windows would delete it permanently instead. That can happen when an item is larger than the bin allows or the drive has no bin.",
+      "sources": [{ "title": "IFileOperation interface", "url": "https://learn.microsoft.com/windows/win32/api/shobjidl_core/nn-shobjidl_core-ifileoperation" }],
+      "related": ["caches", "free-space"]
+    },
+    {
+      "id": "duplicates",
+      "title": "Duplicate files",
+      "summary": "Files with exactly the same content, even if their names differ.",
+      "normal": "Some duplicates are there for a reason. Apps ship their own copies of shared files, and a backup is a duplicate on purpose.",
+      "options": ["Remove copies in your own folders, such as repeated downloads.", "Leave duplicates inside app folders alone. The app may stop working without its copy."],
+      "technical": "SystemLens compares sizes first, then samples of each file, then a SHA-256 hash of the full content. Just before moving a copy it reads both files again, and leaves them alone if either one has changed. Different names for the same data (hard links) are not duplicates, because removing one frees nothing.",
+      "sources": [{ "title": "Hard links and junctions", "url": "https://learn.microsoft.com/windows/win32/fileio/hard-links-and-junctions" }],
+      "related": ["size-on-disk", "recycle-bin"]
+    },
+    {
+      "id": "drive-health",
+      "title": "Drive health",
+      "summary": "Drives watch themselves for wear and errors and report a simple status to Windows.",
+      "normal": "Healthy means the drive has noticed nothing wrong. It is not a guarantee, so a backup still matters.",
+      "options": ["Back up first if a drive reports a warning, then plan to replace it."],
+      "technical": "SystemLens reads HealthStatus from MSFT_PhysicalDisk, which any user may see. Detailed counters such as wear and temperature need administrator rights, so SystemLens does not show them.",
+      "sources": [{ "title": "MSFT_PhysicalDisk class", "url": "https://learn.microsoft.com/windows-hardware/drivers/storage/msft-physicaldisk" }],
+      "related": ["disk-activity"]
+    },
+    {
+      "id": "startup-apps",
+      "title": "Startup apps",
+      "summary": "Programs that start by themselves when you sign in.",
+      "onThisPc": ["{startup.on} of {startup.total} entries on this PC are on."],
+      "normal": "Some are useful, such as cloud sync, audio or touchpad software. Launchers and updaters are usually fine to turn off, because they still work when you open them.",
+      "options": ["Turn off apps you do not need straight after signing in.", "Keep security software and anything your hardware needs on."],
+      "technical": "SystemLens uses the same on/off record as Task Manager and Settings, so the original entry stays where it is and either tool can turn it back on. The list covers the Run registry keys and Startup folders. Services, scheduled tasks and Microsoft Store apps start in other ways and are not shown here.",
+      "sources": [{ "title": "Run and RunOnce registry keys", "url": "https://learn.microsoft.com/windows/win32/setupapi/run-and-runonce-registry-keys" }, { "title": "Configure startup applications in Windows", "url": "https://support.microsoft.com/windows/configure-startup-applications-in-windows-115a420a-0bff-4a6f-90e0-1934c844e473" }],
+      "related": ["processes", "restart"]
+    },
+    {
+      "id": "restart",
+      "title": "Restarting and uptime",
+      "summary": "Uptime is how long Windows has been running since it last started fully.",
+      "onThisPc": ["Windows has been running for {uptime}."],
+      "normal": "Windows can run for weeks. A restart finishes updates and clears problems that build up in apps and drivers.",
+      "options": ["Choose Restart, not Shut down, to finish an update or clear a problem."],
+      "technical": "With Fast Startup on, Shut down saves the Windows kernel to disk and loads it again next time. Uptime keeps counting and drivers are not started afresh. Restart always does a full start.",
+      "sources": [{ "title": "Updates may not be installed with Fast Startup", "url": "https://learn.microsoft.com/troubleshoot/windows-client/installing-updates-features-roles/updates-not-install-with-fast-startup" }],
+      "related": ["unexpected-shutdown"]
+    },
+    {
+      "id": "unexpected-shutdown",
+      "title": "Unexpected shutdowns",
+      "summary": "When Windows starts, it checks whether it closed properly last time. If it did not, it writes that down.",
+      "normal": "One or two in a year, from a power cut or a held power button, are nothing to worry about. A regular pattern points to a fault.",
+      "options": ["Update your graphics driver and firmware from the maker's site.", "Check for dust and heat if it happens during games or heavy work.", "Run Windows Memory Diagnostic if there are also stop errors.", "Suspect the power supply if the PC switches off instantly under load."],
+      "technical": "Kernel-Power event 41 is recorded at the next start. Its stop code is zero when Windows did not crash first, which points to lost power, a freeze or a forced power-off. Event 6008 describes the same shutdown, so SystemLens counts only event 41.",
+      "sources": [{ "title": "Event ID 41: the system has rebooted without cleanly shutting down first", "url": "https://learn.microsoft.com/troubleshoot/windows-client/performance/event-id-41-restart" }],
+      "related": ["restart", "app-crash"]
+    },
+    {
+      "id": "app-crash",
+      "title": "App crashes and hangs",
+      "summary": "A crash is an app closing because of an error. A hang is an app that stopped responding and was closed.",
+      "normal": "An occasional crash is part of using software. The same app failing again and again usually has a specific cause.",
+      "options": ["Update or reinstall the app.", "Turn off its add-ons or overlays to test.", "Test your memory if many different apps crash."],
+      "technical": "Windows records crashes as event 1000 and hangs as event 1002 in the Application log. SystemLens reads the program name and time from them.",
+      "sources": [{ "title": "Windows Error Reporting", "url": "https://learn.microsoft.com/windows/win32/wer/windows-error-reporting" }],
+      "related": ["unexpected-shutdown"]
+    },
+    {
+      "id": "refresh-rate",
+      "title": "Screen refresh rate",
+      "summary": "How many times each second the screen draws a new picture. More makes movement look smoother.",
+      "normal": "60 Hz is standard. Many gaming and laptop screens can do 120 Hz or more, but Windows sometimes leaves them at 60.",
+      "options": ["Choose the highest rate in advanced display settings.", "On a laptop, a lower rate or Dynamic refresh rate saves battery."],
+      "technical": "SystemLens compares the current mode with the modes the graphics driver offers at the same resolution. The cable and port can limit the list, so a missing high rate may mean the cable is the bottleneck.",
+      "sources": [{ "title": "Change your display refresh rate in Windows", "url": "https://support.microsoft.com/windows/change-your-display-refresh-rate-in-windows-c8ea729e-0678-015c-c415-f806f04aae5a" }],
+      "related": ["gpu"]
+    },
+    {
+      "id": "memory-speed",
+      "title": "Memory speed",
+      "summary": "Memory often starts at a safe standard speed. The faster speed on the box needs a profile called XMP or EXPO, set in the PC's firmware.",
+      "normal": "Running at the standard speed is safe and common in PCs sold ready-made.",
+      "options": ["If you built the PC, look for XMP or EXPO in the firmware settings.", "Leave it alone if the PC is stable and you do not play games limited by the processor."],
+      "technical": "SystemLens compares Speed and ConfiguredClockSpeed from Win32_PhysicalMemory. Windows labels them in MHz, but the numbers are transfers per second (MT/s). XMP and EXPO count as overclocking and may affect the warranty.",
+      "sources": [{ "title": "Win32_PhysicalMemory class", "url": "https://learn.microsoft.com/windows/win32/cimwin32prov/win32-physicalmemory" }],
+      "related": ["memory"]
+    },
+    {
+      "id": "battery",
+      "title": "Battery capacity",
+      "summary": "Batteries hold less charge as they age. Capacity compares a full charge today with the original design.",
+      "normal": "Losing a fifth over two or three years of regular use is typical.",
+      "options": ["Use the charge limit in your laptop maker's app if it is plugged in most of the time.", "Replace the battery when it no longer lasts long enough for you."],
+      "technical": "The values come from the battery's own controller through Windows.",
+      "sources": [{ "title": "Powercfg command-line options", "url": "https://learn.microsoft.com/windows-hardware/design/device-experiences/powercfg-command-line-options" }],
+      "related": []
+    },
+    {
+      "id": "windows-version",
+      "title": "Your version of Windows",
+      "summary": "The version name, such as 24H2, tells you which yearly release you have. The build number identifies the exact set of updates.",
+      "onThisPc": ["This PC runs {windows.version}."],
+      "normal": "Each release gets security updates for a limited time. Windows Update offers the next one before that ends.",
+      "options": ["Check the lifecycle page to see how long your version is supported."],
+      "technical": "The number after the dot in the build is the update revision, which rises with every monthly update.",
+      "sources": [{ "title": "Windows 11 release information", "url": "https://learn.microsoft.com/windows/release-health/windows11-release-information" }],
+      "related": ["restart"]
+    },
+    {
+      "id": "installed-apps",
+      "title": "Installed apps",
+      "summary": "Apps reach your PC as traditional desktop programs or as Microsoft Store packages, and Windows tracks the two separately.",
+      "normal": "Several entries for Visual C++ or .NET are expected. Other apps depend on them, so leave them installed.",
+      "options": ["Uninstall what you do not use in Windows Settings."],
+      "technical": "Desktop apps register themselves in the registry and report their own size, so sizes can be missing or wrong. SystemLens hides entries that mark themselves as system components unless you ask for them.",
+      "sources": [{ "title": "Uninstall registry key", "url": "https://learn.microsoft.com/windows/win32/msi/uninstall-registry-key" }],
+      "related": ["free-space", "startup-apps"]
+    }
+  ]
+}

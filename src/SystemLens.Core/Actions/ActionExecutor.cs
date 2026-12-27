@@ -1,0 +1,220 @@
+namespace SystemLens.Core.Actions;
+
+public enum StepStatus
+{
+    NotRun,
+    /// <summary>Written to the journal before the change. Seeing it later means SystemLens stopped mid-step.</summary>
+    Started,
+    Succeeded,
+    AlreadyDone,
+    /// <summary>The target is no longer as reviewed, so nothing was done to it.</summary>
+    SkippedChanged,
+    Failed,
+    /// <summary>The change was requested without an error, but checking afterwards did not confirm it.</summary>
+    Unverified,
+    Restored,
+}
+
+/// <param name="RestoreData">Opaque data the same handler needs to undo the step. Null when it cannot be undone.</param>
+public sealed record StepResult(StepStatus Status, string Message, string? RestoreData = null, StepState? After = null);
+
+public sealed record StepRecord(int Index, PlanStep Step, StepResult Result);
+
+public enum RunStatus { Running, Completed, Partial, Failed, Cancelled, Interrupted }
+
+public sealed record ActionRun
+{
+    public required Guid Id { get; init; }
+    public required ActionPlan Plan { get; init; }
+    public required DateTimeOffset StartedAt { get; init; }
+    public DateTimeOffset? FinishedAt { get; init; }
+    public required RunStatus Status { get; init; }
+    public required IReadOnlyList<StepRecord> Steps { get; init; }
+
+    public bool CanRestore => Steps.Any(s => s.Result is { RestoreData: not null, Status: StepStatus.Succeeded or StepStatus.Unverified });
+}
+
+/// <summary>Knows how to look at, change and undo one kind of step.</summary>
+public interface IStepHandler
+{
+    Type StepType { get; }
+
+    /// <summary>Reads the current state. Must not change anything.</summary>
+    StepState Observe(PlanStep step);
+
+    /// <summary>True when the observed state is what the step wants.</summary>
+    bool IsSatisfied(PlanStep step, StepState state);
+
+    /// <summary>Checks that belong to the step beyond its own state. Returns a reason to refuse, or null.</summary>
+    string? Refuse(PlanStep step);
+
+    /// <summary>Makes the change and returns data for undoing it. Throws on failure.</summary>
+    string? Execute(PlanStep step, CancellationToken cancellation);
+
+    /// <summary>Puts back the earlier state. Throws when that is no longer possible, leaving things as they are.</summary>
+    void Restore(PlanStep step, string restoreData);
+}
+
+/// <summary>Durable record of runs. Every call must be on disk before it returns.</summary>
+public interface IActionJournal
+{
+    void Begin(ActionRun run);
+    void RecordStep(Guid runId, StepRecord step);
+    void Finish(Guid runId, RunStatus status, DateTimeOffset at);
+    IReadOnlyList<ActionRun> Recent(int count);
+}
+
+/// <summary>The single path through which SystemLens changes anything outside its own data folder.</summary>
+public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJournal journal, TimeProvider? time = null) : IDisposable
+{
+    private readonly Dictionary<Type, IStepHandler> _handlers = handlers.ToDictionary(h => h.StepType);
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
+    private readonly SemaphoreSlim _oneAtATime = new(1, 1);
+
+    public void Dispose() => _oneAtATime.Dispose();
+
+    public async Task<ActionRun> RunAsync(ApprovedPlan approved, IProgress<StepRecord>? progress, CancellationToken cancellation)
+    {
+        ActionPlan plan = approved.Plan;
+        foreach (PlanStep step in plan.Steps)
+        {
+            _ = HandlerFor(step); // Fail before the first change, not in the middle.
+        }
+
+        await _oneAtATime.WaitAsync(cancellation).ConfigureAwait(false);
+        try
+        {
+            return await Task.Run(() => Run(plan, progress, cancellation), CancellationToken.None).ConfigureAwait(false);
+        }
+        finally
+        {
+            _oneAtATime.Release();
+        }
+    }
+
+    /// <summary>Undoes the steps of an earlier run that recorded how, newest first. Other steps are untouched.</summary>
+    public async Task<ActionRun> RestoreAsync(ActionRun run, IProgress<StepRecord>? progress, CancellationToken cancellation)
+    {
+        await _oneAtATime.WaitAsync(cancellation).ConfigureAwait(false);
+        try
+        {
+            return await Task.Run(() => Restore(run, progress, cancellation), CancellationToken.None).ConfigureAwait(false);
+        }
+        finally
+        {
+            _oneAtATime.Release();
+        }
+    }
+
+    private ActionRun Run(ActionPlan plan, IProgress<StepRecord>? progress, CancellationToken cancellation)
+    {
+        var records = plan.Steps.Select((s, i) => new StepRecord(i, s, new StepResult(StepStatus.NotRun, "Not started"))).ToArray();
+        var run = new ActionRun { Id = Guid.NewGuid(), Plan = plan, StartedAt = _time.GetUtcNow(), Status = RunStatus.Running, Steps = records };
+        journal.Begin(run);
+
+        for (int i = 0; i < records.Length && !cancellation.IsCancellationRequested; i++)
+        {
+            PlanStep step = records[i].Step;
+            records[i] = records[i] with { Result = RunStep(run.Id, records[i], HandlerFor(step), cancellation) };
+            journal.RecordStep(run.Id, records[i]);
+            progress?.Report(records[i]);
+        }
+
+        RunStatus status = Summarise(records, cancellation.IsCancellationRequested);
+        DateTimeOffset finished = _time.GetUtcNow();
+        journal.Finish(run.Id, status, finished);
+        return run with { Steps = records, Status = status, FinishedAt = finished };
+    }
+
+    private StepResult RunStep(Guid runId, StepRecord record, IStepHandler handler, CancellationToken cancellation)
+    {
+        PlanStep step = record.Step;
+        try
+        {
+            StepState now = handler.Observe(step);
+            if (handler.IsSatisfied(step, now))
+            {
+                return new StepResult(StepStatus.AlreadyDone, "Already as requested. Nothing was changed.", After: now);
+            }
+
+            if (now.Token != step.Before.Token)
+            {
+                return new StepResult(StepStatus.SkippedChanged, "Changed since you reviewed it (now: " + now.Description + "). Left alone.", After: now);
+            }
+
+            if (handler.Refuse(step) is { } reason)
+            {
+                return new StepResult(StepStatus.SkippedChanged, reason, After: now);
+            }
+
+            journal.RecordStep(runId, record with { Result = new StepResult(StepStatus.Started, "Started") });
+            string? restoreData = handler.Execute(step, cancellation);
+            return Verify(step, handler, restoreData);
+        }
+        catch (Exception ex) when (ex is not (OutOfMemoryException or StackOverflowException))
+        {
+            return new StepResult(StepStatus.Failed, ex.Message);
+        }
+    }
+
+    private static StepResult Verify(PlanStep step, IStepHandler handler, string? restoreData)
+    {
+        try
+        {
+            StepState after = handler.Observe(step);
+            return handler.IsSatisfied(step, after)
+                ? new StepResult(StepStatus.Succeeded, "Done and checked.", restoreData, after)
+                : new StepResult(StepStatus.Unverified, "Windows accepted the change, but checking found: " + after.Description, restoreData, after);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            // The change happened, so its undo data must survive a failure to look at it afterwards.
+            return new StepResult(StepStatus.Unverified, "The change was made but could not be checked: " + ex.Message, restoreData);
+        }
+    }
+
+    private ActionRun Restore(ActionRun run, IProgress<StepRecord>? progress, CancellationToken cancellation)
+    {
+        StepRecord[] records = [.. run.Steps];
+        for (int i = records.Length - 1; i >= 0 && !cancellation.IsCancellationRequested; i--)
+        {
+            StepRecord record = records[i];
+            if (record.Result is not { RestoreData: { } data, Status: StepStatus.Succeeded or StepStatus.Unverified })
+            {
+                continue;
+            }
+
+            StepResult result;
+            try
+            {
+                HandlerFor(record.Step).Restore(record.Step, data);
+                result = new StepResult(StepStatus.Restored, "Put back as it was.");
+            }
+            catch (Exception ex) when (ex is not (OutOfMemoryException or StackOverflowException))
+            {
+                // Keep the data and status, so the user can fix the cause and try again.
+                result = record.Result with { Message = "Could not be put back: " + ex.Message };
+            }
+
+            records[i] = record with { Result = result };
+            journal.RecordStep(run.Id, records[i]);
+            progress?.Report(records[i]);
+        }
+
+        return run with { Steps = records };
+    }
+
+    private IStepHandler HandlerFor(PlanStep step) =>
+        _handlers.TryGetValue(step.GetType(), out IStepHandler? handler)
+            ? handler
+            : throw new NotSupportedException("No handler for " + step.GetType().Name + ".");
+
+    private static RunStatus Summarise(StepRecord[] records, bool cancelled)
+    {
+        int good = records.Count(r => r.Result.Status is StepStatus.Succeeded or StepStatus.AlreadyDone);
+        return good == records.Length ? RunStatus.Completed
+            : cancelled ? RunStatus.Cancelled
+            : good == 0 && records.All(r => r.Result.Status != StepStatus.Unverified) ? RunStatus.Failed
+            : RunStatus.Partial;
+    }
+}

@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "locations": [
+    {
+      "id": "user-temp",
+      "title": "Temporary files",
+      "paths": ["{LocalAppData}\\Temp"],
+      "what": "Scratch files that apps and installers create while they work. Well-behaved apps delete them, but crashes and restarts leave some behind.",
+      "consequence": "Apps recreate what they need. An installer or app left running for over a week could lose its working files.",
+      "disposal": "Recycle",
+      "minimumAgeDays": 7
+    },
+    {
+      "id": "crash-dumps",
+      "title": "App crash dumps",
+      "paths": ["{LocalAppData}\\CrashDumps"],
+      "what": "Copies of an app's memory saved when it crashed. Developers use them to find out why.",
+      "consequence": "You lose the ability to investigate those past crashes. Dumps can contain private data that was open in the app.",
+      "disposal": "Recycle",
+      "minimumAgeDays": 7
+    },
+    {
+      "id": "directx-shader-cache",
+      "title": "DirectX shader cache",
+      "paths": ["{LocalAppData}\\D3DSCache"],
+      "what": "Small graphics programs that games and apps compiled for your graphics card, kept so they do not have to be compiled again.",
+      "consequence": "Games rebuild it. Expect longer loading or brief stutter the next time you play. Clear it only to fix graphics glitches or when space is tight.",
+      "disposal": "Recycle",
+      "minimumAgeDays": 30
+    },
+    {
+      "id": "npm-cache",
+      "title": "npm download cache",
+      "paths": ["{LocalAppData}\\npm-cache\\_cacache"],
+      "what": "Every package npm has downloaded, kept so later installs are faster and work offline.",
+      "consequence": "Projects keep working. The next install downloads packages again.",
+      "disposal": "Guidance",
+      "guidance": "Run \"npm cache clean --force\" in a terminal. npm manages this folder, so let it do the clearing."
+    },
+    {
+      "id": "pip-cache",
+      "title": "pip download cache",
+      "paths": ["{LocalAppData}\\pip\\cache"],
+      "what": "Python packages pip has downloaded or built, kept to speed up later installs.",
+      "consequence": "Existing Python environments keep working. The next install downloads packages again.",
+      "disposal": "Guidance",
+      "guidance": "Run \"python -m pip cache purge\" in a terminal."
+    },
+    {
+      "id": "nuget-packages",
+      "title": "NuGet packages",
+      "paths": ["{UserProfile}\\.nuget\\packages"],
+      "what": ".NET packages your projects build against. This is a shared library folder, not only a cache.",
+      "consequence": "Builds fail until the packages are restored, which needs an internet connection.",
+      "disposal": "Guidance",
+      "guidance": "Run \"dotnet nuget locals global-packages --clear\" in a terminal, then restore each project you still use."
+    },
+    {
+      "id": "previous-windows",
+      "title": "Previous Windows installation",
+      "paths": ["{SystemDrive}\\Windows.old"],
+      "what": "The version of Windows you had before the last major upgrade, kept so you can go back.",
+      "consequence": "You can no longer roll back to that version. Windows removes this folder by itself after a while.",
+      "disposal": "Guidance",
+      "guidance": "Open Storage settings, choose Temporary files, and select Previous Windows installations.",
+      "settingsUri": "ms-settings:storagesense"
+    },
+    {
+      "id": "update-downloads",
+      "title": "Windows Update downloads",
+      "paths": ["{Windows}\\SoftwareDistribution\\Download"],
+      "what": "Update files Windows has downloaded. Some may be waiting to install.",
+      "consequence": "Windows downloads anything it still needs again.",
+      "disposal": "Guidance",
+      "guidance": "Open Storage settings and choose Temporary files. Windows knows which of these are finished with.",
+      "settingsUri": "ms-settings:storagesense"
+    }
+  ]
+}

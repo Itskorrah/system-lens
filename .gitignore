@@ -1,0 +1,14 @@
+artifacts/
+bin/
+obj/
+*.user
+.vs/
+.idea/
+Directory.Build.local.props
+.claude/settings.local.json
+TestResults/
+*.db
+*.db-shm
+*.db-wal
+*.log
+*.dmp

@@ -1,0 +1,90 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace SystemLens.Core.Actions;
+
+/// <summary>
+/// One concrete change, described completely by data. There is deliberately no step that runs a command
+/// or script: a new kind of change needs a new type and a handler that can observe, verify and undo it.
+/// </summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
+[JsonDerivedType(typeof(RecycleStep), "recycle")]
+[JsonDerivedType(typeof(StartupStep), "startup")]
+public abstract record PlanStep
+{
+    /// <summary>State seen when the plan was made. If it differs at run time, the step is skipped.</summary>
+    public required StepState Before { get; init; }
+
+    [JsonIgnore]
+    public abstract string Title { get; }
+
+    /// <summary>Exactly what is affected: a path or a named entry.</summary>
+    [JsonIgnore]
+    public abstract string Target { get; }
+
+    [JsonIgnore]
+    public abstract string ProposedState { get; }
+}
+
+/// <param name="Token">Compared for equality to detect change.</param>
+/// <param name="Description">Shown to the user.</param>
+public sealed record StepState(string Token, string Description);
+
+public sealed record RecycleStep(string Path, bool IsDirectory, long Bytes) : PlanStep
+{
+    /// <summary>For duplicates: the identical copy that must still exist, unchanged, before this one may go.</summary>
+    public string? KeptCopyPath { get; init; }
+
+    /// <summary>SHA-256 both copies must still have. Set together with <see cref="KeptCopyPath"/>.</summary>
+    public string? ContentSha256 { get; init; }
+
+    public override string Title => "Move to Recycle Bin";
+    public override string Target => Path;
+    public override string ProposedState => "In the Recycle Bin";
+}
+
+public sealed record StartupStep(string Name, Machine.StartupSource Source, bool Enable) : PlanStep
+{
+    public override string Title => Enable ? "Turn on at sign-in" : "Turn off at sign-in";
+    public override string Target => Name;
+    public override string ProposedState => Enable ? "On" : "Off";
+}
+
+public enum Reversibility { Full, Conditional, None }
+
+public sealed record ActionPlan
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public required string Title { get; init; }
+    public required string Why { get; init; }
+    public required IReadOnlyList<PlanStep> Steps { get; init; }
+    public required string ExpectedBenefit { get; init; }
+    public required IReadOnlyList<string> SideEffects { get; init; }
+    public required Reversibility Reversibility { get; init; }
+    public required string HowToReverse { get; init; }
+    public bool RequiresAdmin { get; init; }
+    public bool RequiresRestart { get; init; }
+
+    /// <summary>Identifies the exact steps and the state they were based on. Any difference changes it.</summary>
+    [JsonIgnore]
+    public string Fingerprint => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(Steps))));
+
+    /// <summary>
+    /// The only way to get something the executor accepts. The caller passes the fingerprint of what was on
+    /// screen, so a plan that changed after it was shown cannot be approved by accident.
+    /// </summary>
+    public ApprovedPlan Approve(string reviewedFingerprint) =>
+        Steps.Count == 0 ? throw new InvalidOperationException("A plan without steps cannot be approved.")
+        : reviewedFingerprint == Fingerprint ? new ApprovedPlan(this)
+        : throw new InvalidOperationException("The plan changed after it was reviewed. Review it again.");
+}
+
+public sealed class ApprovedPlan
+{
+    // Copies the steps, so mutating the list behind the plan after approval has no effect.
+    internal ApprovedPlan(ActionPlan plan) => Plan = plan with { Steps = [.. plan.Steps] };
+
+    public ActionPlan Plan { get; }
+}

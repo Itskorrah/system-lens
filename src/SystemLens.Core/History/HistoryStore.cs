@@ -1,0 +1,240 @@
+using System.Globalization;
+using System.Text.Json;
+using Microsoft.Data.Sqlite;
+using SystemLens.Core.Actions;
+using SystemLens.Core.Telemetry;
+
+namespace SystemLens.Core.History;
+
+/// <summary>Averages over one minute while SystemLens was open. Gaps mean it was closed, not that the PC was idle.</summary>
+public sealed record MinuteRecord(DateTimeOffset Minute, double? CpuPercent, double MemoryPercent, double? DiskActivePercent, double? GpuPercent);
+
+public sealed record VolumeRecord(DateOnly Day, string Root, long TotalBytes, long FreeBytes);
+
+public sealed record FolderRecord(DateTimeOffset ScannedAt, string Path, long Bytes);
+
+/// <summary>Everything SystemLens remembers, in one SQLite file in the user's profile. Nothing leaves the PC.</summary>
+public sealed class HistoryStore : IActionJournal, IDisposable
+{
+    public static readonly TimeSpan MinuteRetention = TimeSpan.FromDays(30);
+    public static readonly TimeSpan VolumeRetention = TimeSpan.FromDays(730);
+    public const int ScansKeptPerRoot = 20;
+
+    private const int SchemaVersion = 1;
+    private readonly SqliteConnection _connection;
+    private readonly Lock _gate = new();
+
+    public HistoryStore(string databasePath)
+    {
+        _connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = databasePath, Pooling = false }.ToString());
+        try
+        {
+            _connection.Open();
+
+            // FULL makes each commit reach the disk, which the write-ahead promise of the action journal needs.
+            Execute("PRAGMA busy_timeout=3000; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;");
+            Migrate();
+        }
+        catch
+        {
+            _connection.Dispose();
+            throw;
+        }
+    }
+
+    public void Dispose() => _connection.Dispose();
+
+    /// <summary>Groups many writes into one trip to the disk. Keeps all of them or none.</summary>
+    public void Batch(Action write)
+    {
+        lock (_gate)
+        {
+            Execute("BEGIN");
+            try
+            {
+                write();
+                Execute("COMMIT");
+            }
+            catch
+            {
+                Execute("ROLLBACK");
+                throw;
+            }
+        }
+    }
+
+    public void AddMinute(MinuteRecord record) =>
+        Execute("INSERT OR REPLACE INTO minute(at, cpu, memory, disk, gpu) VALUES($a, $b, $c, $d, $e)",
+            record.Minute.ToUnixTimeSeconds(), record.CpuPercent, record.MemoryPercent, record.DiskActivePercent, record.GpuPercent);
+
+    public IReadOnlyList<MinuteRecord> Minutes(DateTimeOffset since) =>
+        Query("SELECT at, cpu, memory, disk, gpu FROM minute WHERE at >= $a ORDER BY at",
+            r => new MinuteRecord(DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(0)), Real(r, 1), r.GetDouble(2), Real(r, 3), Real(r, 4)),
+            since.ToUnixTimeSeconds());
+
+    public void AddVolume(VolumeRecord record) =>
+        Execute("INSERT OR REPLACE INTO volume(day, root, total, free) VALUES($a, $b, $c, $d)",
+            Day(record.Day), record.Root, record.TotalBytes, record.FreeBytes);
+
+    public IReadOnlyList<VolumeRecord> Volumes(string root) =>
+        Query("SELECT day, root, total, free FROM volume WHERE root = $a ORDER BY day",
+            r => new VolumeRecord(DateOnly.ParseExact(r.GetString(0), "yyyy-MM-dd", CultureInfo.InvariantCulture), r.GetString(1), r.GetInt64(2), r.GetInt64(3)),
+            root);
+
+    /// <summary>Saves folder totals of one complete scan, so a later scan of the same place can show what grew.</summary>
+    public void AddScan(string root, DateTimeOffset at, IEnumerable<(string Path, long Bytes)> folders)
+    {
+        lock (_gate)
+        {
+            using SqliteTransaction transaction = _connection.BeginTransaction();
+            long when = at.ToUnixTimeSeconds();
+            foreach ((string path, long bytes) in folders)
+            {
+                Run(transaction, "INSERT OR REPLACE INTO folder(root, at, path, bytes) VALUES($a, $b, $c, $d)", root, when, path, bytes);
+            }
+
+            Run(transaction, "DELETE FROM folder WHERE root = $a AND at NOT IN (SELECT DISTINCT at FROM folder WHERE root = $a ORDER BY at DESC LIMIT $b)", root, ScansKeptPerRoot);
+            transaction.Commit();
+        }
+    }
+
+    /// <summary>Folder totals from the most recent scan of this root before the given time.</summary>
+    public IReadOnlyList<FolderRecord> PreviousScan(string root, DateTimeOffset before) =>
+        Query("SELECT at, path, bytes FROM folder WHERE root = $a AND at = (SELECT MAX(at) FROM folder WHERE root = $a AND at < $b)",
+            r => new FolderRecord(DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(0)), r.GetString(1), r.GetInt64(2)),
+            root, before.ToUnixTimeSeconds());
+
+    public string? GetSetting(string name) =>
+        Query("SELECT value FROM setting WHERE name = $a", r => r.GetString(0), name).FirstOrDefault();
+
+    public void SetSetting(string name, string value) =>
+        Execute("INSERT OR REPLACE INTO setting(name, value) VALUES($a, $b)", name, value);
+
+    /// <summary>Applies the retention limits. The action history is kept, because it may hold undo data.</summary>
+    public void Prune(DateTimeOffset now)
+    {
+        Execute("DELETE FROM minute WHERE at < $a", (now - MinuteRetention).ToUnixTimeSeconds());
+        Execute("DELETE FROM volume WHERE day < $a", Day(DateOnly.FromDateTime((now - VolumeRetention).UtcDateTime)));
+    }
+
+    public void ClearMeasurements() => Execute("DELETE FROM minute; DELETE FROM volume; DELETE FROM folder;");
+
+    public void Begin(ActionRun run)
+    {
+        lock (_gate)
+        {
+            using SqliteTransaction transaction = _connection.BeginTransaction();
+            Run(transaction, "INSERT INTO run(id, plan, started, status) VALUES($a, $b, $c, $d)",
+                run.Id.ToString(), JsonSerializer.Serialize(run.Plan), run.StartedAt.ToUnixTimeMilliseconds(), run.Status.ToString());
+            foreach (StepRecord step in run.Steps)
+            {
+                Run(transaction, "INSERT INTO step(run, position, result) VALUES($a, $b, $c)", run.Id.ToString(), step.Index, JsonSerializer.Serialize(step.Result));
+            }
+
+            transaction.Commit();
+        }
+    }
+
+    public void RecordStep(Guid runId, StepRecord step) =>
+        Execute("UPDATE step SET result = $c WHERE run = $a AND position = $b", runId.ToString(), step.Index, JsonSerializer.Serialize(step.Result));
+
+    public void Finish(Guid runId, RunStatus status, DateTimeOffset at) =>
+        Execute("UPDATE run SET status = $b, finished = $c WHERE id = $a", runId.ToString(), status.ToString(), at.ToUnixTimeMilliseconds());
+
+    /// <summary>Call once at start-up. A run still marked as running belongs to a process that is gone.</summary>
+    public int MarkInterruptedRuns() =>
+        Execute("UPDATE run SET status = 'Interrupted' WHERE status = 'Running'");
+
+    public IReadOnlyList<ActionRun> Recent(int count)
+    {
+        var runs = Query("SELECT id, plan, started, finished, status FROM run ORDER BY started DESC LIMIT $a",
+            r => new ActionRun
+            {
+                Id = Guid.Parse(r.GetString(0)),
+                Plan = JsonSerializer.Deserialize<ActionPlan>(r.GetString(1))!,
+                StartedAt = DateTimeOffset.FromUnixTimeMilliseconds(r.GetInt64(2)),
+                FinishedAt = r.IsDBNull(3) ? null : DateTimeOffset.FromUnixTimeMilliseconds(r.GetInt64(3)),
+                Status = Enum.Parse<RunStatus>(r.GetString(4)),
+                Steps = [],
+            },
+            count);
+        return [.. runs.Select(run => run with
+        {
+            Steps = Query("SELECT position, result FROM step WHERE run = $a ORDER BY position",
+                r => new StepRecord(r.GetInt32(0), run.Plan.Steps[r.GetInt32(0)], JsonSerializer.Deserialize<StepResult>(r.GetString(1))!),
+                run.Id.ToString()),
+        })];
+    }
+
+    private void Migrate()
+    {
+        long version = Query("PRAGMA user_version", r => r.GetInt64(0))[0];
+        if (version > SchemaVersion)
+        {
+            throw new InvalidOperationException("The history file was made by a newer version of SystemLens.");
+        }
+
+        if (version < 1)
+        {
+            Execute("""
+                BEGIN;
+                CREATE TABLE minute(at INTEGER PRIMARY KEY, cpu REAL, memory REAL NOT NULL, disk REAL, gpu REAL) WITHOUT ROWID;
+                CREATE TABLE volume(day TEXT NOT NULL, root TEXT NOT NULL, total INTEGER NOT NULL, free INTEGER NOT NULL, PRIMARY KEY(root, day)) WITHOUT ROWID;
+                CREATE TABLE folder(root TEXT NOT NULL, at INTEGER NOT NULL, path TEXT NOT NULL, bytes INTEGER NOT NULL, PRIMARY KEY(root, at, path)) WITHOUT ROWID;
+                CREATE TABLE setting(name TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
+                CREATE TABLE run(id TEXT PRIMARY KEY, plan TEXT NOT NULL, started INTEGER NOT NULL, finished INTEGER, status TEXT NOT NULL) WITHOUT ROWID;
+                CREATE TABLE step(run TEXT NOT NULL REFERENCES run(id), position INTEGER NOT NULL, result TEXT NOT NULL, PRIMARY KEY(run, position)) WITHOUT ROWID;
+                PRAGMA user_version = 1;
+                COMMIT;
+                """);
+        }
+    }
+
+    private int Execute(string sql, params object?[] values)
+    {
+        lock (_gate)
+        {
+            return Run(null, sql, values);
+        }
+    }
+
+    private int Run(SqliteTransaction? transaction, string sql, params object?[] values)
+    {
+        using SqliteCommand command = Command(sql, values);
+        command.Transaction = transaction;
+        return command.ExecuteNonQuery();
+    }
+
+    private List<T> Query<T>(string sql, Func<SqliteDataReader, T> read, params object?[] values)
+    {
+        lock (_gate)
+        {
+            using SqliteCommand command = Command(sql, values);
+            using SqliteDataReader reader = command.ExecuteReader();
+            var rows = new List<T>();
+            while (reader.Read())
+            {
+                rows.Add(read(reader));
+            }
+
+            return rows;
+        }
+    }
+
+    /// <summary>Values bind to $a, $b, $c and so on, in order.</summary>
+    private SqliteCommand Command(string sql, object?[] values)
+    {
+        SqliteCommand command = _connection.CreateCommand();
+        command.CommandText = sql;
+        for (int i = 0; i < values.Length; i++)
+        {
+            command.Parameters.AddWithValue("$" + (char)('a' + i), values[i] ?? DBNull.Value);
+        }
+
+        return command;
+    }
+
+    private static double? Real(SqliteDataReader reader, int column) => reader.IsDBNull(column) ? null : reader.GetDouble(column);
+
+    private static string Day(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+}
