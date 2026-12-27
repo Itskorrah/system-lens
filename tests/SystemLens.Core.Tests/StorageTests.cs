@@ -312,7 +312,7 @@ public class CleanupTests
     [Fact]
     public void Every_catalog_path_starts_at_a_known_folder_and_expands()
     {
-        var folders = new Dictionary<string, string> { ["LocalAppData"] = @"C:\u\l", ["UserProfile"] = @"C:\u", ["Windows"] = @"C:\W", ["SystemDrive"] = "C:" };
+        IReadOnlyDictionary<string, string> folders = PackageCaches.WithToolFolders(new Dictionary<string, string> { ["LocalAppData"] = @"C:\u\l", ["UserProfile"] = @"C:\u", ["Windows"] = @"C:\W", ["SystemDrive"] = "C:" }, _ => null);
         foreach (CleanupLocation location in CleanupCatalog.Load().Locations)
         {
             Assert.All(location.Paths, p => Assert.StartsWith("C:", CleanupCatalog.Expand(p, folders)));

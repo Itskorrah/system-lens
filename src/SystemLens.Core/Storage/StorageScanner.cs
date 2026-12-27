@@ -9,13 +9,6 @@ namespace SystemLens.Core.Storage;
 /// </summary>
 public sealed class StorageScanner(IDirectoryReader reader, int? maxWorkers = null)
 {
-    // Windows attribute bits that .NET does not name.
-    private const FileAttributes RecallOnOpen = (FileAttributes)0x0004_0000;
-    private const FileAttributes RecallOnDataAccess = (FileAttributes)0x0040_0000;
-
-    // Set on reparse tags that stand for another path: symbolic links and junctions. Cloud folders are not surrogates.
-    private const uint NameSurrogate = 0x2000_0000;
-
     private readonly int _workers = Math.Max(1, maxWorkers ?? Math.Clamp(Environment.ProcessorCount / 2, 2, 8));
 
     public Task<ScanResult> ScanAsync(string rootPath, IProgress<ScanProgress>? progress, CancellationToken cancellation) =>
@@ -116,24 +109,23 @@ public sealed class StorageScanner(IDirectoryReader reader, int? maxWorkers = nu
             long bytes = 0;
             foreach (RawEntry entry in entries)
             {
-                bool isLink = (entry.Attributes & FileAttributes.ReparsePoint) != 0 && (entry.ReparseTag & NameSurrogate) != 0;
                 if (entry.IsDirectory)
                 {
                     var child = new DirectoryNode(entry.Name, node) { TouchedUtcTicks = Math.Max(entry.TouchedUtcTicks, entry.LastWriteUtcTicks) };
                     directories.Add(child);
-                    child.Status = isLink ? DirectoryStatus.LinkNotFollowed
-                        : (entry.Attributes & RecallOnOpen) != 0 ? DirectoryStatus.OnlineOnly
+                    child.Status = entry.IsLink ? DirectoryStatus.LinkNotFollowed
+                        : entry.IsOnlineOnly ? DirectoryStatus.OnlineOnly
                         : DirectoryStatus.Pending;
                     continue;
                 }
 
                 FileTraits traits = FileTraits.None;
-                if (isLink)
+                if (entry.IsLink)
                 {
                     traits |= FileTraits.Link;
                 }
 
-                if ((entry.Attributes & (RecallOnDataAccess | RecallOnOpen | FileAttributes.Offline)) != 0)
+                if (entry.IsOnlineOnly)
                 {
                     traits |= FileTraits.OnlineOnly;
                 }

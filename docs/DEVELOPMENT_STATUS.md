@@ -2,7 +2,7 @@
 
 For whoever picks this up next. Update it when you stop.
 
-**Version:** 0.1.0-alpha.5, with app lists. Nothing is half finished.
+**Version:** 0.1.0-alpha.6, with Git repositories and package caches. Nothing is half finished.
 
 ## Done
 
@@ -12,14 +12,13 @@ The app, action pipeline, storage tools, findings, explanations, history, demo, 
 
 Do these one at a time and in this order. A feature is finished when it is merged with green checks, this file is up to date, and a small alpha release is out. The [roadmap](ROADMAP.md) says more about each.
 
-1. More developer tools: Git repositories with unpushed work, and package caches next to the projects that use them.
-2. Debloating: remove unwanted preinstalled apps, with explanations and a way to get them back.
-3. Windows settings: taskbar, File Explorer, privacy, notifications and power, with undo.
-4. "What changed?": a timeline that links new apps, updates and settings to slowdowns or crashes.
-5. Gaming: frame rates, stutter and what limits performance, measured before and after.
-6. Profiles: gaming, work, battery and quiet modes that switch back cleanly.
-7. Networking and maintenance: connection troubleshooting, drivers and system file checks.
-8. Version 1.0: fix what testers find, and add a signed installer if a certificate is paid for.
+1. Debloating: remove unwanted preinstalled apps, with explanations and a way to get them back.
+2. Windows settings: taskbar, File Explorer, privacy, notifications and power, with undo.
+3. "What changed?": a timeline that links new apps, updates and settings to slowdowns or crashes.
+4. Gaming: frame rates, stutter and what limits performance, measured before and after.
+5. Profiles: gaming, work, battery and quiet modes that switch back cleanly.
+6. Networking and maintenance: connection troubleshooting, drivers and system file checks.
+7. Version 1.0: fix what testers find, and add a signed installer if a certificate is paid for.
 
 ## Good to know
 
@@ -33,6 +32,8 @@ Do these one at a time and in this order. A feature is finished when it is merge
 - `SystemLens.Bench -- --updates` checks for updates on a real PC and prints counts only. Run it after touching packaging. WinGet needs `Microsoft.Management.Deployment.winmd` beside the program, and nothing else fails when that file is missing.
 - `AppListFile` reads and writes the format of `winget export`. WinGet refuses a file whose `$schema` is not exactly the address it knows. [ADR 5](adr/0005-app-lists-use-the-winget-format.md) says what is ignored on purpose.
 - `SystemLens.Bench -- --lists [file]` makes a list of the real PC in memory, compares it and prints counts only.
+- Repositories are read without Git, as [ADR 6](adr/0006-read-git-repositories-as-files.md) explains. Reach every file through `PlainFiles`, and return an unknown `Tally` with a reason where something cannot be read. Git 3.0 plans to use "reftable" for new repositories, which is unknown today, so reading it will become useful.
+- After changing the reader, run its tests with a few values of `SYSTEMLENS_TEST_SEED`. `SystemLens.Bench -- --repositories [folder]` reads the real repositories and caches of a PC and prints counts only.
 - `MoveStep` covers both moving and renaming. `MoveStepHandler` moves within a drive, and `DriveCopy` does the copy, compare and remove for another one. Tests on a PC with one drive pass `isOtherDrive` to take that path.
 - `DriveCopy` flushes every file before its original may go. That costs about 3 milliseconds a file and is why many small files are slow.
 - A new kind of step makes history unreadable for older versions, as "move" did for alpha.3. Say so in the release notes.

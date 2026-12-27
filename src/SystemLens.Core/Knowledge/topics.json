@@ -338,7 +338,27 @@
       "options": ["Start with projects that have not changed for months.", "Check that you can still get the packages. Old or private ones may no longer be available.", "Leave virtual disks alone and clean up inside Docker or Linux. They hold original data."],
       "technical": "SystemLens goes by evidence beside the folder: package.json for node_modules, a project file for bin and obj, Cargo.toml or pom.xml for target, build.gradle for build, and pyvenv.cfg inside a Python environment. It skips installed programs, AppData and folders that start with a dot, except Python environments. It does not check whether you put files of your own in there.",
       "sources": [{ "title": "How to manage WSL disk space", "url": "https://learn.microsoft.com/windows/wsl/disk-space" }, { "title": "dotnet clean", "url": "https://learn.microsoft.com/dotnet/core/tools/dotnet-clean" }],
-      "related": ["caches", "recycle-bin", "wsl-memory"]
+      "related": ["package-caches", "git-repositories", "recycle-bin", "wsl-memory"]
+    },
+    {
+      "id": "git-repositories",
+      "title": "Work that is only in a Git repository here",
+      "summary": "Git keeps the history of a project in the project's own folder. Work reaches another computer only when you commit it and push it to a remote, so anything before that step goes when the folder or the drive goes.",
+      "normal": "Changes that are not committed are part of everyday work. It is worth a look when a project you have not touched for months still holds some, or when it has no remote at all.",
+      "options": ["Commit and push what you want to keep, with Git or the editor you normally use.", "Turn a stash into a branch if you still need it. Pushing never includes stashes.", "Add a remote, or include the folder in your backup, when a project has none.", "Look at the ignored files of a project before you delete it. Settings and keys are often among them, and Git keeps no copy."],
+      "technical": "SystemLens reads the files in .git itself and never starts Git, because the settings of a repository can name programs that Git would run. It does not contact a server. Commits count as not pushed when no remote-tracking branch contains them, so the answer is as old as your last fetch or push. If someone deleted your branch on the server since then, Git does not know that yet. Files are compared by size and date first, and by content when those differ. Files that Git ignores, differences in line endings alone, commits that only a tag can reach, and repositories without working files are not counted.",
+      "sources": [{ "title": "git-status", "url": "https://git-scm.com/docs/git-status" }, { "title": "Security in the Git manual", "url": "https://git-scm.com/docs/git#_security" }, { "title": "git-stash", "url": "https://git-scm.com/docs/git-stash" }],
+      "related": ["developer-storage", "package-caches", "online-only"]
+    },
+    {
+      "id": "package-caches",
+      "title": "Package caches",
+      "summary": "Package managers such as npm, pip and NuGet keep what they download in one place for all your projects. The next project that needs the same package then gets it from there.",
+      "normal": "Several gigabytes are common on a PC used for programming. A cache grows again as you work, so clearing it helps most when you have stopped using a tool.",
+      "options": ["Clear a cache with the command of its own tool. SystemLens shows it.", "Keep it if you work without the internet, because installing packages may then depend on it.", "Take care with NuGet and Maven. Projects use those folders directly, and Maven's can hold packages you made yourself."],
+      "technical": "SystemLens looks in the usual place of each cache, or where a variable such as NUGET_PACKAGES or CARGO_HOME points. It does not read the settings files of the tools, so a cache that one of those has moved is shown as not found. A project counts as using a cache when the scan found one of the tool's own files in it, such as package-lock.json, requirements.txt or a .csproj file. pnpm, uv and Bun can give one file several names, so a cache and a project may share the same space on the disk.",
+      "sources": [{ "title": "Managing the NuGet global packages, cache and temp folders", "url": "https://learn.microsoft.com/nuget/consume-packages/managing-the-global-packages-and-cache-folders" }],
+      "related": ["caches", "developer-storage"]
     },
     {
       "id": "app-updates",

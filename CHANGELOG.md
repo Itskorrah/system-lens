@@ -4,6 +4,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.0-alpha.6] - 2026-12-28
+
+### Added
+
+- Git repositories, a new view in the Developer tab of Storage. It shows which repositories hold changes that are not committed, commits that are not pushed, stashes, or have no remote at all, and says what would be lost with the folder or the drive. SystemLens only reads, never starts Git and never contacts a server. What it cannot read is shown as unknown.
+- Package caches, another new view there. It shows how large the npm, pip, NuGet and similar caches are, which projects in the scan use them, what happens without them, and how to clear each with its own tool.
+- Clean-up guidance for the caches of pnpm, Yarn, Bun, uv, Cargo, Gradle, Maven and Go.
+- Explanations of work that is only in a repository here, and of package caches.
+
 ## [0.1.0-alpha.5] - 2026-12-27
 
 ### Added

@@ -29,9 +29,19 @@ One failure does not stop the other steps, and the summary never hides it. Stopp
 - **Duplicates.** One copy must always stay. Both files are read in full and compared again just before the move.
 - **Errors.** If a step reports an error, SystemLens looks at the target again before it says that nothing changed.
 
+## Repositories are not trusted
+
+A scan can find a repository that came from anywhere. The Git repositories view only reads, and there is no step that commits, pushes, fetches or cleans.
+
+- **Nothing in a repository is run.** SystemLens reads the files in `.git` itself and never starts Git or another program. Hooks, filters, `core.fsmonitor`, credential helpers and included settings files are not used. [ADR 6](adr/0006-read-git-repositories-as-files.md) gives the reasons.
+- **No contact with a server.** A remote address is shown by its host name only. It is never opened, and a password in it is never shown. A path that would lead to another computer is not followed.
+- **No way out of the folder.** Links and online-only files are not opened, and names in the index are only compared with a folder listing.
+- **Limits.** Sizes, counts and depth are limited, one by one and in total, and one repository may take at most 60 seconds.
+- **Unknown stays unknown.** What is damaged, too large or in a format that SystemLens does not read is shown as unknown with the reason, and never as safe.
+
 ## Privacy
 
-SystemLens reads names, sizes and states. It opens files in four cases: when you ask it to find duplicates, when you move something to another drive, when you open an app list, and to read the publisher name from the programs that start with Windows. It does not read serial numbers, network addresses, window titles or web history. It uses the internet for one thing, finding and installing apps and updates, and only after you press the button for it. WinGet then downloads its catalogue from Microsoft. What you type is searched in that copy on your PC. Details come from Microsoft for apps that have an update and for a new app you select, and for each app on an opened list that is not here yet, so Microsoft can see which of those details your PC asked for. Installers come from the address their publisher gave. Links to websites and Windows Settings open in your browser or in Settings, and only when you click them.
+SystemLens reads names, sizes and states. It opens files in five cases: when you ask it to find duplicates, when you move something to another drive, when you open an app list, when you open the Git repositories view, and to read the publisher name from the programs that start with Windows. For Git repositories it reads the files in `.git`, the lists of files to ignore, and files whose size or date changed, to see if their content did. Nothing of that is saved. It does not read serial numbers, network addresses, window titles or web history. It uses the internet for one thing, finding and installing apps and updates, and only after you press the button for it. WinGet then downloads its catalogue from Microsoft. What you type is searched in that copy on your PC. Details come from Microsoft for apps that have an update and for a new app you select, and for each app on an opened list that is not here yet, so Microsoft can see which of those details your PC asked for. Installers come from the address their publisher gave. Links to websites and Windows Settings open in your browser or in Settings, and only when you click them.
 
 A saved app list holds package names and the date. It shows which apps you use, so share it with that in mind.
 
@@ -44,8 +54,10 @@ A saved app list holds package names and the date. It shows which apps you use, 
 - WinGet decides which catalogue entry an installed app belongs to. If it misses one, an app on a list can be offered although it is already here.
 - An app that does not tell Windows where it is installed cannot be recognised, so moving its folder is not refused.
 - Between the last check and the move there is a very short time in which another program could swap the target. The move uses the reviewed path, not a locked file.
+- "Not pushed" is compared with the last time Git spoke to the server. If someone deleted a branch there since then, SystemLens cannot know.
+- Files that Git ignores, and commits that only a tag or Git's own log can reach, are not counted as work that would be lost. Bare repositories are not listed.
 - Software running as the same user can edit the history database. SystemLens does not defend against that. When restoring, it still checks paths and refuses to overwrite.
 
 ## How it is tested
 
-Core tests cover changed plans, changed targets, refusals, failures, cancellation, crashes and undo with fake handlers. Moves and renames are tested with real files that each test makes in its own temporary folder. Tests that use the real Recycle Bin, a second drive or the real registry run only on GitHub's disposable machines. They have never been run on a developer's PC. [Testing](TESTING.md) has the details.
+Core tests cover changed plans, changed targets, refusals, failures, cancellation, crashes and undo with fake handlers. Moves and renames are tested with real files that each test makes in its own temporary folder. Repositories are tested the same way: real Git makes them, and the answers must match its own. Hostile ones name programs in every setting that can, and the test checks that none of them ran. Tests that use the real Recycle Bin, a second drive or the real registry run only on GitHub's disposable machines. They have never been run on a developer's PC. [Testing](TESTING.md) has the details.

@@ -13,6 +13,8 @@ namespace SystemLens.App.ViewModels;
 
 public enum StorageTab { Map, Largest, Duplicates, Developer, Cleanup }
 
+public enum DeveloperView { Folders, Repositories, Caches }
+
 public enum StoragePhase { Choose, Scanning, Ready }
 
 public sealed record StorageItem(string Name, string FullPath, bool IsFolder, bool CanOpen, string Size, double Share, string Note, string Change, long Bytes)
@@ -97,8 +99,16 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
     [ObservableProperty]
     public partial string DeveloperNote { get; private set; } = "";
 
-    /// <summary>A virtual disk holds original data, so the Developer view never offers to move one.</summary>
-    public bool CanRecycleSelection => Tab != StorageTab.Developer || DeveloperSelection.All(r => r.Item.CanBeMadeAgain);
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanRecycleSelection))]
+    public partial DeveloperView DeveloperView { get; set; }
+
+    public RepositoriesViewModel Repositories => field ??= new(services.Repositories, SelectInDeveloper);
+
+    public PackageCachesViewModel Caches => field ??= new(services, SelectInDeveloper);
+
+    /// <summary>A virtual disk and a repository hold original data, and each tool clears its own cache. The Developer view never offers to move those.</summary>
+    public bool CanRecycleSelection => Tab != StorageTab.Developer || (DeveloperView == DeveloperView.Folders && DeveloperSelection.All(r => r.Item.CanBeMadeAgain));
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsChooser), nameof(ShowsResults), nameof(Subtitle))]
@@ -296,6 +306,41 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
     {
         Selection = [.. value.Select(r => (r.FullPath, r.Item.CanBeMadeAgain, r.Bytes))];
         DeveloperNote = string.Join("\n", value.Select(r => r.Item.Kind).Distinct().Select(DeveloperStorage.Explain));
+    }
+
+    partial void OnDeveloperViewChanged(DeveloperView value)
+    {
+        DeveloperSelection = [];
+        SelectInDeveloper();
+        ShowDeveloperView();
+    }
+
+    /// <summary>The bar at the bottom acts on what the view in front has selected.</summary>
+    private void SelectInDeveloper()
+    {
+        if (Tab == StorageTab.Developer)
+        {
+            Selection = DeveloperView switch
+            {
+                DeveloperView.Repositories when Repositories.Current is { } row => [(row.FullPath, true, Scan?.Root.Find(row.FullPath)?.AllocatedBytes ?? 0)],
+                DeveloperView.Caches when Caches.Current is { Cache: { IsFound: true, Folders: [var folder, ..] } cache } => [(folder, true, cache.Bytes ?? 0)],
+                _ => [],
+            };
+        }
+    }
+
+    /// <summary>Repositories and caches are read when someone asks for them, because that opens files a scan leaves closed.</summary>
+    private void ShowDeveloperView()
+    {
+        if (Tab == StorageTab.Developer && Phase == StoragePhase.Ready)
+        {
+            _ = DeveloperView switch
+            {
+                DeveloperView.Repositories => Repositories.ShowAsync(),
+                DeveloperView.Caches => Caches.ShowAsync(),
+                _ => Task.CompletedTask,
+            };
+        }
     }
 
     protected override void OnShown()
@@ -565,6 +610,9 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
     {
         Selection = [];
         DeveloperSelection = [];
+        Repositories.Current = null;
+        Caches.Current = null;
+        ShowDeveloperView();
         if (value == StorageTab.Cleanup && CleanupRows.Count == 0)
         {
             _ = MeasureCleanupAsync();
@@ -684,7 +732,10 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
         ScanNotes = string.Join(" ", notes);
         ShowTotals(result);
         Open(result.Root);
+        Repositories.Use(result.Root);
+        Caches.Use(result.Root);
         Phase = StoragePhase.Ready;
+        ShowDeveloperView();
     }
 
     private static string Summarise(ScanResult result) => $"{Format.Bytes(result.Root.AllocatedBytes)} in {Format.Plural(result.Root.FileCount, "file", "files")}";

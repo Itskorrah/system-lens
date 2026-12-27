@@ -255,6 +255,33 @@
     </Setter>
   </Style>
 
+  <!-- A choice below the tabs of a page. It is filled where the tabs are underlined, so the two levels do not look the same. -->
+  <Style x:Key="ViewChoice" TargetType="RadioButton">
+    <Setter Property="Foreground" Value="{DynamicResource InkMuted}" />
+    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+    <Setter Property="Margin" Value="0,0,4,0" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RadioButton">
+          <Border x:Name="Frame" Background="Transparent" CornerRadius="3" Padding="10,4,10,5">
+            <ContentPresenter TextElement.Foreground="{TemplateBinding Foreground}">
+              <ContentPresenter.Resources>
+                <Style TargetType="TextBlock"><Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /></Style>
+              </ContentPresenter.Resources>
+            </ContentPresenter>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource Ink}" /></Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+              <Setter TargetName="Frame" Property="Background" Value="{DynamicResource AccentSoft}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <Style TargetType="ListBox">
     <!-- The stock template turns white when disabled, which happens behind every dialog. -->
     <Setter Property="Template">
@@ -367,6 +394,13 @@
   </Style>
   <Style x:Key="CellMuted" TargetType="TextBlock" BasedOn="{StaticResource CellText}">
     <Setter Property="Foreground" Value="{DynamicResource InkMuted}" />
+  </Style>
+  <!-- Counts of things to look at. "None" steps back so that the others stand out. -->
+  <Style x:Key="CellFound" TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+    <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+    <Style.Triggers>
+      <Trigger Property="Text" Value="None"><Setter Property="Foreground" Value="{DynamicResource InkFaint}" /></Trigger>
+    </Style.Triggers>
   </Style>
   <Style x:Key="CellNumber" TargetType="TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource Ink}" />

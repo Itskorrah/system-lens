@@ -33,7 +33,9 @@ A dotted underline means "this can be explained". It looks and works the same ev
 - Navigation on the left, content in the middle, explanation on the right. Below 1060 pixels the explanation covers the page instead of squeezing it.
 - Group with space and hairlines. No cards inside cards.
 - Page margin is 28 left and 24 right. Everything aligns to the left edge of the title.
+- Tabs of a page are underlined. A choice inside a tab uses `ViewChoice`, which is filled, so the two levels do not look the same.
 - Tables for things people compare. Rows are 30 pixels high.
+- In a column of counts, use `CellFound`. "None" steps back so that the rest stands out. "Unknown" does not step back.
 - One filled button per view, for the main action.
 
 ## Behaviour
@@ -43,6 +45,7 @@ A dotted underline means "this can be explained". It looks and works the same ev
 - Everything works from the keyboard: Ctrl+K searches, Ctrl+1 to Ctrl+7 change page, Escape closes the top layer and returns to where you were.
 - In a table, the arrow keys move, Tab leaves, and Space or Enter presses the one button or box in a row. Up from the first row reaches the headings, where Space sorts. `TableKeys` does this for every table.
 - When a table is too narrow, hide its least useful columns with `TableKeys.HideWhenNarrow`. Do not let values shrink to dots.
+- When a selection shows an explanation below a table, use `TableKeys.KeepSelectionInView`, so the row stays visible as the table gets shorter.
 - No decorative animation.
 
 ## Words

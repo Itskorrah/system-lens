@@ -2,8 +2,10 @@
 // Prints totals only, never names or paths, so results can be shared.
 // "--updates" times the check for app updates instead, and "--find words" a search for new apps. Both use the internet, as they do in the app.
 // "--lists" makes an app list of this PC and compares it, together with any list files that follow.
+// "--repositories [folder]" reads the Git repositories and package caches that a scan finds, and prints counts only.
 using System.Diagnostics;
 using SystemLens.Core.Apps;
+using SystemLens.Core.Repositories;
 using SystemLens.Core.Storage;
 using SystemLens.Windows.Apps;
 using SystemLens.Windows.Storage;
@@ -58,6 +60,30 @@ if (args is ["--lists", .. var files])
         Console.WriteLine($"{name}: {list.PackageIds.Count} apps, {list.FromElsewhere.Count} from elsewhere, {list.Unreadable} unreadable. " + string.Join(", ", listed.GroupBy(a => a.State).Select(g => $"{g.Count()} {g.Key}")) + $", {Stopwatch.GetElapsedTime(start).TotalSeconds:N1} s");
     }
 
+    return;
+}
+
+if (args is ["--repositories", .. var places])
+{
+    var directories = new WindowsDirectoryReader();
+    DirectoryNode scanned = new StorageScanner(directories).Scan(places is [var place, ..] ? place : Path.GetPathRoot(Environment.SystemDirectory)!, null, CancellationToken.None).Root;
+    long start = Stopwatch.GetTimestamp();
+    IReadOnlyList<string> found = RepositoryFinder.Find(scanned);
+    Console.WriteLine($"{found.Count} repositories, found in {Stopwatch.GetElapsedTime(start).TotalMilliseconds:N0} ms");
+    var reader = new RepositoryReader(directories, new SharedFileContent(), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+    var states = new List<RepositoryState>();
+    var took = new List<double>();
+    foreach (string repository in found)
+    {
+        start = Stopwatch.GetTimestamp();
+        states.Add(reader.Read(repository, CancellationToken.None));
+        took.Add(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+    }
+
+    Console.WriteLine($"{states.Count(s => s.HasWorkOnlyHere)} hold work that is only here, {states.Count(s => s.HasNoRemote)} have no remote, {states.Count(s => s.HasUnknown)} could not be read in full. {took.Sum():N0} ms in all, slowest {took.DefaultIfEmpty().Max():N0} ms");
+    start = Stopwatch.GetTimestamp();
+    IReadOnlyList<PackageCache> caches = PackageCaches.Find(CleanupCatalog.Load(), new StorageScanner(directories), KnownFolders.ForCatalog(), scanned, CancellationToken.None);
+    Console.WriteLine($"package caches in {Stopwatch.GetElapsedTime(start).TotalSeconds:N1} s: " + string.Join(", ", caches.Select(c => $"{c.Location.Id} {(c.Bytes is { } bytes ? $"{bytes / 1e9:N1} GB" : c.IsFound ? "unknown" : "not found")} for {c.Projects.Count} projects")));
     return;
 }
 

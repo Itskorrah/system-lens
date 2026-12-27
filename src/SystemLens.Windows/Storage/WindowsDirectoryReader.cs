@@ -134,13 +134,13 @@ public static class KnownFolders
     public static IReadOnlyDictionary<string, string> ForCatalog()
     {
         string windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
-        return new Dictionary<string, string>
+        return PackageCaches.WithToolFolders(new Dictionary<string, string>
         {
             ["LocalAppData"] = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             ["UserProfile"] = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             ["Windows"] = windows,
             ["SystemDrive"] = windows.Length >= 2 ? windows[..2] : "",
-        };
+        }, Environment.GetEnvironmentVariable);
     }
 
     /// <summary>Folders that Windows or a profile depends on. Each may not be moved, while what is inside may.</summary>

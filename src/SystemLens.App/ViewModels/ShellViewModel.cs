@@ -249,6 +249,15 @@ public sealed partial class SearchViewModel : ObservableObject
         });
         StorageView(StorageTab.Largest, "Largest files", "big space");
         StorageView(StorageTab.Duplicates, "Duplicate files", "copies same");
+        void DeveloperPart(DeveloperView view, string title, string keywords) => Add(title, "Storage, after a scan", "\uEDA2", keywords, () =>
+        {
+            shell.SelectedPage = shell.Storage;
+            shell.Storage.Tab = StorageTab.Developer;
+            shell.Storage.DeveloperView = view;
+        });
+        DeveloperPart(DeveloperView.Folders, "Project folders", "developer node_modules bin obj docker wsl build");
+        DeveloperPart(DeveloperView.Repositories, "Git repositories", "developer unpushed uncommitted commit push stash source code");
+        DeveloperPart(DeveloperView.Caches, "Package caches", "developer npm pip nuget cargo gradle yarn pnpm maven go uv bun");
         StorageView(StorageTab.Cleanup, "Clean up", "temp temporary cache junk free space delete");
 
         AppsViewModel apps = shell.Pages.OfType<AppsViewModel>().Single();

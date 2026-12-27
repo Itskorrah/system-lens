@@ -429,6 +429,61 @@ public class FlowTests
     });
 
     [Fact]
+    public Task Repositories_are_read_on_request_and_never_offered_for_removal() => Ui.WithDemo(async (shell, _) =>
+    {
+        StorageViewModel storage = shell.Storage;
+        await storage.StartScanAsync(@"C:\");
+        storage.Tab = StorageTab.Developer;
+        Assert.Empty(storage.Repositories.Rows); // Not before someone asks.
+        storage.DeveloperView = DeveloperView.Repositories;
+        await Ui.Until(() => storage.Repositories.Rows.Count > 0 && !storage.Repositories.IsReading);
+        RepositoriesViewModel repositories = storage.Repositories;
+        Assert.Equal(["ml-notes", "inventory", "recipes", "shop-app", "trip-planner", "old-portfolio"], repositories.Rows.Select(r => r.Name));
+        Assert.StartsWith("4 of 6 repositories hold work that is only on this PC. 1 more could not be read in full.", repositories.Status);
+        Assert.Equal(("All 41 commits", "None"), (repositories.Rows[0].Unpushed, repositories.Rows[0].Remote));
+        Assert.Equal("Unknown", repositories.Rows[4].Uncommitted);
+
+        repositories.Current = repositories.Rows[0];
+        Assert.Contains("the whole history of 41 commits", repositories.Details);
+        Assert.Equal(repositories.Rows[0].FullPath, Assert.Single(storage.Selection).Path);
+        Assert.False(storage.CanRecycleSelection || storage.CanMoveSelection || storage.CanRenameSelection);
+        await storage.RecycleSelectionAsync();
+        Assert.Null(shell.Dialog);
+
+        // Checking again keeps the selected row. A new scan forgets the answers and asks again.
+        await repositories.CheckAsync();
+        Assert.Equal("ml-notes", repositories.Current?.Name);
+        await storage.StartScanAsync(@"D:\");
+        await Ui.Until(() => repositories.Status.StartsWith("No Git repositories", StringComparison.Ordinal));
+        Assert.Empty(repositories.Rows);
+        Assert.Empty(storage.Selection);
+        storage.Tab = StorageTab.Map;
+        Assert.True(storage.CanRecycleSelection);
+    });
+
+    [Fact]
+    public Task Package_caches_show_their_projects_and_leave_clearing_to_the_tool() => Ui.WithDemo(async (shell, _) =>
+    {
+        StorageViewModel storage = shell.Storage;
+        await storage.StartScanAsync(@"C:\");
+        storage.Tab = StorageTab.Developer;
+        storage.DeveloperView = DeveloperView.Caches;
+        await Ui.Until(() => storage.Caches.Rows.Count > 0 && !storage.Caches.IsReading);
+        PackageCacheRow npm = storage.Caches.Rows.Single(r => r.Title == "npm download cache");
+        Assert.Equal("old-portfolio, shop-app", npm.UsedBy);
+        Assert.Equal("Not found", storage.Caches.Rows.Single(r => r.Title == "pnpm store").Size);
+        storage.Caches.Current = npm;
+        Assert.Contains("npm cache clean", storage.Caches.Details);
+        Assert.Single(storage.Selection);
+        await storage.RecycleSelectionAsync();
+        Assert.Null(shell.Dialog);
+
+        // Something selected in one view is never acted on from another.
+        storage.DeveloperView = DeveloperView.Folders;
+        Assert.Empty(storage.Selection);
+    });
+
+    [Fact]
     public Task Totals_follow_a_move_and_an_undo_marks_the_scan() => Ui.WithDemo(async (shell, _) =>
     {
         await shell.Storage.StartScanAsync(@"C:\");

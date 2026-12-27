@@ -172,6 +172,6 @@ public partial class KnowledgeTests
         Assert.Null(_knowledge.ForProcess("svchost"));
     }
 
-    [GeneratedRegex(@"^https://(learn|support|devblogs)\.microsoft\.com/")]
+    [GeneratedRegex(@"^https://((learn|support|devblogs)\.microsoft\.com|git-scm\.com/docs)/")]
     private static partial Regex OfficialSource();
 }

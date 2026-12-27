@@ -25,6 +25,9 @@ public sealed record CleanupLocation
     public int MinimumAgeDays { get; init; }
     public string? Guidance { get; init; }
     public string? SettingsUri { get; init; }
+
+    /// <summary>For a package cache, the files that show a project uses it: a name, an ending such as "*.csproj", or a name in a folder of the project.</summary>
+    public IReadOnlyList<string> ProjectFiles { get; init; } = [];
 }
 
 public sealed record CleanupItem(string Path, bool IsDirectory, long Bytes, long FileCount, DateTimeOffset LastTouched);
