@@ -33,7 +33,10 @@ jobs:
       - name: Test, including the tests that change a real system
         env:
           SYSTEMLENS_DISPOSABLE_MACHINE: 1
-        run: dotnet test --no-build -c Release --logger "console;verbosity=normal"
+        run: dotnet test --no-build -c Release --logger "console;verbosity=normal" --logger trx --results-directory results
+      - if: failure()
+        shell: pwsh
+        run: ./tools/report-test-failures.ps1 -Results results
 
   format:
     name: Format
