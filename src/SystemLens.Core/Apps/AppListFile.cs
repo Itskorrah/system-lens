@@ -148,8 +148,8 @@ public static class AppListFile
             }
         }
 
-        return entries == 0
-            ? throw new InvalidDataException("This app list is empty.")
+        return entries == 0 ? throw new InvalidDataException("This app list is empty.")
+            : entries == unreadable ? throw new InvalidDataException("Nothing in this app list has a valid package name.")
             : new AppList([.. ours.Distinct(StringComparer.OrdinalIgnoreCase)], [.. others.Distinct(StringComparer.OrdinalIgnoreCase)], unreadable);
     }
 

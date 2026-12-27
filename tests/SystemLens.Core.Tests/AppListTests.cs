@@ -74,8 +74,8 @@ public class AppListTests
     public void Package_ids_follow_the_rules_of_the_catalogue(string id, bool expected)
     {
         Assert.Equal(expected, AppListFile.IsPackageId(id));
-        AppList list = Read(File(Entry(id)));
-        Assert.Equal(expected ? (1, 0) : (0, 1), (list.PackageIds.Count, list.Unreadable));
+        AppList list = Read(File(Entry(id) + "," + Entry("Other.App")));
+        Assert.Equal(expected ? (2, 0) : (1, 1), (list.PackageIds.Count, list.Unreadable));
     }
 
     [Fact]
@@ -111,6 +111,7 @@ public class AppListTests
         Assert.All(notLists, text => Assert.Contains("not an app list", Refusal(text)));
         Assert.Contains("version of the format", Refusal(File(Entry("Git.Git"), schema: "https://aka.ms/winget-packages.schema.9.0.json")));
         Assert.Contains("empty", Refusal(File("")));
+        Assert.Contains("valid package name", Refusal(File(Entry("not an id") + ", {}")));
         Assert.Contains("more than", Refusal(File(string.Join(',', Enumerable.Range(0, AppListFile.MostApps + 1).Select(i => Entry("A.B" + i))))));
         Assert.Contains("too large", Refusal(File(Entry("Git.Git")) + new string(' ', AppListFile.MostBytes)));
         Assert.Single(Read("\uFEFF" + File(Entry("Git.Git"))).PackageIds);
