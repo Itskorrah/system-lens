@@ -21,6 +21,7 @@ public partial class StoragePage : UserControl
         InitializeComponent();
         TableKeys.HideWhenNarrow(LargestTable, 640, KindColumn);
         TableKeys.HideWhenNarrow(DeveloperTable, 760, DeveloperPath);
+        SizeChanged += (_, _) => PlaceSelectionButtons();
         Loaded += (_, _) =>
         {
             Model.PropertyChanged += OnModelChanged;
@@ -48,6 +49,14 @@ public partial class StoragePage : UserControl
             LargestTable.UnselectAll();
             DeveloperTable.UnselectAll();
         }
+    }
+
+    /// <summary>In a narrow window the buttons go below the path, which would otherwise be cut off.</summary>
+    private void PlaceSelectionButtons()
+    {
+        bool narrow = ActualWidth < 820;
+        DockPanel.SetDock(SelectionButtons, narrow ? Dock.Bottom : Dock.Right);
+        SelectionButtons.Margin = narrow ? new Thickness(0, 8, 0, 0) : new Thickness(16, 0, 0, 0);
     }
 
     /// <summary>There is nothing to compare with until a second scan.</summary>

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
+using SystemLens.Core.Actions;
 using SystemLens.Core.Machine;
 using Windows.ApplicationModel;
 using Windows.Management.Deployment;
@@ -20,6 +21,16 @@ public static class InstalledAppsReader
         ReadUninstall(Registry.CurrentUser, UninstallKey, apps);
         ReadStore(apps);
         return [.. apps.Values.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)];
+    }
+
+    /// <summary>Only where desktop apps are. Store apps live in folders that Windows protects itself.</summary>
+    public static IReadOnlyList<AppFolder> ReadFolders()
+    {
+        var apps = new Dictionary<string, InstalledApp>(StringComparer.OrdinalIgnoreCase);
+        ReadUninstall(Registry.LocalMachine, UninstallKey, apps);
+        ReadUninstall(Registry.LocalMachine, UninstallKey32, apps);
+        ReadUninstall(Registry.CurrentUser, UninstallKey, apps);
+        return [.. apps.Values.Where(a => a.InstallLocation is not null).Select(a => new AppFolder(a.Name, a.InstallLocation!))];
     }
 
     private static void ReadUninstall(RegistryKey hive, string path, Dictionary<string, InstalledApp> apps)

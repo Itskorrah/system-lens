@@ -74,7 +74,7 @@ public sealed class PathGuard
             : null;
     }
 
-    private static bool IsSameOrInside(string path, string folder) =>
+    internal static bool IsSameOrInside(string path, string folder) =>
         path.Equals(folder, StringComparison.OrdinalIgnoreCase)
         || path.StartsWith(folder.EndsWith('\\') ? folder : folder + '\\', StringComparison.OrdinalIgnoreCase);
 

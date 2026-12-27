@@ -70,5 +70,5 @@ public sealed class InstallStepHandler(IAppSource source) : IStepHandler
         return new StepOutcome(null, source.Install(install.PackageId, install.Version, activity, cancellation));
     }
 
-    public void Restore(PlanStep step, string restoreData) => throw new NotSupportedException("An installation cannot be undone here.");
+    public void Restore(PlanStep step, string restoreData, IProgress<string> activity, CancellationToken cancellation) => throw new NotSupportedException("An installation cannot be undone here.");
 }

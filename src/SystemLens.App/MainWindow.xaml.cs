@@ -82,7 +82,11 @@ public partial class MainWindow : Window
             {
                 dialog.Cancel();
             }
-            else if (shell.Dialog is null && shell.Explain.IsOpen)
+            else if (shell.Prompt is { } prompt)
+            {
+                prompt.Cancel();
+            }
+            else if (!shell.HasLayer && shell.Explain.IsOpen)
             {
                 shell.Explain.Close();
             }
@@ -93,7 +97,7 @@ public partial class MainWindow : Window
 
             e.Handled = true;
         }
-        else if (shell.Dialog is null && Keyboard.Modifiers == ModifierKeys.Control && e.Key is >= Key.D1 and <= Key.D9 && e.Key - Key.D1 < shell.Pages.Count)
+        else if (!shell.HasLayer && Keyboard.Modifiers == ModifierKeys.Control && e.Key is >= Key.D1 and <= Key.D9 && e.Key - Key.D1 < shell.Pages.Count)
         {
             shell.SelectedPage = shell.Pages[e.Key - Key.D1];
             e.Handled = true;
@@ -129,9 +133,9 @@ public partial class MainWindow : Window
     /// <summary>The page behind an open layer must not take keyboard input.</summary>
     private void OnShellChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ShellViewModel.Dialog))
+        if (e.PropertyName == nameof(ShellViewModel.HasLayer))
         {
-            bool open = ((ShellViewModel)sender!).Dialog is not null;
+            bool open = ((ShellViewModel)sender!).HasLayer;
             if (open)
             {
                 TrackFocus(DialogLayer, true);

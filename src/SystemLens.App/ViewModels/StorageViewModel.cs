@@ -74,6 +74,7 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
     private CancellationTokenSource? _scanWork;
     private CancellationTokenSource? _duplicateWork;
     private Dictionary<string, long> _previousScan = [];
+    private string _lastFolder = "";
 
     public ShellViewModel Shell { get; } = shell;
     public ObservableCollection<StorageItem> Items { get; } = [];
@@ -174,7 +175,7 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
 
     /// <summary>What the list, the map or the largest files table has selected. The bar at the bottom acts on it.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SelectionText), nameof(IsSingleSelection), nameof(CanOpenSelection))]
+    [NotifyPropertyChangedFor(nameof(SelectionText), nameof(IsSingleSelection), nameof(CanOpenSelection), nameof(CanMoveSelection), nameof(CanRenameSelection))]
     public partial IReadOnlyList<(string Path, bool IsFolder, long Bytes)> Selection { get; set; } = [];
 
     public string SelectionText => Selection.Count switch
@@ -185,6 +186,11 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
     };
 
     public bool IsSingleSelection => Selection.Count == 1;
+
+    /// <summary>The Developer view lists folders that tools find by their place, so it offers neither of these.</summary>
+    public bool CanMoveSelection => Tab is StorageTab.Map or StorageTab.Largest && Selection.Count > 0;
+
+    public bool CanRenameSelection => CanMoveSelection && IsSingleSelection;
 
     public bool CanOpenSelection => Tab == StorageTab.Map && Selection is [{ IsFolder: true }];
 
@@ -204,6 +210,81 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
     public Task RecycleSelectionAsync() => Selection.Count == 0 || !CanRecycleSelection ? Task.CompletedTask
         : Tab == StorageTab.Developer ? ReviewDeveloperAsync()
         : ReviewRecycleAsync(Selection);
+
+    [RelayCommand]
+    public void RenameSelection()
+    {
+        if (!CanRenameSelection || Shell.HasLayer)
+        {
+            return;
+        }
+
+        (string path, bool isFolder, long bytes) = Selection[0];
+        string name = Path.GetFileName(path);
+        Task<string?> Accept(string text) =>
+            (text == name ? "It already has this name." : MoveRules.CheckName(text)) is { } problem
+                ? Task.FromResult<string?>(problem)
+                : OpenReviewAsync(() => services.Plans.Rename(new MoveRequest(path, isFolder, bytes), text), _ => "Rename");
+        Shell.Prompt = new PlacePromptViewModel("Rename " + name, "New name", name, Accept, () => Shell.Prompt = null)
+        {
+            SelectedLength = isFolder || Path.GetFileNameWithoutExtension(name).Length == 0 ? name.Length : Path.GetFileNameWithoutExtension(name).Length,
+        };
+    }
+
+    [RelayCommand]
+    public async Task MoveSelectionAsync()
+    {
+        if (!CanMoveSelection || Shell.HasLayer)
+        {
+            return;
+        }
+
+        MoveRequest[] items = [.. Selection.Select(s => new MoveRequest(s.Path, s.IsFolder, s.Bytes))];
+        await LoadVolumesAsync(); // Free space may have changed since the scan.
+        if (Shell.HasLayer)
+        {
+            return;
+        }
+
+        string source = Path.GetPathRoot(items[0].Path)!;
+        Shell.Prompt = new PlacePromptViewModel(
+            items.Length == 1 ? "Move " + Path.GetFileName(items[0].Path) : $"Move {Format.Count(items.Length)} items",
+            "Move to this folder",
+            _lastFolder,
+            async text =>
+            {
+                string folder = text.Trim().Trim('"');
+                string? problem = await OpenReviewAsync(() => services.Plans.Move(folder, items), count => count == 1 ? "Move" : $"Move {Format.Count(count)} items");
+                _lastFolder = problem is null ? folder : _lastFolder;
+                return problem;
+            },
+            () => Shell.Prompt = null)
+        {
+            Hint = @"For example D:\Archive",
+            CanBrowse = !services.IsDemo,
+            Drives = [.. Volumes.Where(v => !v.Root.Equals(source, StringComparison.OrdinalIgnoreCase)).Select(PlacePromptViewModel.Choice)],
+        };
+    }
+
+    /// <summary>Replaces the prompt by the review. When nothing can be done, the reason stays with the text that caused it.</summary>
+    private async Task<string?> OpenReviewAsync(Func<ProposedPlan> propose, Func<int, string> label)
+    {
+        PlacePromptViewModel? asked = Shell.Prompt;
+        ProposedPlan plan = await Task.Run(propose);
+        if (Shell.Prompt != asked)
+        {
+            return null; // The user cancelled in the meantime.
+        }
+
+        if (plan.Plan.Steps.Count == 0 && plan.LeftOut.Select(l => l.Reason).Distinct().ToList() is [var reason])
+        {
+            return reason;
+        }
+
+        Shell.Dialog = new PlanDialogViewModel(services, plan, label(plan.Plan.Steps.Count), OnReviewClosed);
+        Shell.Prompt = null;
+        return null;
+    }
 
     private Task ReviewDeveloperAsync() => ReviewAsync(
         DeveloperSelection.Count == 1 ? $"Move {Path.GetFileName(DeveloperSelection[0].FullPath)} of {DeveloperSelection[0].Owner} to the Recycle Bin" : $"Move {Format.Count(DeveloperSelection.Count)} developer folders to the Recycle Bin",
@@ -523,8 +604,14 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
         }
 
         string[] moved = [.. run.Steps.Where(s => s is { Step: RecycleStep, Result: { Status: StepStatus.Succeeded } or { After.Token: "missing" } }).Select(s => s.Step.Target)];
+        MoveStep[] placed = [.. run.Steps.Where(s => s is { Step: MoveStep, Result.Status: StepStatus.Succeeded }).Select(s => (MoveStep)s.Step)];
         _ = state.RefreshAsync();
-        if (moved.Length == 0)
+        if (Scan is not null && run.Steps.Any(s => s is { Step: MoveStep, Result.Status: StepStatus.Unverified }))
+        {
+            ScanNotes = "A move did not finish cleanly, so this scan may no longer match. Scan again to be sure.";
+        }
+
+        if (moved.Length + placed.Length == 0)
         {
             return;
         }
@@ -537,14 +624,20 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
                 ScanEdits.Remove(scan.Root, path);
             }
 
+            foreach (MoveStep step in placed)
+            {
+                ScanEdits.Move(scan.Root, step.Path, step.Destination);
+            }
+
             // The open folder itself may be what moved.
             Open(scan.Root.Find(current.FullPath) ?? scan.Root);
             ShowTotals(scan);
-            ScanSummary = Summarise(scan) + " left after what you moved";
+            ScanSummary = Summarise(scan) + " after your changes";
             MapVersion++;
         }
 
-        foreach (DuplicateSet set in Duplicates.Where(s => s.Copies.Any(c => moved.Contains(c.FullPath))).ToList())
+        string[] gone = [.. moved, .. placed.Select(s => s.Path)];
+        foreach (DuplicateSet set in Duplicates.Where(s => s.Copies.Any(c => gone.Any(g => c.FullPath.Equals(g, StringComparison.OrdinalIgnoreCase) || c.FullPath.StartsWith(g + '\\', StringComparison.OrdinalIgnoreCase)))).ToList())
         {
             Duplicates.Remove(set);
         }

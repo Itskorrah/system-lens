@@ -73,6 +73,59 @@ public static class ScanEdits
         return true;
     }
 
+    /// <summary>
+    /// Follows a move or rename in an earlier scan. When the new place was not part of the scan, the item only leaves it.
+    /// </summary>
+    public static bool Move(DirectoryNode root, string from, string to)
+    {
+        DirectoryNode? directory = root.Find(from);
+        FileEntry? file = directory is null && root.Find(Path.GetDirectoryName(from)!) is { } holder
+            ? holder.Files.Cast<FileEntry?>().FirstOrDefault(f => f!.Value.Name.Equals(Path.GetFileName(from), StringComparison.OrdinalIgnoreCase))
+            : null;
+        if (!Remove(root, from))
+        {
+            return false;
+        }
+
+        if (root.Find(Path.GetDirectoryName(to)!) is not { Status: DirectoryStatus.Read } target)
+        {
+            return true;
+        }
+
+        if (directory is not null)
+        {
+            DirectoryNode moved = Copy(directory, Path.GetFileName(to), target);
+            target.Directories = [.. target.Directories, moved];
+            Subtract(target, -moved.AllocatedBytes, -moved.LogicalBytes, -moved.FileCount, -moved.UnreadableCount);
+            Array.Sort(target.Directories, static (a, b) => b.AllocatedBytes.CompareTo(a.AllocatedBytes));
+        }
+        else if (file is { } entry)
+        {
+            target.Files = [.. target.Files.Append(entry with { Name = Path.GetFileName(to) }).OrderByDescending(f => f.CountedBytes)];
+            Subtract(target, -entry.CountedBytes, -entry.LogicalBytes, -1, 0);
+        }
+
+        return true;
+    }
+
+    /// <summary>A node knows its name and parent for life, so a moved folder is built again around the same files.</summary>
+    private static DirectoryNode Copy(DirectoryNode node, string name, DirectoryNode parent)
+    {
+        var copy = new DirectoryNode(name, parent)
+        {
+            Files = node.Files,
+            Status = node.Status,
+            Error = node.Error,
+            TouchedUtcTicks = node.TouchedUtcTicks,
+            AllocatedBytes = node.AllocatedBytes,
+            LogicalBytes = node.LogicalBytes,
+            FileCount = node.FileCount,
+            UnreadableCount = node.UnreadableCount,
+        };
+        copy.Directories = [.. node.Directories.Select(d => Copy(d, d.Name, copy))];
+        return copy;
+    }
+
     private static void Subtract(DirectoryNode from, long allocated, long logical, long files, int unreadable)
     {
         for (DirectoryNode? node = from; node is not null; node = node.Parent)

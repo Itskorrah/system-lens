@@ -82,7 +82,7 @@ public sealed class AppServices : IDisposable
         history.Prune(DateTimeOffset.UtcNow);
         var approvals = new RegistryStartupApprovals();
         var apps = new WinGetSource();
-        IStepHandler[] handlers = [new RecycleStepHandler(RecycleStepHandler.CreateGuard()), new StartupStepHandler(approvals), new UpdateStepHandler(apps), new InstallStepHandler(apps)];
+        IStepHandler[] handlers = [new RecycleStepHandler(RecycleStepHandler.CreateGuard()), new MoveStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new StartupStepHandler(approvals), new UpdateStepHandler(apps), new InstallStepHandler(apps)];
         return new AppServices
         {
             IsDemo = false,

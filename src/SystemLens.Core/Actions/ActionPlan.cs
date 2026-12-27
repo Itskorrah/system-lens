@@ -14,6 +14,7 @@ namespace SystemLens.Core.Actions;
 [JsonDerivedType(typeof(StartupStep), "startup")]
 [JsonDerivedType(typeof(UpdateStep), "update")]
 [JsonDerivedType(typeof(InstallStep), "install")]
+[JsonDerivedType(typeof(MoveStep), "move")]
 public abstract record PlanStep
 {
     /// <summary>State seen when the plan was made. If it differs at run time, the step is skipped.</summary>
@@ -45,6 +46,20 @@ public sealed record RecycleStep(string Path, bool IsDirectory, long Bytes) : Pl
     public override string Title => "Move to Recycle Bin";
     public override string Target => Path;
     public override string ProposedState => "In the Recycle Bin";
+}
+
+/// <summary>Gives one item a new place or a new name. A rename is a move within the same folder.</summary>
+public sealed record MoveStep(string Path, string Destination, bool IsDirectory, long Bytes) : PlanStep
+{
+    /// <summary>The destination is on another drive, so the content is copied and compared before the original is removed.</summary>
+    public bool Copies { get; init; }
+
+    [JsonIgnore]
+    public bool IsRename => string.Equals(System.IO.Path.GetDirectoryName(Path), System.IO.Path.GetDirectoryName(Destination), StringComparison.OrdinalIgnoreCase);
+
+    public override string Title => IsRename ? "Rename" : "Move";
+    public override string Target => Path;
+    public override string ProposedState => IsRename ? "Renamed" : "Moved";
 }
 
 public sealed record StartupStep(string Name, Machine.StartupSource Source, bool Enable) : PlanStep

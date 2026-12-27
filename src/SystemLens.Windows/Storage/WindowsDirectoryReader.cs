@@ -113,8 +113,10 @@ public sealed class SharedFileContent : IFileContent
     // Windows attribute bits that .NET does not name. All three mean that reading would fetch the content.
     private const FileAttributes OnlineOnly = FileAttributes.Offline | (FileAttributes)0x0004_0000 | (FileAttributes)0x0040_0000;
 
+    public static bool IsOnlineOnly(FileAttributes attributes) => (attributes & OnlineOnly) != 0;
+
     /// <summary>The scan already skips online-only files, but a file can become one after the scan.</summary>
-    public Stream Open(string path) => (File.GetAttributes(path) & OnlineOnly) != 0
+    public Stream Open(string path) => IsOnlineOnly(File.GetAttributes(path))
         ? throw new IOException("The content is only online, and reading it would download it.")
         : new FileStream(path, new FileStreamOptions
         {

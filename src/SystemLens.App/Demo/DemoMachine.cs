@@ -26,7 +26,7 @@ internal static class DemoMachine
         var disk = new DemoDisk();
         var startup = new DemoStartup();
         var apps = new DemoApps();
-        IStepHandler[] handlers = [new DemoRecycleHandler(disk), new Windows.Actions.StartupStepHandler(startup), new UpdateStepHandler(apps), new InstallStepHandler(apps)];
+        IStepHandler[] handlers = [new DemoRecycleHandler(disk), new DemoMoveHandler(disk), new Windows.Actions.StartupStepHandler(startup), new UpdateStepHandler(apps), new InstallStepHandler(apps)];
         var telemetry = new DemoTelemetry();
         var monitor = new MonitorService(telemetry, history, dispatcher);
         foreach (SystemSample sample in telemetry.Past(150))
@@ -39,7 +39,7 @@ internal static class DemoMachine
         {
             IsDemo = true,
             DataFolder = folder,
-            Machine = new Data(startup, apps),
+            Machine = new Data(disk, startup, apps),
             Directories = disk,
             Content = disk,
             AppSource = apps,
@@ -75,9 +75,9 @@ internal static class DemoMachine
         }
     }
 
-    private sealed class Data(DemoStartup startup, DemoApps apps) : IMachineData
+    private sealed class Data(DemoDisk disk, DemoStartup startup, DemoApps apps) : IMachineData
     {
-        public const long FreeBytes = 368 * GB;
+        public const long FreeBytes = DemoDisk.FreeOnC;
 
         public MachineProfile ReadProfile() => new()
         {
@@ -97,8 +97,8 @@ internal static class DemoMachine
 
         public IReadOnlyList<VolumeInfo> ReadVolumes() =>
         [
-            new VolumeInfo(@"C:\", "", "NTFS", 930 * GB, FreeBytes, true),
-            new VolumeInfo(@"D:\", "Archive", "NTFS", 1863 * GB, 1204 * GB, false),
+            new VolumeInfo(@"C:\", "", "NTFS", 930 * GB, disk.FreeBytes(@"C:\"), true),
+            new VolumeInfo(@"D:\", "Archive", "NTFS", 1863 * GB, disk.FreeBytes(@"D:\"), false),
         ];
 
         public IReadOnlyList<StabilityEvent> ReadStability()
@@ -326,6 +326,69 @@ internal sealed class DemoTelemetry : ITelemetrySource
     }
 }
 
+/// <summary>Follows the same rules as the real one, on the made-up drive.</summary>
+internal sealed class DemoMoveHandler(DemoDisk disk) : IMoveHandler
+{
+    private static readonly AppFolder[] Apps = [new("Star Courier", @"C:\Games\Star Courier")];
+    private readonly PathGuard _guard = new([@"C:\Windows", @"C:\Program Files", @"C:\Program Files (x86)", @"C:\ProgramData", DemoDisk.Profile + @"\AppData"], [DemoDisk.Profile]);
+
+    public Type StepType => typeof(MoveStep);
+    public bool Exists(string path) => disk.Exists(path) || path.Length == 3;
+    public bool IsOtherDrive(string path, string folder) => char.ToUpperInvariant(path[0]) != char.ToUpperInvariant(folder[0]);
+    public long SpaceNeeded(MoveStep step) => step.Bytes;
+    public long FreeBytes(string folder) => disk.FreeBytes(folder);
+    public bool KeepsDetails(string folder) => true;
+
+    public StepState Observe(PlanStep step)
+    {
+        var move = (MoveStep)step;
+        return disk.Exists(move.Path, exact: true) ? new StepState("old", Core.Formatting.Format.Bytes(move.Bytes))
+            : disk.Exists(move.Destination, exact: true) ? new StepState("new", "In the new place")
+            : new StepState("missing", "Not there");
+    }
+
+    public bool IsSatisfied(PlanStep step, StepState state) => state.Token == "new";
+
+    public string? Refuse(PlanStep step)
+    {
+        var move = (MoveStep)step;
+        string folder = Path.GetDirectoryName(move.Destination) ?? "";
+        return MoveRules.Check(move, _guard, Apps)
+            ?? (!Exists(folder) ? "The folder " + folder + " is not there."
+                : !move.Path.Equals(move.Destination, StringComparison.OrdinalIgnoreCase) && Exists(move.Destination) ? "Something with this name is already there."
+                : null);
+    }
+
+    public StepOutcome Execute(PlanStep step, IProgress<string> activity, CancellationToken cancellation)
+    {
+        var move = (MoveStep)step;
+        Work(move, activity, cancellation);
+        disk.Move(move.Path, move.Destination, move.Bytes);
+        return new StepOutcome("demo");
+    }
+
+    public void Restore(PlanStep step, string restoreData, IProgress<string> activity, CancellationToken cancellation)
+    {
+        var move = (MoveStep)step;
+        Work(move, activity, cancellation);
+        disk.Move(move.Destination, move.Path, move.Bytes);
+    }
+
+    private static void Work(MoveStep move, IProgress<string> activity, CancellationToken cancellation)
+    {
+        for (int part = 1; part <= (move.Copies ? 8 : 1); part++)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            if (move.Copies)
+            {
+                activity.Report($"Copying, {Core.Formatting.Format.Bytes(move.Bytes * part / 8)} of {Core.Formatting.Format.Bytes(move.Bytes)}");
+            }
+
+            Thread.Sleep(60);
+        }
+    }
+}
+
 internal sealed class DemoRecycleHandler(DemoDisk disk) : IStepHandler
 {
     private readonly PathGuard _guard = new([@"C:\Windows", @"C:\Program Files", @"C:\Program Files (x86)", @"C:\ProgramData"], [DemoDisk.Profile, DemoDisk.LocalAppData, DemoDisk.LocalAppData + @"\Temp"]);
@@ -346,5 +409,5 @@ internal sealed class DemoRecycleHandler(DemoDisk disk) : IStepHandler
         return new StepOutcome("demo");
     }
 
-    public void Restore(PlanStep step, string restoreData) => disk.Hide(step.Target, false);
+    public void Restore(PlanStep step, string restoreData, IProgress<string> activity, CancellationToken cancellation) => disk.Hide(step.Target, false);
 }
