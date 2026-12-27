@@ -34,9 +34,10 @@ jobs:
         env:
           SYSTEMLENS_DISPOSABLE_MACHINE: 1
         run: dotnet test --no-build -c Release --report-xunit-trx --results-directory results
-      - if: failure()
+      - name: Show results on the run page
+        if: always()
         shell: pwsh
-        run: ./tools/report-test-failures.ps1 -Results results
+        run: ./tools/report-tests.ps1 -Results results
 
   format:
     name: Format
