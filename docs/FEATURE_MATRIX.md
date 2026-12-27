@@ -39,11 +39,13 @@ What each word means:
 | Installing the apps of a list | Partly verified | CI saves a list, opens it, installs one small missing tool for real, and has WinGet import and export the same format. Comparing 40 apps took 6 seconds on one PC. A long list of large apps has not been installed. |
 | Listing preinstalled apps, with what each does and why others are left out | Verified | Read on one real PC, read-only, in 0.6 seconds for 130 packages. The list knows 83 apps and offers 30 of them. Each Store page was checked in December 2026. |
 | Removing preinstalled apps and putting them back | Verified in CI | Real apps on a temporary Windows 11 machine, including an app of which Windows kept no copy. Windows adding an app again by itself, and opening the Microsoft Store, have not been tried. Not run on a personal PC by the developers. |
+| Showing Windows settings, what each does and its default | Verified | 25 settings of the taskbar, File Explorer, privacy, notifications and power. Read on one real PC, read-only. Seven are explained but not read, because they belong to Windows Settings. |
+| Changing Windows settings and undoing it | Verified in CI | 16 settings of the current user. Every choice is made, checked and undone on a temporary Windows 11 machine, also from "not set". Settings under a real employer's or school's management have not been tried, only the policy values themselves. Not run on a personal PC by the developers. |
 | Uninstalling other apps | Planned | Opens Windows Settings. |
 | Crash and shutdown history | Verified | Last 30 days of the Windows event log. |
 | Free space over time | Verified | One reading for each day the app is opened. |
-| Explanations | Verified | 38 topics, checked for sources and valid links between topics. |
+| Explanations | Verified | 39 topics, checked for sources and valid links between topics. |
 | Light and dark themes, scaling, keyboard | Partly verified | Contrast, names and table keys are tested. A screen reader has not been tried. |
-| Windows settings, gaming, profiles | Planned | See the [roadmap](ROADMAP.md). |
+| Gaming, profiles | Planned | See the [roadmap](ROADMAP.md). |
 
 Supported systems: 64-bit Windows 11, and Windows 10 version 2004 or later. Development and checks so far used Windows 11. Windows 10 and Arm are untested.

@@ -8,11 +8,13 @@ using SystemLens.Core.History;
 using SystemLens.Core.Knowledge;
 using SystemLens.Core.Machine;
 using SystemLens.Core.Repositories;
+using SystemLens.Core.Settings;
 using SystemLens.Core.Storage;
 using SystemLens.Core.Telemetry;
 using SystemLens.Windows.Actions;
 using SystemLens.Windows.Apps;
 using SystemLens.Windows.Machine;
+using SystemLens.Windows.Settings;
 using SystemLens.Windows.Storage;
 using SystemLens.Windows.Telemetry;
 
@@ -74,6 +76,7 @@ public sealed class AppServices : IDisposable
     public required IRepositoryReader Repositories { get; init; }
     public required IAppSource AppSource { get; init; }
     public required IStorePackages StorePackages { get; init; }
+    public required IWindowsSettings WindowsSettings { get; init; }
     public required IListPlaces ListPlaces { get; init; }
     public required IReadOnlyDictionary<string, string> KnownFolders { get; init; }
     public required HistoryStore History { get; init; }
@@ -83,6 +86,7 @@ public sealed class AppServices : IDisposable
     public KnowledgeBase Knowledge { get; } = KnowledgeBase.Load();
     public CleanupCatalog Cleanup { get; } = CleanupCatalog.Load();
     public PreinstalledCatalog Preinstalled { get; } = PreinstalledCatalog.Load();
+    public SettingsCatalog Settings { get; } = SettingsCatalog.Load();
     public DiagnosticEngine Diagnostics { get; } = DiagnosticEngine.CreateDefault();
 
     public StorageScanner CreateScanner() => new(Directories);
@@ -102,6 +106,7 @@ public sealed class AppServices : IDisposable
         Repositories = Repositories,
         AppSource = AppSource,
         StorePackages = StorePackages,
+        WindowsSettings = WindowsSettings,
         ListPlaces = places,
         KnownFolders = KnownFolders,
         History = History,
@@ -120,9 +125,10 @@ public sealed class AppServices : IDisposable
         var approvals = new RegistryStartupApprovals();
         var apps = new WinGetSource();
         var packages = new StorePackages();
+        var settings = new WindowsSettings();
         var directories = new WindowsDirectoryReader();
         var content = new SharedFileContent();
-        IStepHandler[] handlers = [new RecycleStepHandler(RecycleStepHandler.CreateGuard()), new MoveStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new StartupStepHandler(approvals), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load())];
+        IStepHandler[] handlers = [new RecycleStepHandler(RecycleStepHandler.CreateGuard()), new MoveStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new StartupStepHandler(approvals), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()), new SettingStepHandler(settings, SettingsCatalog.Load())];
         return new AppServices
         {
             IsDemo = false,
@@ -133,6 +139,7 @@ public sealed class AppServices : IDisposable
             Repositories = new RepositoryReader(directories, content, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
             AppSource = apps,
             StorePackages = packages,
+            WindowsSettings = settings,
             ListPlaces = new ListDialogs(),
             KnownFolders = Windows.Storage.KnownFolders.ForCatalog(),
             History = history,

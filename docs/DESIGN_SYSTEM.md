@@ -42,7 +42,7 @@ A dotted underline means "this can be explained". It looks and works the same ev
 
 - Anything that changes the PC opens the review. Its button names the act, such as "Move 7 items to Recycle Bin", never "OK".
 - Loading says what is being read. Empty states say why they are empty and what to do. Errors say what happened and what still works.
-- Everything works from the keyboard: Ctrl+K searches, Ctrl+1 to Ctrl+7 change page, Escape closes the top layer and returns to where you were.
+- Everything works from the keyboard: Ctrl+K searches, Ctrl+1 to Ctrl+8 change page, Escape closes the top layer and returns to where you were.
 - In a table, the arrow keys move, Tab leaves, and Space or Enter presses the one button or box in a row. Up from the first row reaches the headings, where Space sorts. `TableKeys` does this for every table.
 - When a table is too narrow, hide its least useful columns with `TableKeys.HideWhenNarrow`. Do not let values shrink to dots.
 - When a selection shows an explanation below a table, use `TableKeys.KeepSelectionInView`, so the row stays visible as the table gets shorter.

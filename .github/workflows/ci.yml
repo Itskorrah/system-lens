@@ -40,8 +40,8 @@ jobs:
         run: ./tools/report-tests.ps1 -Results results
 
   arm:
-    name: Remove and put back apps on Windows 11
-    # The other machines run Windows Server, which comes with almost no apps. This one also shows that it works on Arm.
+    name: Apps and settings on Windows 11
+    # The other machines run Windows Server, which comes with almost no apps and another taskbar. This one also shows that it works on Arm.
     runs-on: windows-11-arm
     timeout-minutes: 20
     steps:
@@ -49,10 +49,10 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with: { global-json-file: global.json }
-      - name: Test with the apps that this machine came with
+      - name: Remove and put back real apps, change and undo real settings
         env:
           SYSTEMLENS_DISPOSABLE_MACHINE: 1
-        run: dotnet test --project tests/SystemLens.Windows.Tests -c Release --filter-class SystemLens.Windows.Tests.StorePackagesTests --report-xunit-trx --results-directory results
+        run: dotnet test --project tests/SystemLens.Windows.Tests -c Release --filter-class SystemLens.Windows.Tests.StorePackagesTests SystemLens.Windows.Tests.SettingsTests --report-xunit-trx --results-directory results
       - name: Show results on the run page
         if: always()
         shell: pwsh

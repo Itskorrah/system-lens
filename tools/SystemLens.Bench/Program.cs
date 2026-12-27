@@ -4,11 +4,14 @@
 // "--lists" makes an app list of this PC and compares it, together with any list files that follow.
 // "--repositories [folder]" reads the Git repositories and package caches that a scan finds, and prints counts only.
 // "--preinstalled" reads the packages of this account and prints how many would be offered, without names. It removes nothing.
+// "--settings" reads the Windows settings of this account and prints how many can be changed, without names or values. It changes nothing.
 using System.Diagnostics;
 using SystemLens.Core.Apps;
 using SystemLens.Core.Repositories;
+using SystemLens.Core.Settings;
 using SystemLens.Core.Storage;
 using SystemLens.Windows.Apps;
+using SystemLens.Windows.Settings;
 using SystemLens.Windows.Storage;
 using SystemLens.Windows.Telemetry;
 
@@ -39,6 +42,28 @@ if (args is ["--preinstalled"])
         start = Stopwatch.GetTimestamp();
         bool same = check.Offered is not [var first, ..] || packages.Find(first.Package.FamilyName)?.FullName == first.Package.FullName;
         Console.WriteLine($"preinstalled {run}: {check.Offered.Count} offered, {check.LeftOut.Count} left out ({check.LeftOut.Count(a => a.Known is null)} not known, {check.LeftOut.Count(a => a.Known is { WhyKept: null })} held back by their state), {check.WindowsParts} Windows parts, {check.SharedParts} shared parts, {read:N2} s. Finding one again {(same ? "matches" : "DIFFERS")}, {Stopwatch.GetElapsedTime(start).TotalSeconds:N2} s");
+    }
+
+    return;
+}
+
+if (args is ["--settings"])
+{
+    var windows = new WindowsSettings();
+    var catalog = SettingsCatalog.Load();
+    for (int run = 1; run <= 2; run++)
+    {
+        long start = Stopwatch.GetTimestamp();
+        IReadOnlyList<SettingState> states = SettingsCheck.Of(catalog, windows);
+        double read = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        SettingState[] open = [.. states.Where(s => s.CanChange)];
+        Console.WriteLine($"settings {run}: {states.Count} in the list, {open.Length} can be changed ({open.Count(s => s.Stored.Kind == StoredKind.NotSet)} not set, {open.Count(s => s.Current == s.Setting.Choice(s.Setting.Default))} as Windows has them by default), {states.Count(s => s.Reason == SettingsCheck.Managed)} managed, {states.Count(s => s.Setting.Key is not null && s.Reason is not null && s.Reason != SettingsCheck.Managed)} unknown or too old, {states.Count(s => s.Setting.OnlyInWindows is not null)} left to Windows Settings, {read:N0} ms");
+    }
+
+    foreach (PowerReading reading in Enum.GetValues<PowerReading>())
+    {
+        PowerTimes times = windows.ReadPower(reading);
+        Console.WriteLine($"power times: {new[] { times.PluggedIn, times.OnBattery }.Count(t => t is not null)} read, {new[] { times.DefaultPluggedIn, times.DefaultOnBattery }.Count(t => t is not null)} defaults read, {(times.HasBattery ? 2 : 1)} expected of each");
     }
 
     return;

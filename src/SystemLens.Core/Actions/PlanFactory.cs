@@ -1,6 +1,7 @@
 using SystemLens.Core.Apps;
 using SystemLens.Core.Formatting;
 using SystemLens.Core.Machine;
+using SystemLens.Core.Settings;
 using SystemLens.Core.Storage;
 
 namespace SystemLens.Core.Actions;
@@ -9,6 +10,8 @@ namespace SystemLens.Core.Actions;
 public sealed record ProposedPlan(ActionPlan Plan, IReadOnlyList<(string Target, string Reason)> LeftOut);
 
 public sealed record RecycleRequest(string Path, bool IsDirectory, long Bytes, string? KeptCopyPath = null, string? ContentSha256 = null);
+
+public sealed record SettingRequest(WindowsSetting Setting, SettingChoice Choice);
 
 /// <summary>Builds plans from what the user selected. It observes the current state and changes nothing.</summary>
 public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
@@ -319,6 +322,55 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
                 ],
                 Reversibility = Reversibility.Conditional,
                 HowToReverse = "Undo it here or in History. Windows then sets the app up as new from its own copy, without the internet. If it kept none, get the app from the Microsoft Store, which uses the internet and may ask you to sign in.",
+            },
+            leftOut);
+    }
+
+    public ProposedPlan ChangeSettings(IReadOnlyList<SettingRequest> requests)
+    {
+        IStepHandler handler = _handlers[typeof(SettingStep)];
+        var steps = new List<PlanStep>();
+        var leftOut = new List<(string, string)>();
+        var changed = new List<WindowsSetting>();
+        foreach ((WindowsSetting setting, SettingChoice choice) in requests.DistinctBy(r => r.Setting.Id))
+        {
+            var draft = new SettingStep(setting.Id, setting.Name, choice.Data, choice.Name, choice.Effect) { Before = new StepState("", "") };
+            if (handler.Refuse(draft) is { } reason)
+            {
+                leftOut.Add((setting.Name, reason));
+                continue;
+            }
+
+            StepState now = handler.Observe(draft);
+            if (handler.IsSatisfied(draft, now))
+            {
+                leftOut.Add((setting.Name, "It is already set to that."));
+                continue;
+            }
+
+            steps.Add(draft with { Before = now });
+            changed.Add(setting);
+        }
+
+        string[] notes = [.. changed.Select(s => s.UndoNote).OfType<string>().Distinct()];
+        string[] later = [.. changed.Where(s => !s.ShowsAtOnce).Select(s => s.Name)];
+        return new ProposedPlan(
+            new ActionPlan
+            {
+                Title = steps.Count == 1 ? "Change a Windows setting" : $"Change {Format.Count(steps.Count)} Windows settings",
+                Why = "You chose " + (steps.Count == 1 ? "this" : "these") + ". Which choice is better depends on you, so SystemLens does not recommend one.",
+                Steps = steps,
+                ExpectedBenefit = "Windows works the way you chose. Do not expect the PC to become faster.",
+                SideEffects =
+                [
+                    .. later.Length == 0 ? new[] { "You see the change straight away." }
+                        : later.Length == changed.Count ? ["Windows uses the change the next time it looks at the setting. If nothing seems to happen, sign out and in again."]
+                        : ["Windows uses some of the changes only the next time it looks at the setting: " + string.Join(", ", later) + ". If nothing seems to happen, sign out and in again. You see the others straight away."],
+                    "Only your account on this PC changes.",
+                    "If Windows Backup remembers your preferences, Windows may bring the change to other PCs where you use the same account.",
+                ],
+                Reversibility = notes.Length == 0 ? Reversibility.Full : Reversibility.Conditional,
+                HowToReverse = "Undo it here or in History. That puts back exactly what was stored before, or nothing if it was not set." + string.Concat(notes.Select(n => " " + n)),
             },
             leftOut);
     }

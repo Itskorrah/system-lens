@@ -5,6 +5,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using SystemLens.App.Services;
 using SystemLens.App.ViewModels;
+using SystemLens.Core.Settings;
 
 namespace SystemLens.App.Views;
 
@@ -89,6 +90,46 @@ internal static class Capture
             view.PutBack();
             await Shoot(before + "preinstalled-putback" + after, width, height, scale);
             shell.Dialog.Cancel();
+        }
+
+        async Task ShootSettings(string before, string after, double width, double height, double scale)
+        {
+            WindowsSettingsViewModel view = shell.WindowsSettings;
+            shell.SelectedPage = view;
+            await view.ReloadAsync();
+            foreach (SettingGroup group in Enum.GetValues<SettingGroup>())
+            {
+                view.Group = group;
+                await Shoot(before + "settings-" + group.ToString().ToLowerInvariant() + after, width, height, scale);
+            }
+
+            void Choose(string id, int data)
+            {
+                view.Open(id);
+                view.Current!.Chosen = view.Current.State.Setting.Choice(data);
+            }
+
+            view.Open("notifications-start-tips");
+            await Shoot(before + "settings-managed" + after, width, height, scale);
+            Choose("privacy-online-speech", 0);
+            Choose("privacy-recent-items", 0);
+            Choose("explorer-extensions", 0);
+            Choose("taskbar-labels", 1);
+            await Shoot(before + "settings-chosen" + after, width, height, scale);
+            await view.ReviewAsync();
+            await Shoot(before + "settings-review" + after, width, height, scale);
+            await shell.Dialog!.ConfirmAsync();
+            await Shoot(before + "settings-done" + after, width, height, scale);
+            await shell.Dialog.UndoAsync();
+            await Shoot(before + "settings-undone" + after, width, height, scale);
+            shell.Dialog.Cancel();
+            await view.ReloadAsync();
+            foreach (SettingRow row in Enum.GetValues<SettingGroup>().SelectMany(g => { view.Group = g; return view.Rows; }))
+            {
+                row.Chosen = null;
+            }
+
+            view.Group = SettingGroup.Taskbar;
         }
 
         foreach (ThemeChoice theme in new[] { ThemeChoice.Light, ThemeChoice.Dark })
@@ -222,6 +263,11 @@ internal static class Capture
                 await Shoot("lists-review" + suffix, 1280, 820);
                 shell.Dialog!.Cancel();
                 await ShootPreinstalled(apps, "", suffix, 1280, 820, 1);
+                await ShootSettings("", suffix, 1280, 820, 1);
+                shell.Explain.Open("windows-settings");
+                await Shoot("settings-explained" + suffix, 1280, 820);
+                shell.Explain.Close();
+                shell.SelectedPage = apps;
                 apps.Tab = AppsTab.Installed;
             }
         }
@@ -266,6 +312,7 @@ internal static class Capture
                 await apps.Lists.OpenAsync();
                 apps.Lists.Current = apps.Lists.Rows[4];
                 await ShootPreinstalled(apps, label + "-", "", width, height, scale);
+                await ShootSettings(label + "-", "", width, height, scale);
                 apps.Tab = AppsTab.Installed;
                 shell.Settings.AskClear();
             }

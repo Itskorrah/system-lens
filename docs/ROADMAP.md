@@ -4,16 +4,15 @@ This is an order of work, not a set of dates. What testers report can change it.
 
 ## In the app now
 
-Overview, activity, storage, clean-up, moving and renaming files, developer folders, Git repositories, package caches, startup apps, installed apps, preinstalled apps, app updates, new apps, app lists, hardware and history.
+Overview, activity, storage, clean-up, moving and renaming files, developer folders, Git repositories, package caches, startup apps, installed apps, preinstalled apps, app updates, new apps, app lists, Windows settings, hardware and history.
 
 ## Next, in this order
 
-1. **Windows settings.** Taskbar, File Explorer, privacy, notifications and power, where Microsoft documents the setting, with undo.
-2. **What changed?** A timeline that sets new apps, updates and settings beside slowdowns and crashes.
-3. **Gaming.** Frame rates, stutter and what limits performance, from Windows event tracing. No injection, and nothing that could upset anti-cheat software.
-4. **Profiles.** Gaming, work, battery and quiet modes that restore the earlier state when they end.
-5. **Networking and maintenance.** Connection troubleshooting, drivers, system file checks, and services and scheduled tasks with explanations. Steps that need administrator rights need a narrow elevated helper first.
-6. **Version 1.0.** Fixes for what testers find, and a signed installer if a certificate is paid for.
+1. **What changed?** A timeline that sets new apps, updates and settings beside slowdowns and crashes.
+2. **Gaming.** Frame rates, stutter and what limits performance, from Windows event tracing. No injection, and nothing that could upset anti-cheat software.
+3. **Profiles.** Gaming, work, battery and quiet modes that restore the earlier state when they end.
+4. **Networking and maintenance.** Connection troubleshooting, drivers, system file checks, and services and scheduled tasks with explanations. Steps that need administrator rights need a narrow elevated helper first.
+5. **Version 1.0.** Fixes for what testers find, and a signed installer if a certificate is paid for.
 
 ## Without a place yet
 

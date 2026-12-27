@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SystemLens.App.Services;
 using SystemLens.Core.Knowledge;
+using SystemLens.Core.Settings;
 
 namespace SystemLens.App.ViewModels;
 
@@ -46,6 +47,7 @@ public sealed partial class ShellViewModel : ObservableObject
         State = new SystemState(services);
         Explain = new ExplainViewModel(services, State, this);
         Storage = new StorageViewModel(services, State, this);
+        WindowsSettings = new WindowsSettingsViewModel(services, this);
         Pages =
         [
             new OverviewViewModel(services, State, this),
@@ -53,17 +55,19 @@ public sealed partial class ShellViewModel : ObservableObject
             Storage,
             new StartupViewModel(services, State, this),
             new AppsViewModel(this, services),
+            WindowsSettings,
             new MachineViewModel(State),
             new HistoryViewModel(services, State, this),
         ];
         Settings = new SettingsViewModel(services, this);
-        Search = new SearchViewModel(this, services.Knowledge);
+        Search = new SearchViewModel(this, services.Knowledge, services.Settings);
         SelectedPage = Pages[0];
     }
 
     public SystemState State { get; }
     public ExplainViewModel Explain { get; }
     public StorageViewModel Storage { get; }
+    public WindowsSettingsViewModel WindowsSettings { get; }
     public IReadOnlyList<PageViewModel> Pages { get; }
     public SettingsViewModel Settings { get; }
     public SearchViewModel Search { get; }
@@ -231,7 +235,7 @@ public sealed partial class SearchViewModel : ObservableObject
     private readonly List<(SearchResult Result, string Text)> _index = [];
     private readonly ShellViewModel _shell;
 
-    public SearchViewModel(ShellViewModel shell, KnowledgeBase knowledge)
+    public SearchViewModel(ShellViewModel shell, KnowledgeBase knowledge, SettingsCatalog settings)
     {
         _shell = shell;
         void Add(string title, string detail, string icon, string keywords, Action open) =>
@@ -286,6 +290,11 @@ public sealed partial class SearchViewModel : ObservableObject
         })
         {
             Add(title, "Windows Settings", "\uE713", keywords, () => shell.Navigate(uri));
+        }
+
+        foreach (WindowsSetting setting in settings.Settings)
+        {
+            Add(setting.Name, "Windows settings", shell.WindowsSettings.Icon, setting.Group + " " + setting.What, () => shell.WindowsSettings.Open(setting.Id));
         }
 
         foreach (Topic topic in knowledge.Topics.OrderBy(t => t.Title))
@@ -344,6 +353,7 @@ public sealed partial class SearchViewModel : ObservableObject
         "storage" => "disk space folders files",
         "startup" => "boot sign in",
         "apps" => "programs software installed update upgrade install winget version",
+        "windows-settings" => "taskbar file explorer privacy notifications power options preferences customise customize tweak",
         "machine" => "hardware specs system information",
         "history" => "changes undo crashes free space",
         _ => "theme dark light privacy data",

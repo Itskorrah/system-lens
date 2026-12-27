@@ -5,6 +5,7 @@ using SystemLens.Core.Actions;
 using SystemLens.Core.Apps;
 using SystemLens.Core.History;
 using SystemLens.Core.Machine;
+using SystemLens.Core.Settings;
 using SystemLens.Core.Storage;
 using SystemLens.Core.Telemetry;
 
@@ -26,8 +27,9 @@ internal static class DemoMachine
         var disk = new DemoDisk();
         var startup = new DemoStartup();
         var packages = new DemoStorePackages();
+        var settings = new DemoSettings();
         var apps = new DemoApps(packages);
-        IStepHandler[] handlers = [new DemoRecycleHandler(disk), new DemoMoveHandler(disk), new Windows.Actions.StartupStepHandler(startup), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load())];
+        IStepHandler[] handlers = [new DemoRecycleHandler(disk), new DemoMoveHandler(disk), new Windows.Actions.StartupStepHandler(startup), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()), new SettingStepHandler(settings, SettingsCatalog.Load())];
         var telemetry = new DemoTelemetry();
         var monitor = new MonitorService(telemetry, history, dispatcher);
         foreach (SystemSample sample in telemetry.Past(150))
@@ -46,6 +48,7 @@ internal static class DemoMachine
             Repositories = new DemoRepositories(),
             AppSource = apps,
             StorePackages = packages,
+            WindowsSettings = settings,
             ListPlaces = new DemoListPlaces(folder),
             KnownFolders = PackageCaches.WithToolFolders(new Dictionary<string, string> { ["LocalAppData"] = DemoDisk.LocalAppData, ["UserProfile"] = DemoDisk.Profile, ["Windows"] = @"C:\Windows", ["SystemDrive"] = "C:" }, _ => null),
             History = history,

@@ -9,3 +9,4 @@ Each record explains one decision that would be costly to reverse. Add a new rec
 5. [App lists use the WinGet format](0005-app-lists-use-the-winget-format.md)
 6. [Read Git repositories as files](0006-read-git-repositories-as-files.md)
 7. [Remove preinstalled apps for one user, from a list of known apps](0007-remove-apps-for-one-user.md)
+8. [Change Windows settings for one user, from a list of documented settings](0008-change-listed-settings-for-one-user.md)

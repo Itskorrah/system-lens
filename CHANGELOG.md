@@ -4,6 +4,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.0-alpha.8] - 2026-12-28
+
+### Added
+
+- Windows settings, a new page for the taskbar, File Explorer, privacy, notifications and power. It shows what each setting does, how it is set now, what Windows uses by default and what changes if you switch it. For privacy it says what a setting stops and what it does not.
+- 16 of these settings can be changed for your account, without administrator rights. Choose several, review them together, and undo them to exactly what was there before, also if nothing was set.
+- Settings that a policy from an employer or school decides, or that hold an unknown value, are left alone, with the reason. Settings that belong to the whole PC or that Windows protects open in Windows Settings.
+- Search finds each of these settings by name.
+- An explanation of what "not set" means.
+
+### Changed
+
+- This PC is now Ctrl+7 and History Ctrl+8, because the new page is Ctrl+6.
+- Older versions cannot read the history once this version has changed a setting.
+
 ## [0.1.0-alpha.7] - 2026-12-28
 
 ### Added
