@@ -2,7 +2,7 @@
 
 For whoever picks this up next. Update it when you stop.
 
-**Version:** 0.1.0-alpha.2, first milestone and app updates. New apps and the developer view are on `main` for the next one.
+**Version:** 0.1.0-alpha.3, with new apps through WinGet and the developer view.
 
 ## Done
 

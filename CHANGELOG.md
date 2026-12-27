@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.0-alpha.3] - 2026-12-27
+
 ### Added
 
 - Get apps, a new tab in Apps. Search the WinGet catalogue, read who publishes an app and under which licence, choose several across searches, and review them before anything is installed. The installed version is read back afterwards.
