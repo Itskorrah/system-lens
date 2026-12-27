@@ -2,6 +2,7 @@ using SystemLens.Core.Actions;
 using SystemLens.Core.Changes;
 using SystemLens.Core.History;
 using SystemLens.Core.Machine;
+using SystemLens.Core.Settings;
 
 namespace SystemLens.Core.Tests;
 
@@ -267,6 +268,34 @@ public sealed class ChangeMemoryTests : IDisposable
     }
 
     [Fact]
+    public void Only_a_setting_with_another_effect_has_changed()
+    {
+        SettingsCatalog catalog = SettingsCatalog.Load();
+        var windows = new FakeSettings();
+        WindowsSetting setting = catalog.Settings.First(s => s.Id == "explorer-extensions");
+        void LookAt(int hour) => _memory.Look(new Dictionary<StatePart, IReadOnlyList<SeenItem>> { [StatePart.Settings] = ChangeMemory.Settings(catalog, windows) }, Now.AddHours(hour));
+        LookAt(0);
+        windows.Stored[setting.Id] = setting.Default!.Value;
+        LookAt(1);
+        Assert.Empty(Noticed);
+        windows.Stored[setting.Id] = 0;
+        LookAt(2);
+        Assert.Equal(("Hidden", "Shown"), Noticed.Select(n => (n.Before, n.After)).Single());
+        Assert.Contains(ChangeMemory.Settings(catalog, windows), s => s.State == "600 300");
+    }
+
+    private sealed class FakeSettings : IWindowsSettings
+    {
+        public Dictionary<string, int> Stored { get; } = [];
+        public int Build => 30000;
+        public StoredValue Read(WindowsSetting setting) => Stored.TryGetValue(setting.Id, out int number) ? new StoredValue(StoredKind.Number, number) : StoredValue.NotSet;
+        public IReadOnlyList<StoredValue> ReadPolicy(SettingPolicy policy) => [];
+        public PowerTimes ReadPower(PowerReading reading) => new(600, 300, 600, 300, true, false);
+        public IReadOnlyList<string> Write(WindowsSetting setting, int number) => throw new NotSupportedException();
+        public void Clear(WindowsSetting setting, IReadOnlyList<string> madeKeys) => throw new NotSupportedException();
+    }
+
+    [Fact]
     public void A_part_that_could_not_be_read_does_not_look_removed()
     {
         Look(0, [App("a", "Alpha", "1")], [Entry("One")]);
@@ -484,10 +513,11 @@ public class TimelineTests
     [InlineData(@"D:\Apps\Mystic\LightKeeper.exe", "Control Center")]
     [InlineData(@"C:\Program Files\WindowsApps\Maker.Notes_2.0.0.0_x64__8wekyb3d8bbwe\n\helper.exe", "Notes")]
     [InlineData(@"D:\Apps2\LightKeeper.exe", null)]
+    [InlineData(@"C:\Program Files\Other\LightKeeper.exe", null)]
     public void A_program_belongs_to_the_app_in_whose_folder_it_is(string path, string? owner)
     {
         Timeline timeline = Build(Windows(
-            apps: [Desktop("Control Center", "2", Day(8), @"D:\Apps\"), Store("Maker.Notes", "Notes", "2.0", Now.AddDays(-8))],
+            apps: [Desktop("Control Center", "2", Day(8), @"D:\Apps\"), Desktop("Careless", "2", Day(8), @"C:\Program Files"), Store("Maker.Notes", "Notes", "2.0", Now.AddDays(-8))],
             failures: [Crash(6, "helper.exe", path)]));
         Assert.Equal(owner, timeline.Problems.Single().BelongsTo);
         Assert.Equal(owner is null ? 0 : 1, HappenedBefore.Of(timeline.Problems.Single(), timeline, Utc).Changes.Count(c => c.Fit == Fit.SameApp));
@@ -500,6 +530,17 @@ public class TimelineTests
         EarlierChange change = Assert.Single(HappenedBefore.Of(timeline.Problems.Single(), timeline, Utc).Changes);
         Assert.Equal(Fit.OrderUnknown, change.Fit);
         Assert.Null(HappenedBefore.Standout(timeline, Utc));
+    }
+
+    [Fact]
+    public void A_problem_in_the_middle_of_several_installations_still_shows_them()
+    {
+        DateTimeOffset at = Now.AddDays(-5);
+        InstallerRecord[] evening = [.. Enumerable.Range(0, 4).Select(i => new InstallerRecord(at.AddMinutes((i * 20) - 30), InstallerAct.Installed, "App " + (char)('A' + i) + "x", "1"))];
+        Timeline timeline = Build(Windows(installers: evening, failures: [Crash(5)]));
+        EarlierChange change = Assert.Single(HappenedBefore.Of(timeline.Problems.Single(), timeline, Utc).Changes);
+        Assert.Equal((Fit.OrderUnknown, 4), (change.Fit, change.Change.Parts.Count));
+        Assert.Contains("still going on", change.Sureness);
     }
 
     [Fact]

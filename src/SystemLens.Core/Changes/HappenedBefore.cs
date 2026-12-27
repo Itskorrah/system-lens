@@ -75,6 +75,7 @@ public sealed record HappenedBefore(Problem Problem, IReadOnlyList<EarlierChange
         {
             Fit.SameApp => "It is the same app, which is a good hint, but no proof.",
             Fit.OrderUnknown when change.When.Precision == TimePrecision.Day => same + "Only the date of this change is known, so it may have come after the problem.",
+            Fit.OrderUnknown when change.When.Precision == TimePrecision.Exact => same + "It was still going on when the problem began.",
             Fit.OrderUnknown => same + "Noticed between two looks at the PC. The problem began in that time too, so either may have come first.",
             Fit.ProblemIsOlder => same + $"The problem was already recorded on {Date(problem.EarlierAt!.Value, zone)}, so this change probably did not start it.",
             _ => "Only the timing fits.",

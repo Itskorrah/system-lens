@@ -24,11 +24,13 @@ References only point downward. Core defines interfaces such as `IDirectoryReade
 
 **Changes.** See the [safety model](SAFETY_MODEL.md). `PlanFactory` observes the current state and builds an `ActionPlan`. The user approves that exact plan. `ActionExecutor` runs it through the `IStepHandler` for each step type.
 
+**What changed.** `ChangeReader` reads the event logs, installer records and driver dates side by side. `ChangeMemory` compares apps, startup entries and settings with the last look, because Windows does not record when those change. `TimelineBuilder` turns both into one `Timeline` of changes and problems and joins entries that describe the same thing. `SlowPeriods` judges the recorded minutes against earlier days, and `HappenedBefore` finds what came shortly before a problem and how well it fits. Each source reports whether it was read, how far back it reaches and what it cannot show. `ChangeState` does this in the background, at most once an hour or when the page opens. See [ADR 9](adr/0009-what-changed-from-what-windows-records.md).
+
 **Explanations.** `KnowledgeBase` loads topics from `topics.json`. Lines for "On this PC" contain placeholders such as `{memory.inUse}`. A line appears only when every value in it is known.
 
 ## Storage on disk
 
-`%LOCALAPPDATA%\SystemLens\history.db` is a SQLite database with minute summaries (30 days), daily free space (two years), folder totals (last 20 scans of each place), settings, and the record of changes. It opens with `synchronous=FULL`, because the record of changes is what makes undo possible after a crash. A database written by a newer version is refused rather than changed.
+`%LOCALAPPDATA%\SystemLens\history.db` is a SQLite database with minute summaries (30 days), daily free space (two years), folder totals (last 20 scans of each place), settings, the last seen list of apps, startup entries and Windows settings with the differences noticed (30 days), and the record of changes. It opens with `synchronous=FULL`, because the record of changes is what makes undo possible after a crash. A database written by a newer version is refused rather than changed.
 
 ## Threads
 
@@ -44,6 +46,7 @@ Release build on one desktop PC (20 processor threads, NVMe drive, Windows 11), 
 | Second scan, with folders cached by Windows | 2.5 s |
 | One reading of totals | 1.5 ms |
 | One reading with every process | 4.2 ms |
+| Reading every record for What changed? | 0.4 to 0.5 s, in the background |
 | App open on Overview | 4.9% of one processor thread, 213 MB working set |
 | App minimised | 0.1% of one processor thread |
 | Window visible after launch | 2.6 s the first time, 0.7 to 0.8 s after that |

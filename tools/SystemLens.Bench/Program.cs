@@ -9,6 +9,7 @@
 using System.Diagnostics;
 using SystemLens.Core.Apps;
 using SystemLens.Core.Changes;
+using SystemLens.Core.History;
 using SystemLens.Core.Repositories;
 using SystemLens.Core.Settings;
 using SystemLens.Core.Storage;
@@ -102,6 +103,28 @@ if (args is ["--changes"])
         Console.WriteLine($"  problems: {string.Join(", ", timeline.Problems.Select(p => $"{p.Kind} x{p.Occurrences.Count}{(p.EarlierAt is null ? "" : " again")}"))}");
         Console.WriteLine($"  before them: {string.Join(", ", before.SelectMany(b => b.Changes).CountBy(c => c.Fit))}, stands out: {HappenedBefore.Standout(timeline, TimeZoneInfo.Local)?.Change.Fit.ToString() ?? "nothing"}");
     }
+
+    // Two looks in a row must find nothing different. The history file for this is a new one that is deleted again.
+    string folder = Directory.CreateTempSubdirectory("systemlens-bench-").FullName;
+    string file = Path.Combine(folder, "history.db");
+    using (var history = new HistoryStore(file))
+    {
+        var memory = new ChangeMemory(history);
+        for (int look = 1; look <= 2; look++)
+        {
+            long start = Stopwatch.GetTimestamp();
+            var seen = new Dictionary<StatePart, IReadOnlyList<SeenItem>>
+            {
+                [StatePart.Apps] = ChangeMemory.Apps(InstalledAppsReader.Read()),
+                [StatePart.Startup] = ChangeMemory.Startup(StartupReader.Read(new RegistryStartupApprovals())),
+                [StatePart.Settings] = ChangeMemory.Settings(SettingsCatalog.Load(), new WindowsSettings()),
+            };
+            memory.Look(seen, DateTimeOffset.UtcNow.AddMinutes(look - 2));
+            Console.WriteLine($"look {look}: {string.Join(", ", seen.Select(s => $"{s.Value.Count} {s.Key}"))}, {memory.Read(DateTimeOffset.UtcNow.AddDays(-1)).OrEmpty.Count} noticed, {seen.Keys.Sum(k => history.GetSeen(k.ToString())!.Value.State.Length) / 1024.0:N0} KB, {Stopwatch.GetElapsedTime(start).TotalMilliseconds:N0} ms");
+        }
+    }
+
+    Directory.Delete(folder, true);
 
     return;
 }

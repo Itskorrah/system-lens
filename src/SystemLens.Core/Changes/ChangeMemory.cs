@@ -89,7 +89,7 @@ public sealed class ChangeMemory(HistoryStore store)
 
     /// <summary>What an entry runs can hold personal paths, so only a fingerprint of it is kept.</summary>
     public static IReadOnlyList<SeenItem> Startup(IEnumerable<StartupEntry> entries) =>
-        [.. Unique(entries.Select(e => new SeenItem(e.Source + "/" + e.Name, e.Name, (e.IsEnabled ? "on " : "off ") + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(e.Command)), 0, 8))))];
+        [.. Unique(entries.Select(e => new SeenItem(e.Source + "/" + e.Name, e.Source is StartupSource.UserFolder or StartupSource.MachineFolder ? Path.GetFileNameWithoutExtension(e.Name) : e.Name, (e.IsEnabled ? "on " : "off ") + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(e.Command)), 0, 8))))];
 
     /// <summary>Settings that are unknown or that a policy decides are left out.</summary>
     public static IReadOnlyList<SeenItem> Settings(SettingsCatalog catalog, IWindowsSettings windows)
@@ -106,9 +106,10 @@ public sealed class ChangeMemory(HistoryStore store)
                     items.Add(new SeenItem(setting.Id, setting.Name, string.Create(CultureInfo.InvariantCulture, $"{times.PluggedIn} {times.OnBattery}"), state.Now));
                 }
             }
-            else if (state.Current is not null)
+            else if (state.Current is { } current)
             {
-                items.Add(new SeenItem(setting.Id, setting.Name, state.Stored.Kind == StoredKind.NotSet ? "" : state.Stored.Number.ToString(CultureInfo.InvariantCulture), state.Now));
+                // What counts is the choice in effect. Storing the default where nothing was stored changes nothing.
+                items.Add(new SeenItem(setting.Id, setting.Name, current.Data.ToString(CultureInfo.InvariantCulture), current.Name));
             }
         }
 

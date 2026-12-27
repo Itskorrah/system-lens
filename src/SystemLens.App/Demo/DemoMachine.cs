@@ -112,6 +112,9 @@ internal static class DemoMachine
     {
         public const long FreeBytes = DemoDisk.FreeOnC;
 
+        /// <summary>One moment for everything that is some time ago, so that the times between do not drift while the demo is open.</summary>
+        private readonly DateTimeOffset _now = DateTimeOffset.Now;
+
         public MachineProfile ReadProfile() => new()
         {
             OperatingSystem = new OperatingSystemInfo("Windows 11 Home", "25H2", 26200, 7462, "x64", DateTimeOffset.Now.AddDays(-412), DateTimeOffset.Now.AddDays(-3).AddHours(-5)),
@@ -136,7 +139,7 @@ internal static class DemoMachine
 
         public IReadOnlyList<StabilityEvent> ReadStability()
         {
-            DateTimeOffset now = DateTimeOffset.Now;
+            DateTimeOffset now = _now;
             return
             [
                 new StabilityEvent(now.AddHours(-7), StabilityKind.AppCrash, "PhotoStudio.exe", "Failed in rawcodec.dll"),
@@ -149,7 +152,7 @@ internal static class DemoMachine
         }
 
         /// <summary>Two hours before Photo Studio crashes for the first time.</summary>
-        private static DateTimeOffset StudioUpdated => DateTimeOffset.Now.AddDays(-9).AddHours(-6);
+        private DateTimeOffset StudioUpdated => _now.AddDays(-9).AddHours(-6);
 
         public IReadOnlyList<StartupEntry> ReadStartup() => startup.Entries();
 
@@ -182,7 +185,7 @@ internal static class DemoMachine
 
         public WindowsRecords ReadChanges()
         {
-            DateTimeOffset now = DateTimeOffset.Now;
+            DateTimeOffset now = _now;
             DateTimeOffset since = now.AddDays(-83);
             IReadOnlyList<StabilityEvent> problems = ReadStability();
             DateTimeOffset studio = StudioUpdated;

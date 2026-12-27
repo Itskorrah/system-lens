@@ -10,3 +10,4 @@ Each record explains one decision that would be costly to reverse. Add a new rec
 6. [Read Git repositories as files](0006-read-git-repositories-as-files.md)
 7. [Remove preinstalled apps for one user, from a list of known apps](0007-remove-apps-for-one-user.md)
 8. [Change Windows settings for one user, from a list of documented settings](0008-change-listed-settings-for-one-user.md)
+9. [Show what changed from what Windows records, and remember the rest](0009-what-changed-from-what-windows-records.md)

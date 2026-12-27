@@ -93,7 +93,7 @@ public static partial class TimelineBuilder
         }
 
         // The deepest folder wins, because the folder of a maker can hold several apps.
-        return apps.Where(a => a.InstallLocation?.TrimEnd('\\') is { Length: > 3 } folder && path.StartsWith(folder + "\\", StringComparison.OrdinalIgnoreCase)).MaxBy(a => a.InstallLocation!.Length)?.Name;
+        return apps.Where(a => a.InstallLocation?.TrimEnd('\\') is { Length: > 3 } folder && !SharedFolder().IsMatch(folder) && path.StartsWith(folder + "\\", StringComparison.OrdinalIgnoreCase)).MaxBy(a => a.InstallLocation!.Length)?.Name;
     }
 
     private static IEnumerable<Problem> Episodes(IReadOnlyList<Occurrence> all, Problem like)
@@ -422,8 +422,7 @@ public static partial class TimelineBuilder
     [
         batch[0] with
         {
-            // A batch lasts from its first to its last change. Its end is when all of it was there.
-            When = batch[0].When.Precision == TimePrecision.Exact ? ChangeTime.At(batch[^1].When.To) : batch[0].When,
+            When = batch[0].When with { To = batch[^1].When.To },
             Title = title(batch.Count),
             Parts = [.. batch.Select(c => c.Title)],
             Apps = [.. batch.SelectMany(c => c.Apps).Distinct()],
@@ -437,6 +436,10 @@ public static partial class TimelineBuilder
     /// <summary>Parts that apps share. They come with the apps that need them.</summary>
     [GeneratedRegex(@"^Microsoft\.(VCLibs|NET\.Native|UI\.Xaml|WindowsAppRuntime|DirectXRuntime|Services\.Store\.Engagement|Winget\.Source)")]
     private static partial Regex SharedPart();
+
+    /// <summary>Some installers state the folder of all programs as their own.</summary>
+    [GeneratedRegex(@"\\(Program Files( \(x86\))?|ProgramData|Users|Windows|System32|SysWOW64)$", RegexOptions.IgnoreCase)]
+    private static partial Regex SharedFolder();
 
     [GeneratedRegex(@"\\WindowsApps\\([^_\\]+)_[^\\]*_([a-z0-9]{13})\\", RegexOptions.IgnoreCase)]
     private static partial Regex StoreFolder();

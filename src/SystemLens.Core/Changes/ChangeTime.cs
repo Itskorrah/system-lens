@@ -2,7 +2,7 @@ namespace SystemLens.Core.Changes;
 
 public enum TimePrecision
 {
-    /// <summary>Windows recorded the moment.</summary>
+    /// <summary>Windows recorded the moment. Several changes in a row have a first and a last moment.</summary>
     Exact,
     /// <summary>Only the date is known.</summary>
     Day,

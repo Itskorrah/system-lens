@@ -682,6 +682,106 @@ public class FlowTests
     });
 
     [Fact]
+    public Task The_timeline_leads_from_a_problem_to_what_came_before_and_back_to_the_page_that_can_undo_it() => Ui.WithDemo(async (shell, _) =>
+    {
+        ChangesViewModel page = shell.Pages.OfType<ChangesViewModel>().Single();
+        shell.SelectedPage = page;
+        await shell.Changes.RefreshAsync();
+        Assert.StartsWith("Photo Studio was updated from 15.0.4 to 15.1.0, 2 hours before this began: PhotoStudio.exe crashed", page.Headline);
+        Assert.Single(page.Rows, r => r.What.StartsWith("Photo Studio was", StringComparison.Ordinal));
+        Assert.DoesNotContain("Missing", page.Counts);
+        page.Filter = TimelineFilter.Changes;
+        Assert.DoesNotContain(page.Rows, r => r.IsProblem);
+        page.ShowStandout();
+        Assert.Equal(TimelineFilter.All, page.Filter);
+        Assert.Equal("PhotoStudio.exe crashed", page.Current!.What);
+        Assert.Equal(page.Current.Day, page.SelectedDay);
+        DetailPart before = page.Detail.Single(p => p.Label == "Happened before");
+        Assert.Contains("same app", before.Items[0].Note);
+
+        // The same line stays chosen when everything is read again.
+        string key = page.Current.Key;
+        await shell.Changes.RefreshAsync();
+        Assert.Equal(key, page.Current?.Key);
+
+        int shown = page.Rows.Count;
+        page.ShowRoutine = true;
+        Assert.True(page.Rows.Count > shown);
+        page.ShowRoutine = false;
+        TimelineRow setting = page.Rows.Single(r => r.Kind == "Setting");
+        page.SelectedDay = setting.Day;
+        Assert.Equal(setting.Day, page.Current?.Day);
+        DateOnly empty = page.Days.First(d => d is { Problems: 0, Changes: 0 }).Day;
+        page.SelectedDay = empty;
+        Assert.Null(page.Current);
+        Assert.Equal(empty, page.SelectedDay);
+        page.Current = setting;
+        page.Go(page.Actions.Single());
+        Assert.Same(shell.WindowsSettings, shell.SelectedPage);
+        Assert.All(page.Rows.Select(r => r.Change?.Action?.Destination).OfType<string>(), d => Assert.True(d.StartsWith("ms-settings:", StringComparison.Ordinal) || shell.Pages.Any(p => p.Id == d), d));
+    });
+
+    [Fact]
+    public Task A_change_made_elsewhere_is_noticed_and_one_made_here_is_listed_once() => Ui.WithDemo(async (shell, services) =>
+    {
+        ChangesViewModel page = shell.Pages.OfType<ChangesViewModel>().Single();
+        shell.SelectedPage = page;
+        await shell.Changes.RefreshAsync();
+        int rows = page.Rows.Count;
+        WindowsSetting taskbar = services.Settings.Settings.First(s => s.Key is not null && SettingsCheck.Of(s, services.WindowsSettings).CanChange);
+        int other = SettingsCheck.Of(taskbar, services.WindowsSettings).Offered.First().Data;
+        services.WindowsSettings.Write(taskbar, other);
+        await shell.Changes.RefreshAsync();
+        Assert.Equal(rows + 1, page.Rows.Count);
+        Assert.StartsWith(taskbar.Name + " changed from", page.Rows[0].What);
+
+        StartupEntry chat = services.Machine.ReadStartup().Single(e => e.Name == "Chat");
+        shell.Pages.OfType<StartupViewModel>().Single().Change(new StartupRow(chat));
+        await shell.Dialog!.ConfirmAsync();
+        shell.Dialog.Cancel();
+        await shell.Changes.RefreshAsync();
+        Assert.Equal(rows + 2, page.Rows.Count);
+        Assert.Equal("SystemLens", page.Rows[0].Kind);
+    });
+
+    [Fact]
+    public Task Noticing_changes_can_be_turned_off_and_erased() => Ui.WithDemo(async (shell, services) =>
+    {
+        ChangesViewModel page = shell.Pages.OfType<ChangesViewModel>().Single();
+        await shell.Changes.RefreshAsync();
+        Assert.NotNull(services.History.GetSeen("Startup"));
+        shell.OpenSettings();
+        shell.Settings.Forget(); // Not asked yet.
+        Assert.NotNull(services.History.GetSeen("Startup"));
+        shell.Settings.IsNoticing = false;
+        shell.Settings.AskForget();
+        shell.Settings.Forget();
+        await shell.Changes.RefreshAsync();
+        Assert.Null(services.History.GetSeen("Startup"));
+        Assert.DoesNotContain(page.Rows, r => r.Kind is "Startup" or "Setting");
+        Assert.Contains("What SystemLens noticed", page.Counts);
+        Assert.Equal("Turned off", page.Sources.Single(s => s.Name == "What SystemLens noticed").State);
+        shell.Settings.IsNoticing = true;
+        await shell.Changes.RefreshAsync();
+        Assert.NotNull(services.History.GetSeen("Startup"));
+        Assert.False(page.Sources.Single(s => s.Name == "What SystemLens noticed").IsMissing);
+    });
+
+    [Fact]
+    public Task Many_requests_at_once_read_one_after_the_other_and_end_with_the_newest_state() => Ui.WithDemo(async (shell, services) =>
+    {
+        await shell.Changes.RefreshAsync();
+        for (int round = 0; round < 5; round++)
+        {
+            Task[] all = [.. Enumerable.Range(0, 6).Select(_ => shell.Changes.RefreshAsync())];
+            services.Memory.Erase();
+            await Task.WhenAll([.. all, shell.Changes.RefreshAsync()]);
+            Assert.Null(shell.Changes.Problem);
+            Assert.NotNull(services.Memory.Since);
+        }
+    });
+
+    [Fact]
     public Task The_demo_says_why_it_opens_nothing() => Ui.WithDemo((shell, _) =>
     {
         shell.Settings.OpenProject();

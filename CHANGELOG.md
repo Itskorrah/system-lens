@@ -4,6 +4,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.0-alpha.9] - 2026-12-28
+
+### Added
+
+- What changed?, a new page. One timeline shows apps, Windows updates, drivers, startup entries and settings that changed, beside crashes, unexpected shutdowns and slow periods of the last 30 days.
+- For each problem it shows what happened in the three days before, how well that fits, what is not known and how to check it yourself. If nothing stands out, it says so.
+- Slow periods. SystemLens reports ten minutes or more in which the processor, memory or disk was far above what is usual for this PC. It can judge only the time when it was open.
+- Where this comes from, a list of every source with how far back it reaches, how exact it is and what it cannot show. A source that cannot be read is shown as missing.
+- SystemLens now remembers your apps, startup entries and Windows settings, because Windows does not record when some of them change. This stays on your PC. Settings can turn it off and erase it.
+- An explanation of why "before" is not "because".
+
+### Changed
+
+- Crashes in History use the same words as the new page.
+
 ## [0.1.0-alpha.8] - 2026-12-28
 
 ### Added

@@ -22,7 +22,7 @@ internal static class When
 
     public static string Long(ChangeTime when) => when.Precision switch
     {
-        TimePrecision.Exact => Text(when.To),
+        TimePrecision.Exact => when.From == when.To ? Text(when.To) : $"From {Text(when.From)} to {Text(when.To)}",
         TimePrecision.Day => when.From.LocalDateTime.ToString("d MMM yyyy", CultureInfo.CurrentCulture) + ". Windows keeps only the date.",
         _ => $"Between {Text(when.From)} and {Text(when.To)}. SystemLens saw the difference between two looks.",
     };
