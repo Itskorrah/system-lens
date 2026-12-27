@@ -41,7 +41,7 @@ public static class SlowPeriods
     public static SlowCheck Find(IReadOnlyList<MinuteRecord> minutes, TimeZoneInfo zone)
     {
         IGrouping<DateOnly, MinuteRecord>[] days = [.. minutes.OrderBy(m => m.Minute).GroupBy(m => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(m.Minute, zone).DateTime))];
-        var periods = new List<SlowPeriod>();
+        List<Judged>[] judged = [.. Measures.Select(_ => new List<Judged>())];
         DateTimeOffset? judgedFrom = null;
         var earlier = new List<MinuteRecord>();
         for (int day = 0; day < days.Length; day++)
@@ -49,11 +49,12 @@ public static class SlowPeriods
             if (day >= DaysNeeded && earlier.Count >= MinutesNeeded)
             {
                 judgedFrom ??= days[day].First().Minute;
-                foreach ((Measure measure, double floor, Func<MinuteRecord, double?> read) in Measures)
+                for (int i = 0; i < Measures.Length; i++)
                 {
-                    if (Usual(earlier, read) is { } usual)
+                    if (Usual(earlier, Measures[i].Read) is { } usual)
                     {
-                        periods.AddRange(In([.. days[day]], measure, Math.Max(floor, usual + Margin), usual, read));
+                        double level = Math.Max(Measures[i].Floor, usual + Margin);
+                        judged[i].AddRange(days[day].Select(m => new Judged(m.Minute, Measures[i].Read(m), level, usual)));
                     }
                 }
             }
@@ -61,7 +62,7 @@ public static class SlowPeriods
             earlier.AddRange(days[day]);
         }
 
-        return new SlowCheck([.. periods.OrderBy(p => p.From)], judgedFrom, minutes.Count, days.Length);
+        return new SlowCheck([.. Measures.SelectMany((m, i) => In(judged[i], m.Measure)).OrderBy(p => p.From)], judgedFrom, minutes.Count, days.Length);
     }
 
     /// <summary>The 95th percentile, or null when Windows did not report this often enough.</summary>
@@ -71,10 +72,14 @@ public static class SlowPeriods
         return values.Length < MinutesNeeded ? null : values[(int)(values.Length * 0.95)];
     }
 
-    private static IEnumerable<SlowPeriod> In(IReadOnlyList<MinuteRecord> day, Measure measure, double level, double usual, Func<MinuteRecord, double?> read)
+    /// <summary>One minute with the limit of its day. A period that passes midnight keeps the limit it began with, or its own minutes would make it look usual.</summary>
+    private readonly record struct Judged(DateTimeOffset At, double? Value, double Level, double Usual);
+
+    private static IEnumerable<SlowPeriod> In(IReadOnlyList<Judged> minutes, Measure measure)
     {
         var run = new List<(DateTimeOffset At, double Value)>();
         int below = 0;
+        double level = 0, usual = 0;
 
         SlowPeriod? Finish()
         {
@@ -85,24 +90,27 @@ public static class SlowPeriods
             return found is not null && found.Average >= level ? found : null;
         }
 
-        foreach (MinuteRecord minute in day)
+        foreach (Judged minute in minutes)
         {
-            double? value = read(minute);
-
             // A gap means that SystemLens was closed or the PC slept, so nothing is known about it.
-            bool continues = value is not null && (run.Count == 0 || minute.Minute - run[^1].At <= 2 * Minute);
+            bool continues = minute.Value is not null && (run.Count == 0 || minute.At - run[^1].At <= 2 * Minute);
             if (!continues && Finish() is { } ended)
             {
                 yield return ended;
             }
 
-            if (value is not { } v || (run.Count == 0 && v < level))
+            if (run.Count == 0)
+            {
+                (level, usual) = (minute.Level, minute.Usual);
+            }
+
+            if (minute.Value is not { } v || (run.Count == 0 && v < level))
             {
                 continue;
             }
 
             // Two calmer minutes in a row do not end a period.
-            run.Add((minute.Minute, v));
+            run.Add((minute.At, v));
             below = v < level ? below + 1 : 0;
             if (below > 2 && Finish() is { } calm)
             {

@@ -141,6 +141,18 @@ public class SlowPeriodTests
         Assert.InRange(found.Usual, 10, 87);
     }
 
+    [Theory]
+    [InlineData(5, 5)]
+    [InlineData(40, 25)]
+    public void A_busy_time_across_midnight_is_one_period(int before, int after)
+    {
+        DateTimeOffset midnight = new(2026, 6, 7, 0, 0, 0, TimeSpan.Zero);
+        List<MinuteRecord> minutes = Normal(5);
+        minutes.AddRange(Enumerable.Range(-60, 120).Select(m => new MinuteRecord(midnight.AddMinutes(m), m >= -before && m < after ? 98 : 5, 55, 1, null)));
+        SlowPeriod found = Assert.Single(SlowPeriods.Find(minutes, TimeZoneInfo.Utc).Periods);
+        Assert.Equal((midnight.AddMinutes(-before), midnight.AddMinutes(after)), (found.From, found.To));
+    }
+
     [Fact]
     public void A_PC_that_works_hard_every_day_is_not_slow()
     {
@@ -471,6 +483,20 @@ public class TimelineTests
         Status = RunStatus.Completed,
         Steps = [new StepRecord(0, step, new StepResult(status, "") { RestoreData = "x" })],
     };
+
+    [Fact]
+    public void Only_a_step_that_changed_the_app_itself_explains_its_update()
+    {
+        DateTimeOffset at = Now.AddDays(-4);
+        WindowsRecords records = Windows(apps: [Desktop("Chat", "2", Day(4))]);
+        var was = new StepState("1", "Before");
+        Assert.Single(Build(records, Own(runs: [Run(new UpdateStep("Maker.Chat", "Chat", "2") { Before = was }, StepStatus.Succeeded, at)])).Changes);
+
+        // Switching its startup entry, removing it, or an update that did not happen, is not why it was updated.
+        Assert.Equal(2, Build(records, Own(runs: [Run(new StartupStep("Chat", StartupSource.UserRegistry, false) { Before = was, Command = "" }, StepStatus.Succeeded, at)])).Changes.Count);
+        Assert.Equal(2, Build(records, Own(runs: [Run(new RemoveAppStep("Chat_1", "Chat", "Maker", "") { Before = was }, StepStatus.Succeeded, at)])).Changes.Count);
+        Assert.Equal(["Chat"], Build(records, Own(runs: [Run(new UpdateStep("Maker.Chat", "Chat", "2") { Before = was }, StepStatus.Failed, at)])).Changes.Single().Apps);
+    }
 
     [Fact]
     public void What_SystemLens_did_itself_is_listed_once_with_its_way_back()

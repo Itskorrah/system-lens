@@ -73,7 +73,7 @@ public class ChangeReaderTests
             mine = [.. ChangeReader.Read(Month).Installers.OrEmpty.Where(r => r.Name.StartsWith(name, StringComparison.Ordinal))];
         }
 
-        Assert.Equal([(InstallerAct.Installed, "2.0"), (InstallerAct.Patched, "2.0"), (InstallerAct.Removed, "1.0")], mine.Select(r => (r.Act, r.Version)).Order());
+        Assert.Equal([(InstallerAct.Installed, "2.0"), (InstallerAct.Removed, "1.0"), (InstallerAct.Patched, "2.0")], mine.Select(r => (r.Act, r.Version!)).Order());
         Assert.All(mine, r => Assert.Equal(name, r.Name));
     }
 }

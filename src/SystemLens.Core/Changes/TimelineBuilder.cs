@@ -174,7 +174,7 @@ public static partial class TimelineBuilder
         }
 
         // What SystemLens did itself is listed with its way back.
-        facts.RemoveAll(f => runs.Any(r => f.When.Overlaps(new ChangeTime(r.StartedAt, r.FinishedAt ?? r.StartedAt, TimePrecision.Between), TimeSpan.FromMinutes(2)) && AppsOf(r).Any(n => ChangeNames.AppKey(n) == f.Key)));
+        facts.RemoveAll(f => runs.Any(r => f.When.Overlaps(new ChangeTime(r.StartedAt, r.FinishedAt ?? r.StartedAt, TimePrecision.Between), TimeSpan.FromMinutes(2)) && r.Steps.Any(s => Made(s, f))));
 
         // The Store does not say whether an app was new. If it was there before, it was not.
         for (int i = 0; i < facts.Count; i++)
@@ -379,8 +379,24 @@ public static partial class TimelineBuilder
         _ => [],
     });
 
+    /// <summary>True when the step may have changed something. A skipped or failed one explains nothing.</summary>
+    private static bool Took(StepRecord step) => step.Result.Status is not (StepStatus.NotRun or StepStatus.SkippedChanged or StepStatus.Failed);
+
+    /// <summary>True when this step is what happened to the app. Switching its startup entry is not.</summary>
+    private static bool Made(StepRecord step, AppFact fact)
+    {
+        (string[] names, bool removes) = step.Step switch
+        {
+            UpdateStep update => ([update.Name], false),
+            InstallStep install => ([install.Name], false),
+            RemoveAppStep remove => ([remove.Name, remove.FamilyName], true),
+            _ => (Array.Empty<string>(), false),
+        };
+        return Took(step) && removes == (fact.Act == AppAct.Removed) && names.Any(n => ChangeNames.AppKey(n) == fact.Key);
+    }
+
     /// <summary>True when this run explains what was noticed, so it is not listed twice.</summary>
-    private static bool Made(ActionRun run, NoticedChange n) => run.StartedAt <= n.Until && run.Steps.Any(s =>
+    private static bool Made(ActionRun run, NoticedChange n) => run.StartedAt <= n.Until && run.Steps.Where(Took).Any(s =>
     {
         bool putBack = s.Result.Status == StepStatus.Restored;
         bool inTime = run.StartedAt >= n.From - TimeSpan.FromMinutes(1);
