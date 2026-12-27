@@ -71,12 +71,20 @@ public class StorePackagesTests
             Assert.All(offered, a => Assert.NotNull(packages.Installed(a.Package.FamilyName)));
             Assert.All(marks, m => Assert.False(File.Exists(m), "The review says that the data does not come back."));
 
-            // Without the copy for new accounts, removing the app from the last account also removes its files.
             KnownApp last = offered[0].Known!;
-            await new PackageManager().DeprovisionPackageForAllUsersAsync(last.FamilyName);
             ActionPlan again = factory.RemoveApps([last]).Plan;
             run = await executor.RunAsync(again.Approve(again.Fingerprint), null, default);
             Assert.True(run.Status == RunStatus.Completed, run.Steps[0].Result.Message);
+
+            // Windows holds on to its copy for longer than it needs, so take it away as an administrator would.
+            var manager = new PackageManager();
+            await manager.DeprovisionPackageForAllUsersAsync(last.FamilyName);
+            foreach (string copy in manager.FindPackages(last.FamilyName).Select(p => p.Id.FullName).ToArray())
+            {
+                await manager.RemovePackageAsync(copy, RemovalOptions.RemoveForAllUsers);
+            }
+
+            Assert.Empty(manager.FindPackages(last.FamilyName));
             StepResult undo = (await executor.RestoreAsync(run, null, default)).Steps[0].Result;
             Assert.Equal(StepStatus.Succeeded, undo.Status);
             Assert.StartsWith(ActionExecutor.UndoFailed + "Windows kept no copy", undo.Message);
