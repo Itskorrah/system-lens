@@ -3,6 +3,7 @@ using SystemLens.Core.Apps;
 using Windows.ApplicationModel;
 using Windows.Foundation;
 using Windows.Management.Deployment;
+using PackageStatus = Windows.ApplicationModel.PackageStatus;
 
 namespace SystemLens.Windows.Apps;
 
