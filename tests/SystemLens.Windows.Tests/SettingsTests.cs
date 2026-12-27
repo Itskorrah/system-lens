@@ -86,17 +86,18 @@ public class SettingsTests
         Registry.CurrentUser.DeleteSubKeyTree(usb.Key!, throwOnMissingSubKey: false);
         foreach (bool used in new[] { false, true })
         {
+            string[] missing = [.. new[] { @"Software\Microsoft\Shell", usb.Key! }.Where(k => !Exists(k))]; // A new profile lacks both.
             SettingStep step = (SettingStep)new PlanFactory([handler]).ChangeSettings([new SettingRequest(usb, usb.Choice(0)!)]).Plan.Steps[0];
             StepOutcome outcome = handler.Execute(step, new Progress<string>(), default);
-            Assert.Equal("none|" + usb.Key, outcome.RestoreData);
+            Assert.Equal(string.Join('|', missing.Prepend("none")), outcome.RestoreData);
             if (used)
             {
                 windows.Write(Catalog.Find("power-weak-charger")!, 0);
             }
 
             handler.Restore(step, outcome.RestoreData!, new Progress<string>(), default);
+            Assert.All(missing, k => Assert.Equal(used, Exists(k)));
             using RegistryKey? key = Registry.CurrentUser.OpenSubKey(usb.Key!);
-            Assert.Equal(used, key is not null);
             Assert.Null(key?.GetValue(usb.Value));
         }
 
@@ -136,6 +137,12 @@ public class SettingsTests
                 key.DeleteValue(policy.Value!);
             }
         }
+    }
+
+    private static bool Exists(string path)
+    {
+        using RegistryKey? key = Registry.CurrentUser.OpenSubKey(path);
+        return key is not null;
     }
 
     private static string Keys(WindowsSetting setting)
