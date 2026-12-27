@@ -79,7 +79,7 @@ internal static class DemoMachine
         }
     }
 
-    private sealed class Data(DemoDisk disk, DemoStartup startup, DemoApps apps, DemoStorePackages packages) : IMachineData
+    private sealed class Data(DemoDisk disk, DemoStartup startup, DemoApps added, DemoStorePackages packages) : IMachineData
     {
         public const long FreeBytes = DemoDisk.FreeOnC;
 
@@ -126,7 +126,7 @@ internal static class DemoMachine
             DateOnly today = DateOnly.FromDateTime(DateTime.Now);
             InstalledApp App(string name, string publisher, string version, long? megabytes, int days, AppKind kind = AppKind.Desktop, bool system = false) =>
                 new(name, name, publisher, version, megabytes * MB, today.AddDays(-days), kind, null, system);
-            return
+            InstalledApp[] apps =
             [
                 App("Archive Tool", "Example Software", "24.9", 6, 310),
 
@@ -141,8 +141,9 @@ internal static class DemoMachine
                 App("Web Browser", "Example Web", "143.0", 610, 400),
                 App("Driver Helper Service", "Example Hardware", "4.1", 18, 400, system: true),
                 .. packages.Apps().Select(p => App(p.Name, p.Publisher!, p.Version, null, 412, AppKind.Store)),
-                .. apps.Added().Select(a => App(a.Name, a.Publisher, a.Version, null, 0)),
+                .. added.Added().Select(a => App(a.Name, a.Publisher, a.Version, null, 0)),
             ];
+            return [.. apps.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)];
         }
 
         public bool IsRestartPending() => true;

@@ -21,6 +21,9 @@ public class StorePackagesTests
         Assert.Contains(all, p => p.Kind == StorePackageKind.SharedPart);
         Assert.True(all.All(p => p.FullName.Length > 0 && p.Name.Length > 0 && p.Version.Count(c => c == '.') == 3));
 
+        // A package that seems to need itself would never be offered.
+        Assert.True(all.Where(p => p.Kind == StorePackageKind.App).All(p => !p.NeededBy.Contains(p.Name)));
+
         PreinstalledCheck check = PreinstalledCheck.Of(all, Catalog);
         Assert.True(check.Offered.All(a => a.Known is { WhyKept: null } && a.Package is { Kind: StorePackageKind.App, NeededBy.Count: 0, Problem: null }));
         foreach (StorePackage one in all.Where(p => p.Kind == StorePackageKind.App).Take(3))

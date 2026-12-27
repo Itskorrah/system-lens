@@ -38,7 +38,7 @@ if (args is ["--preinstalled"])
         double read = Stopwatch.GetElapsedTime(start).TotalSeconds;
         start = Stopwatch.GetTimestamp();
         bool same = check.Offered is not [var first, ..] || packages.Find(first.Package.FamilyName)?.FullName == first.Package.FullName;
-        Console.WriteLine($"preinstalled {run}: {check.Offered.Count} offered, {check.LeftOut.Count} left out ({check.LeftOut.Count(a => a.Known is null)} not known), {check.WindowsParts} Windows parts, {check.SharedParts} shared parts, {read:N2} s. Finding one again {(same ? "matches" : "DIFFERS")}, {Stopwatch.GetElapsedTime(start).TotalSeconds:N2} s");
+        Console.WriteLine($"preinstalled {run}: {check.Offered.Count} offered, {check.LeftOut.Count} left out ({check.LeftOut.Count(a => a.Known is null)} not known, {check.LeftOut.Count(a => a.Known is { WhyKept: null })} held back by their state), {check.WindowsParts} Windows parts, {check.SharedParts} shared parts, {read:N2} s. Finding one again {(same ? "matches" : "DIFFERS")}, {Stopwatch.GetElapsedTime(start).TotalSeconds:N2} s");
     }
 
     return;

@@ -73,7 +73,9 @@ public sealed class StorePackages : IStorePackages
             {
                 if (!package.IsFramework && !package.IsResourcePackage)
                 {
-                    pairs.AddRange(package.Dependencies.Select(d => d.Id.FamilyName).Where(isWanted).Select(f => (f, NameOf(package))));
+                    // An app also names its own language and scale packages, which belong to the same family.
+                    string own = package.Id.FamilyName;
+                    pairs.AddRange(package.Dependencies.Select(d => d.Id.FamilyName).Where(f => f != own && isWanted(f)).Select(f => (f, NameOf(package))));
                 }
             }
             catch (Exception ex) when (IsUnreadable(ex))
