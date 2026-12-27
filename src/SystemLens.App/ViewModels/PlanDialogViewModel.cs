@@ -13,8 +13,13 @@ public sealed partial class PlanStepViewModel(int index, PlanStep step, string b
 {
     public int Index { get; } = index;
     public string Target { get; } = step.Target;
-    public string Before { get; } = before;
-    public string After { get; } = after;
+
+    [ObservableProperty]
+    public partial string Before { get; private set; } = before;
+
+    [ObservableProperty]
+    public partial string After { get; private set; } = after;
+
     public string? Detail { get; } = step switch
     {
         RecycleStep { KeptCopyPath: { } kept } => "Keeping " + kept,
@@ -38,6 +43,13 @@ public sealed partial class PlanStepViewModel(int index, PlanStep step, string b
     /// <summary>What a long step is doing at the moment.</summary>
     [ObservableProperty]
     public partial string Activity { get; set; } = "";
+
+    /// <summary>After an undo in the same dialog, the line shows the way back instead of the change.</summary>
+    public void ShowWayBack()
+    {
+        Before = step.ProposedState;
+        After = step.RestoredState;
+    }
 
     partial void OnResultChanged(StepResult? value)
     {
@@ -214,6 +226,11 @@ public sealed partial class PlanDialogViewModel : ObservableObject
             }
 
             step.Result = record.Result;
+            if (record.Result.Status == StepStatus.Restored)
+            {
+                step.ShowWayBack();
+            }
+
             if (Phase == PlanPhase.Running && record.Result.Status is not (StepStatus.NotRun or StepStatus.Started) && _reported.Add(record.Index))
             {
                 Completed = Math.Min(Total, _reported.Count);

@@ -169,8 +169,10 @@ public class FlowTests
         startup.Change(startup.Rows.Single(r => r.Name == row.Name));
         await shell.Dialog!.ConfirmAsync();
         Assert.True(shell.Dialog.CanUndo);
+        string was = shell.Dialog.Steps[0].Before;
         await shell.Dialog.UndoAsync();
         Assert.False(shell.Dialog.CanUndo);
+        Assert.Equal(was, shell.Dialog.Steps[0].After); // The line now shows the way back.
         Assert.Equal("Everything is back as it was.", shell.Dialog.Summary);
     });
 

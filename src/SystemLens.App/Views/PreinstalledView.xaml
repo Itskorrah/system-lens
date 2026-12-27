@@ -21,6 +21,13 @@
               <TextBlock Text="{Binding ChosenText}" VerticalAlignment="Center" TextWrapping="Wrap" />
             </DockPanel>
           </Border>
+          <TextBlock DockPanel.Dock="Bottom" Text="Select an app to see what stops working without it and what is deleted." Margin="0,10,0,12">
+            <TextBlock.Style>
+              <Style TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+                <Style.Triggers><DataTrigger Binding="{Binding HasCurrent}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers>
+              </Style>
+            </TextBlock.Style>
+          </TextBlock>
           <Grid DockPanel.Dock="Bottom" Margin="0,10,0,12" MaxWidth="860" HorizontalAlignment="Left" Visibility="{Binding HasCurrent, Converter={StaticResource Visible}}">
             <Grid.ColumnDefinitions><ColumnDefinition Width="132" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
@@ -48,11 +55,15 @@
       </DockPanel>
 
       <Grid Visibility="{Binding List, Converter={StaticResource Matches}, ConverterParameter=LeftOut}">
-        <DataGrid x:Name="LeftOutTable" ItemsSource="{Binding LeftOut}" Visibility="{Binding LeftOut, Converter={StaticResource NotEmpty}}" AutomationProperties.Name="Apps that are not offered">
+        <DataGrid x:Name="LeftOutTable" RowHeight="NaN" MinRowHeight="30" ItemsSource="{Binding LeftOut}" Visibility="{Binding LeftOut, Converter={StaticResource NotEmpty}}" AutomationProperties.Name="Apps that are not offered">
           <DataGrid.Columns>
             <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="190" ElementStyle="{StaticResource CellText}" />
             <DataGridTextColumn x:Name="LeftOutMakerColumn" Header="Made by" Binding="{Binding Maker}" Width="130" ElementStyle="{StaticResource CellMuted}" />
-            <DataGridTextColumn Header="Why it is not offered" Binding="{Binding Reason}" Width="*" MinWidth="240" ElementStyle="{StaticResource CellText}" />
+            <DataGridTextColumn Header="Why it is not offered" Binding="{Binding Reason}" Width="*" MinWidth="240">
+              <DataGridTextColumn.ElementStyle>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource CellText}"><Setter Property="TextWrapping" Value="Wrap" /><Setter Property="Margin" Value="0,5" /></Style>
+              </DataGridTextColumn.ElementStyle>
+            </DataGridTextColumn>
           </DataGrid.Columns>
         </DataGrid>
       </Grid>

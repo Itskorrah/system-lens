@@ -64,6 +64,8 @@ internal static class Capture
             apps.Tab = AppsTab.Preinstalled;
             view.List = PreinstalledList.Offered;
             await view.ReloadAsync();
+            view.Current = null;
+            await Shoot(before + "preinstalled-start" + after, width, height, scale);
             view.Current = view.Offered.FirstOrDefault(r => r.Name == "Sticky Notes");
             foreach (PreinstalledRow row in view.Offered)
             {

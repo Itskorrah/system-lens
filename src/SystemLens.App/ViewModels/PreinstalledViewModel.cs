@@ -39,7 +39,7 @@ public sealed record RemovedRow(ActionRun Run, RemoveAppStep Step, string? Store
     public bool HasStorePage => StoreId is not null;
 
     /// <summary>What an earlier attempt to put it back said.</summary>
-    public string Problem => Run.Steps[0].Result.Message is { } message && message.StartsWith(ActionExecutor.UndoFailed, StringComparison.Ordinal) ? "Windows could not put it back last time" : "";
+    public string Problem => Run.Steps[0].Result.Message is { } message && message.StartsWith(ActionExecutor.UndoFailed, StringComparison.Ordinal) ? "Could not be put back" : "";
 }
 
 /// <summary>Apps that came with Windows or the PC: which can be removed, which stay and why, and which were removed. Reads only this PC.</summary>
@@ -52,7 +52,7 @@ public sealed partial class PreinstalledViewModel(ShellViewModel shell, AppServi
     public partial PreinstalledList List { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OfferedLabel), nameof(LeftOutLabel), nameof(Status), nameof(EmptyText), nameof(CanReview), nameof(ChosenText))]
+    [NotifyPropertyChangedFor(nameof(OfferedLabel), nameof(LeftOutLabel), nameof(RemovedLabel), nameof(Status), nameof(EmptyText), nameof(CanReview), nameof(ChosenText))]
     public partial PreinstalledCheck? Check { get; private set; }
 
     [ObservableProperty]
@@ -99,7 +99,7 @@ public sealed partial class PreinstalledViewModel(ShellViewModel shell, AppServi
     public string Status => Check is null ? (Problem.Length > 0 ? "" : "Reading the apps of your account") : List switch
     {
         PreinstalledList.Offered => "These apps often come with Windows or a new PC. Windows does not say who installed an app, so one you installed yourself looks the same. Removing changes only your account.",
-        PreinstalledList.LeftOut => $"SystemLens does not offer these, for the reason beside each one. It also found {Format.Plural(Check.WindowsParts, "part of Windows", "parts of Windows")} and {Format.Plural(Check.SharedParts, "part", "parts")} that apps share. Those are never offered and not listed.",
+        PreinstalledList.LeftOut => $"SystemLens does not offer these, for the reason beside each one. It also found {Format.Plural(Check.WindowsParts, "part of Windows", "parts of Windows")} and {Format.Plural(Check.SharedParts, "part", "parts")} that apps share. Those are never offered, so they are not listed.",
         _ => "Apps that SystemLens removed and that are not here now. An app that comes back is set up as new, without the settings and data it had.",
     };
 

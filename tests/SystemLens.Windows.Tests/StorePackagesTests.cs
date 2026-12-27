@@ -39,10 +39,13 @@ public class StorePackagesTests
     public async Task Real_apps_are_removed_put_back_and_missed_when_no_copy_is_left()
     {
         var packages = new StorePackages();
-        PreinstalledApp[] offered = [.. PreinstalledCheck.Of(packages.Read(), Catalog).Offered.Take(6)];
+        PreinstalledCheck check = PreinstalledCheck.Of(packages.Read(), Catalog);
+        PreinstalledApp[] offered = [.. check.Offered.Take(6)];
+        string leftOut = string.Join("\n", check.LeftOut.Select(a => a.Package.FullName + ": " + a.Reason));
+        Assert.True(check.LeftOut.All(a => a.Known is not { WhyKept: null }), "An app that could be removed was left out.\n" + leftOut);
         if (offered.Length == 0)
         {
-            Assert.Skip("This machine came without any app that SystemLens offers to remove.");
+            Assert.Skip($"This machine came without any app that SystemLens offers to remove. It has {check.WindowsParts} parts of Windows, {check.SharedParts} shared parts and:\n" + leftOut);
         }
 
         TestContext.Current.SendDiagnosticMessage("Removing " + string.Join(", ", offered.Select(a => a.Name)));
