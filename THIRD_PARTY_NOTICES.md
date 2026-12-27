@@ -12,7 +12,7 @@ SystemLens includes these components in its release builds.
 | [SQLitePCLRaw](https://github.com/ericsink/SQLitePCL.raw) | 2.1.14 | Apache-2.0 | SourceGear, LLC |
 | [SQLite](https://www.sqlite.org/copyright.html) | bundled with SQLitePCLRaw | Public domain | |
 
-Tests also use [xUnit.net](https://github.com/xunit/xunit) (Apache-2.0) and [Microsoft.NET.Test.Sdk](https://github.com/microsoft/vstest) (MIT). They are not part of a release.
+Tests also use [xUnit.net](https://github.com/xunit/xunit) (Apache-2.0). It is not part of a release.
 
 The interface uses the Bahnschrift, Segoe UI and Segoe Fluent Icons fonts that come with Windows. SystemLens does not include or redistribute them.
 
