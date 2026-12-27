@@ -25,8 +25,9 @@ internal static class DemoMachine
         var history = new HistoryStore(Path.Combine(folder, "history.db"));
         var disk = new DemoDisk();
         var startup = new DemoStartup();
-        var apps = new DemoApps();
-        IStepHandler[] handlers = [new DemoRecycleHandler(disk), new DemoMoveHandler(disk), new Windows.Actions.StartupStepHandler(startup), new UpdateStepHandler(apps), new InstallStepHandler(apps)];
+        var packages = new DemoStorePackages();
+        var apps = new DemoApps(packages);
+        IStepHandler[] handlers = [new DemoRecycleHandler(disk), new DemoMoveHandler(disk), new Windows.Actions.StartupStepHandler(startup), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load())];
         var telemetry = new DemoTelemetry();
         var monitor = new MonitorService(telemetry, history, dispatcher);
         foreach (SystemSample sample in telemetry.Past(150))
@@ -39,11 +40,12 @@ internal static class DemoMachine
         {
             IsDemo = true,
             DataFolder = folder,
-            Machine = new Data(disk, startup, apps),
+            Machine = new Data(disk, startup, apps, packages),
             Directories = disk,
             Content = disk,
             Repositories = new DemoRepositories(),
             AppSource = apps,
+            StorePackages = packages,
             ListPlaces = new DemoListPlaces(folder),
             KnownFolders = PackageCaches.WithToolFolders(new Dictionary<string, string> { ["LocalAppData"] = DemoDisk.LocalAppData, ["UserProfile"] = DemoDisk.Profile, ["Windows"] = @"C:\Windows", ["SystemDrive"] = "C:" }, _ => null),
             History = history,
@@ -77,7 +79,7 @@ internal static class DemoMachine
         }
     }
 
-    private sealed class Data(DemoDisk disk, DemoStartup startup, DemoApps apps) : IMachineData
+    private sealed class Data(DemoDisk disk, DemoStartup startup, DemoApps added, DemoStorePackages packages) : IMachineData
     {
         public const long FreeBytes = DemoDisk.FreeOnC;
 
@@ -124,29 +126,31 @@ internal static class DemoMachine
             DateOnly today = DateOnly.FromDateTime(DateTime.Now);
             InstalledApp App(string name, string publisher, string version, long? megabytes, int days, AppKind kind = AppKind.Desktop, bool system = false) =>
                 new(name, name, publisher, version, megabytes * MB, today.AddDays(-days), kind, null, system);
-            return
+            InstalledApp[] apps =
             [
                 App("Archive Tool", "Example Software", "24.9", 6, 310),
-                App("Calculator", "Microsoft Corporation", "11.2508.4.0", null, 412, AppKind.Store),
+
                 App("Chat", "Example Social", "1.0.9214", 412, 45),
                 App("Cloud Drive", "Example Cloud", "118.0.2", 356, 402),
                 App("Code Editor", "Example Dev Tools", "1.107.0", 398, 12),
                 App("Game Launcher", "Example Games", "3.42.1", 1240, 220),
-                App("Music", "Example Audio", "1.2.76", 310, 98, AppKind.Store),
+
                 App("Photo Studio", "Example Imaging", "15.1.0", 3890, 160),
                 App("Star Courier", "Example Games", "2.1.4", 88400, 20),
                 App("Visual C++ 2015-2022 Redistributable (x64)", "Microsoft Corporation", "14.44.35211", 21, 220),
                 App("Web Browser", "Example Web", "143.0", 610, 400),
                 App("Driver Helper Service", "Example Hardware", "4.1", 18, 400, system: true),
-                .. apps.Added().Select(a => App(a.Name, a.Publisher, a.Version, null, 0)),
+                .. packages.Apps().Select(p => App(p.Name, p.Publisher!, p.Version, null, 412, AppKind.Store)),
+                .. added.Added().Select(a => App(a.Name, a.Publisher, a.Version, null, 0)),
             ];
+            return [.. apps.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)];
         }
 
         public bool IsRestartPending() => true;
     }
 }
 
-internal sealed class DemoApps : IAppSource
+internal sealed class DemoApps(DemoStorePackages packages) : IAppSource
 {
     private readonly Dictionary<string, AppUpdate> _available = new AppUpdate[]
     {
@@ -174,8 +178,7 @@ internal sealed class DemoApps : IAppSource
         new("ExampleWeb.WebBrowser", "Web Browser", "143.0", true),
         new("Microsoft.VCRedist.2015+.x64", "Visual C++ 2015-2022 Redistributable (x64)", "14.44.35211", true),
         new(@"ARP\Machine\X64\Star Courier", "Star Courier", "2.1.4", false),
-        new(@"MSIX\Example.Music_1.2.76.0_x64__example", "Music", "1.2.76", false),
-        new(@"MSIX\Example.Calculator_11.2508.4.0_x64__example", "Calculator", "11.2508.4.0", false),
+
     ];
 
     private readonly Dictionary<string, string> _installed = [];
@@ -211,6 +214,7 @@ internal sealed class DemoApps : IAppSource
         [
             .. _available.Values.Select(u => new InstalledPackage(u.PackageId, u.Name, InstalledVersion(u.PackageId)!, true)),
             .. _others,
+            .. packages.Apps().Select(p => new InstalledPackage(@"MSIX\" + p.FullName, p.Name, p.Version, false)),
             .. Added().Select(o => new InstalledPackage(o.PackageId, o.Name, o.Version, true)),
         ];
     }

@@ -282,6 +282,47 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
             leftOut);
     }
 
+    public ProposedPlan RemoveApps(IReadOnlyList<KnownApp> apps)
+    {
+        IStepHandler handler = _handlers[typeof(RemoveAppStep)];
+        var steps = new List<PlanStep>();
+        var leftOut = new List<(string, string)>();
+        foreach (KnownApp app in apps.DistinctBy(a => a.FamilyName, StringComparer.OrdinalIgnoreCase))
+        {
+            var draft = new RemoveAppStep(app.FamilyName, app.Name, app.Maker, app.Without + " " + app.Data) { Before = new StepState("", "") };
+            StepState now = handler.Observe(draft);
+            if (handler.Refuse(draft) is { } reason)
+            {
+                leftOut.Add((app.Name, reason));
+            }
+            else
+            {
+                steps.Add(draft with { Before = now });
+            }
+        }
+
+        bool one = steps.Count == 1;
+        return new ProposedPlan(
+            new ActionPlan
+            {
+                Title = one ? "Remove " + ((RemoveAppStep)steps[0]).Name : $"Remove {Format.Count(steps.Count)} apps",
+                Why = "You chose " + (one ? "this app" : "these apps") + ". Read what stops working and what is deleted before you confirm.",
+                Steps = steps,
+                ExpectedBenefit = (one ? "It leaves" : "They leave") + " the Start menu and no longer run or update for your account. This may free little space, because Windows often keeps a copy of the apps it came with.",
+                SideEffects =
+                [
+                    "Windows deletes what an app keeps for itself on this PC, such as settings, sign-ins and work you have not saved elsewhere. Getting the app back does not bring that back.",
+                    "Files you saved in your own folders, such as Documents and Pictures, stay.",
+                    "An app that is open is closed. Save your work first.",
+                    "Only your account on this PC changes. Other people who use it keep the app.",
+                    "Windows may add an app again by itself, when you sign in or after a large update. SystemLens cannot prevent that without administrator rights.",
+                ],
+                Reversibility = Reversibility.Conditional,
+                HowToReverse = "Undo it here or in History. Windows then sets the app up as new from its own copy, without the internet. If it kept none, get the app from the Microsoft Store, which uses the internet and may ask you to sign in.",
+            },
+            leftOut);
+    }
+
     /// <summary>When a folder is selected together with something inside it, the folder already covers it.</summary>
     private static IEnumerable<T> WithoutNested<T>(IEnumerable<T> requests, Func<T, string> path, Func<T, bool> isDirectory)
     {

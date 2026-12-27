@@ -57,6 +57,40 @@ internal static class Capture
             storage.DeveloperView = DeveloperView.Folders;
         }
 
+        async Task ShootPreinstalled(AppsViewModel apps, string before, string after, double width, double height, double scale)
+        {
+            PreinstalledViewModel view = apps.Preinstalled;
+            shell.SelectedPage = apps;
+            apps.Tab = AppsTab.Preinstalled;
+            view.List = PreinstalledList.Offered;
+            await view.ReloadAsync();
+            view.Current = null;
+            await Shoot(before + "preinstalled-start" + after, width, height, scale);
+            view.Current = view.Offered.FirstOrDefault(r => r.Name == "Sticky Notes");
+            foreach (PreinstalledRow row in view.Offered)
+            {
+                row.IsChosen = row.Name is "News" or "Sticky Notes" or "TikTok";
+            }
+
+            await Shoot(before + "preinstalled" + after, width, height, scale);
+            await view.ReviewAsync();
+            await Shoot(before + "preinstalled-review" + after, width, height, scale);
+            await shell.Dialog!.ConfirmAsync();
+            await Shoot(before + "preinstalled-done" + after, width, height, scale);
+            await shell.Dialog.UndoAsync();
+            await Shoot(before + "preinstalled-undone" + after, width, height, scale);
+            shell.Dialog.Cancel();
+            await view.ReloadAsync();
+            view.List = PreinstalledList.LeftOut;
+            await Shoot(before + "preinstalled-leftout" + after, width, height, scale);
+            view.List = PreinstalledList.Removed;
+            view.CurrentRemoved = view.Removed[0];
+            await Shoot(before + "preinstalled-removed" + after, width, height, scale);
+            view.PutBack();
+            await Shoot(before + "preinstalled-putback" + after, width, height, scale);
+            shell.Dialog.Cancel();
+        }
+
         foreach (ThemeChoice theme in new[] { ThemeChoice.Light, ThemeChoice.Dark })
         {
             string suffix = theme == ThemeChoice.Light ? "-light" : "-dark";
@@ -187,6 +221,7 @@ internal static class Capture
                 await apps.Lists.FinishAsync();
                 await Shoot("lists-review" + suffix, 1280, 820);
                 shell.Dialog!.Cancel();
+                await ShootPreinstalled(apps, "", suffix, 1280, 820, 1);
                 apps.Tab = AppsTab.Installed;
             }
         }
@@ -230,6 +265,7 @@ internal static class Capture
                 await Shoot(label + "-lists-ask", width, height, scale);
                 await apps.Lists.OpenAsync();
                 apps.Lists.Current = apps.Lists.Rows[4];
+                await ShootPreinstalled(apps, label + "-", "", width, height, scale);
                 apps.Tab = AppsTab.Installed;
                 shell.Settings.AskClear();
             }

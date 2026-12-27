@@ -8,3 +8,4 @@ Each record explains one decision that would be costly to reverse. Add a new rec
 4. [Keep history in local SQLite](0004-local-sqlite-history.md)
 5. [App lists use the WinGet format](0005-app-lists-use-the-winget-format.md)
 6. [Read Git repositories as files](0006-read-git-repositories-as-files.md)
+7. [Remove preinstalled apps for one user, from a list of known apps](0007-remove-apps-for-one-user.md)

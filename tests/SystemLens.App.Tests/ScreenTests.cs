@@ -259,6 +259,22 @@ public partial class ScreenTests
             await apps.Lists.ChooseAppsAsync();
             apps.Lists.Current = apps.Lists.Rows[^1];
             await Check("new list");
+            PreinstalledViewModel preinstalled = apps.Preinstalled;
+            apps.Tab = AppsTab.Preinstalled;
+            await preinstalled.ReloadAsync();
+            preinstalled.Current = preinstalled.Offered[0];
+            preinstalled.Offered[0].IsChosen = true;
+            await Check("preinstalled apps");
+            await preinstalled.ReviewAsync();
+            await Check("removal review");
+            await shell.Dialog!.ConfirmAsync();
+            shell.Dialog.Cancel();
+            await Ui.Until(() => preinstalled.Removed.Count == 1);
+            preinstalled.List = PreinstalledList.LeftOut;
+            await Check("preinstalled apps left out");
+            preinstalled.List = PreinstalledList.Removed;
+            preinstalled.CurrentRemoved = preinstalled.Removed[0];
+            await Check("removed apps");
 
             shell.SelectedPage = shell.Pages[0];
             ((OverviewViewModel)shell.Pages[0]).Findings[0].IsOpen = true;

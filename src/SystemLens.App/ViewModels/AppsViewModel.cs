@@ -9,7 +9,7 @@ using SystemLens.Core.Machine;
 
 namespace SystemLens.App.ViewModels;
 
-public enum AppsTab { Installed, Updates, Find, Lists }
+public enum AppsTab { Installed, Preinstalled, Updates, Find, Lists }
 
 public enum UpdatesPhase { Ask, Checking, Ready }
 
@@ -57,6 +57,7 @@ public sealed partial class AppsViewModel : PageViewModel
         _services = services;
         Find = new FindAppsViewModel(shell, services, () => _ = ReloadAsync());
         Lists = new AppListsViewModel(shell, services, () => _ = ReloadAsync());
+        Preinstalled = new PreinstalledViewModel(shell, services, () => _ = ReloadAsync());
         shell.State.Changed += (_, _) =>
         {
             _outdated = true;
@@ -66,6 +67,7 @@ public sealed partial class AppsViewModel : PageViewModel
 
     public FindAppsViewModel Find { get; }
     public AppListsViewModel Lists { get; }
+    public PreinstalledViewModel Preinstalled { get; }
 
     [ObservableProperty]
     public partial AppsTab Tab { get; set; }
@@ -219,7 +221,19 @@ public sealed partial class AppsViewModel : PageViewModel
         }
     }
 
-    protected override void OnShown() => OnShownOrChanged();
+    protected override void OnShown()
+    {
+        OnShownOrChanged();
+        OnTabChanged(Tab);
+    }
+
+    partial void OnTabChanged(AppsTab value)
+    {
+        if (IsShown && value == AppsTab.Preinstalled)
+        {
+            _ = Preinstalled.ReloadAsync();
+        }
+    }
 
     private void OnShownOrChanged()
     {

@@ -169,8 +169,10 @@ public class FlowTests
         startup.Change(startup.Rows.Single(r => r.Name == row.Name));
         await shell.Dialog!.ConfirmAsync();
         Assert.True(shell.Dialog.CanUndo);
+        string was = shell.Dialog.Steps[0].Before;
         await shell.Dialog.UndoAsync();
         Assert.False(shell.Dialog.CanUndo);
+        Assert.Equal(was, shell.Dialog.Steps[0].After); // The line now shows the way back.
         Assert.Equal("Everything is back as it was.", shell.Dialog.Summary);
     });
 
@@ -233,16 +235,89 @@ public class FlowTests
     });
 
     [Fact]
+    public Task Preinstalled_apps_are_chosen_removed_and_put_back() => Ui.WithDemo(async (shell, services) =>
+    {
+        AppsViewModel apps = shell.Pages.OfType<AppsViewModel>().Single();
+        PreinstalledViewModel view = apps.Preinstalled;
+        shell.SelectedPage = apps;
+        apps.Tab = AppsTab.Preinstalled;
+        await Ui.Until(() => view.Check is not null);
+        Assert.Equal(("Can be removed (10)", "Left out (9)", "Removed (0)"), (view.OfferedLabel, view.LeftOutLabel, view.RemovedLabel));
+        Assert.DoesNotContain(view.Offered, r => r.IsChosen);
+        Assert.False(view.CanReview);
+        Assert.All(view.LeftOut, r => Assert.NotEmpty(r.Reason));
+        Assert.Equal("Music", view.LeftOut[^1].Name); // Unknown apps come last.
+
+        PreinstalledRow Row(string name) => view.Offered.Single(r => r.Name == name);
+        Row("News").IsChosen = true;
+        Row("TikTok").IsChosen = true;
+        await view.ReloadAsync();
+        Assert.Equal("2 apps chosen", view.ChosenText); // Reading again keeps the choice.
+        await view.ReviewAsync();
+        PlanDialogViewModel review = shell.Dialog!;
+        Assert.Equal(["News", "TikTok"], review.Steps.Select(s => s.Target));
+        Assert.All(review.Steps, s => Assert.Contains("deleted", s.Detail));
+        Assert.Empty(services.History.Recent(5));
+        await review.ConfirmAsync();
+        Assert.Equal("All 2 changes were made and checked.", review.Summary);
+        review.Cancel();
+        await Ui.Until(() => view.Removed.Count == 2 && apps.Rows.Count > 0 && apps.Rows.All(r => r.Name != "News"));
+        Assert.Equal("Can be removed (8)", view.OfferedLabel);
+
+        // One of them comes back alone, although both were removed together.
+        view.List = PreinstalledList.Removed;
+        view.CurrentRemoved = view.Removed.Single(r => r.Name == "News");
+        view.PutBack();
+        Assert.Equal(("Undo: Remove News", "Installed as new"), (shell.Dialog!.Title, Assert.Single(shell.Dialog.Steps).After));
+        await shell.Dialog.ConfirmAsync();
+        Assert.Equal("The app is back, as new.", shell.Dialog.Summary);
+        shell.Dialog.Cancel();
+        await Ui.Until(() => view.Removed.Count == 1);
+        Assert.False(Row("News").IsChosen);
+
+        // Windows kept no copy of the other one. The reason is visible at once, in the list and in History.
+        view.CurrentRemoved = view.Removed[0];
+        view.PutBack();
+        await shell.Dialog!.ConfirmAsync();
+        Assert.Equal("0 of 1 put back. The reason is above.", shell.Dialog.Summary);
+        Assert.True(shell.Dialog.Steps[0].IsProblem);
+        Assert.Contains("Microsoft Store", shell.Dialog.Steps[0].Outcome);
+        shell.Dialog.Cancel();
+        await Ui.Until(() => view.Removed.Single().Problem.Length > 0);
+        Assert.True(view.CanPutBack && view.CanOpenStore);
+        view.OpenStore();
+        Assert.Contains("demo", shell.Notice);
+        var record = new RunViewModel(Assert.Single(services.History.Recent(5)));
+        Assert.Equal(("Partly put back", true), (record.Status, record.Steps[1].IsProblem));
+    });
+
+    [Fact]
+    public Task An_app_that_is_gone_before_the_review_is_left_out() => Ui.WithDemo(async (shell, services) =>
+    {
+        PreinstalledViewModel view = shell.Pages.OfType<AppsViewModel>().Single().Preinstalled;
+        await view.ReloadAsync();
+        PreinstalledRow weather = view.Offered.Single(r => r.Name == "Weather");
+        weather.IsChosen = true;
+        services.StorePackages.Remove(weather.App.Package.FullName, new Progress<string>()); // As if done in Windows Settings.
+        await view.ReviewAsync();
+        Assert.False(shell.Dialog!.CanConfirm);
+        Assert.Contains("not installed", Assert.Single(shell.Dialog.LeftOut));
+        shell.Dialog.Cancel();
+        await view.ReloadAsync();
+        Assert.Empty(view.Removed); // SystemLens did not remove it.
+    });
+
+    [Fact]
     public Task A_list_of_apps_is_chosen_and_saved() => Ui.WithDemo(async (shell, services) =>
     {
         AppListsViewModel lists = shell.Pages.OfType<AppsViewModel>().Single().Lists;
         await lists.ChooseAppsAsync();
         Assert.Equal(ListPhase.Ready, lists.Phase);
-        Assert.StartsWith("WinGet knows 8 of the 11 apps", lists.Summary, StringComparison.Ordinal);
+        Assert.StartsWith("WinGet knows 8 of the 28 apps", lists.Summary, StringComparison.Ordinal);
         Assert.True(lists.AllChosen);
         ListRow[] unknown = [.. lists.Rows.Where(r => !r.CanChoose)];
-        Assert.Equal(["Star Courier", "Calculator", "Music"], unknown.Select(r => r.Name));
-        Assert.Equal(unknown, lists.Rows.TakeLast(3));
+        Assert.Equal(["Star Courier", "Calculator", "Clipchamp"], unknown.Take(3).Select(r => r.Name));
+        Assert.Equal(unknown, lists.Rows.TakeLast(20));
         Assert.All(unknown, r => Assert.Contains("cannot go in the list", r.Detail));
 
         lists.AllChosen = false;

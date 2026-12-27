@@ -13,6 +13,10 @@ internal static class WindowsLinks
     public static bool OpenWeb(string url) =>
         Uri.TryCreate(url, UriKind.Absolute, out Uri? address) && address.Scheme == Uri.UriSchemeHttps && Start(new ProcessStartInfo(address.AbsoluteUri) { UseShellExecute = true });
 
+    /// <summary>Opens the page of one app in the Microsoft Store.</summary>
+    public static bool OpenStore(string storeId) =>
+        Core.Apps.KnownApp.IsStoreId(storeId) && Start(new ProcessStartInfo("ms-windows-store://pdp/?ProductId=" + storeId) { UseShellExecute = true });
+
     public static bool ShowInExplorer(string path) =>
         !path.Contains('"', StringComparison.Ordinal) && Path.Exists(path) && Start(new ProcessStartInfo(Explorer, "/select,\"" + path + "\""));
 

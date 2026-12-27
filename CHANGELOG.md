@@ -4,6 +4,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.0-alpha.7] - 2026-12-28
+
+### Added
+
+- Preinstalled, a new tab in Apps. It shows which apps that often come with Windows or a new PC are here, who made each one, what it does, what stops working without it and which data is lost. Choose the ones you do not want and review them. They are removed for your account only, without administrator rights.
+- A way back. Undo sets an app up again from the copy that Windows keeps, without the internet. The tab also lists what SystemLens removed and can open the app's page in the Microsoft Store.
+- Apps that Windows or other apps need, that Microsoft no longer offers, or that SystemLens does not know are left out, with the reason.
+- An explanation of what comes back with an app and what does not.
+
+### Changed
+
+- After an undo in a review, each line shows the way back instead of the change.
+- Older versions cannot read the history once this version has removed an app.
+
+### Fixed
+
+- When an undo fails, the reason is now shown in the review and in History.
+
 ## [0.1.0-alpha.6] - 2026-12-28
 
 ### Added

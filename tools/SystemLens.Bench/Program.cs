@@ -3,6 +3,7 @@
 // "--updates" times the check for app updates instead, and "--find words" a search for new apps. Both use the internet, as they do in the app.
 // "--lists" makes an app list of this PC and compares it, together with any list files that follow.
 // "--repositories [folder]" reads the Git repositories and package caches that a scan finds, and prints counts only.
+// "--preinstalled" reads the packages of this account and prints how many would be offered, without names. It removes nothing.
 using System.Diagnostics;
 using SystemLens.Core.Apps;
 using SystemLens.Core.Repositories;
@@ -21,6 +22,23 @@ if (args is ["--updates"])
         AppUpdate? one = check.Updates.Count > 0 ? check.Updates[0] : null;
         bool same = one is null || source.InstalledVersion(one.PackageId) == one.InstalledVersion;
         Console.WriteLine($"updates {run}: {check.Installed} apps, {check.Known} in the catalogue, {check.Updates.Count} updates, {check.Updates.Count(u => u.NeedsAgreement)} need an agreement, {check.Updates.Count(u => u.AsksForAdmin)} may ask for approval, version read back {(same ? "matches" : "DIFFERS")}, {Stopwatch.GetElapsedTime(start).TotalSeconds:N1} s");
+    }
+
+    return;
+}
+
+if (args is ["--preinstalled"])
+{
+    var packages = new StorePackages();
+    PreinstalledCatalog catalog = PreinstalledCatalog.Load();
+    for (int run = 1; run <= 2; run++)
+    {
+        long start = Stopwatch.GetTimestamp();
+        PreinstalledCheck check = PreinstalledCheck.Of(packages.Read(), catalog);
+        double read = Stopwatch.GetElapsedTime(start).TotalSeconds;
+        start = Stopwatch.GetTimestamp();
+        bool same = check.Offered is not [var first, ..] || packages.Find(first.Package.FamilyName)?.FullName == first.Package.FullName;
+        Console.WriteLine($"preinstalled {run}: {check.Offered.Count} offered, {check.LeftOut.Count} left out ({check.LeftOut.Count(a => a.Known is null)} not known, {check.LeftOut.Count(a => a.Known is { WhyKept: null })} held back by their state), {check.WindowsParts} Windows parts, {check.SharedParts} shared parts, {read:N2} s. Finding one again {(same ? "matches" : "DIFFERS")}, {Stopwatch.GetElapsedTime(start).TotalSeconds:N2} s");
     }
 
     return;

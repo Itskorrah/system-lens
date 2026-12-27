@@ -1,0 +1,241 @@
+{
+  "version": 1,
+  "apps": [
+    {
+      "familyName": "Microsoft.WindowsCalculator_8wekyb3d8bbwe", "name": "Calculator", "maker": "Microsoft", "storeId": "9WZDNCRFHVN5",
+      "what": "Calculates, converts units and currencies, and draws graphs.",
+      "without": "The calculator key that some keyboards have opens nothing.",
+      "data": "The history and memory of past calculations are deleted."
+    },
+    {
+      "familyName": "Microsoft.WindowsCamera_8wekyb3d8bbwe", "name": "Camera", "maker": "Microsoft", "storeId": "9WZDNCRFJBBG",
+      "what": "Takes photos and videos with the camera of this PC.",
+      "without": "Other apps can still use the camera, such as for video calls.",
+      "data": "Its settings are deleted. Photos and videos stay in your Pictures folder."
+    },
+    {
+      "familyName": "king.com.CandyCrushSaga_kgqvnymyfvs32", "name": "Candy Crush Saga", "maker": "King", "storeId": "9NBLGGH18846",
+      "what": "A puzzle game with purchases inside. Some PCs came with it.",
+      "without": "Only the game itself is gone.",
+      "data": "Progress that is not linked to an account is deleted."
+    },
+    {
+      "familyName": "king.com.CandyCrushSodaSaga_kgqvnymyfvs32", "name": "Candy Crush Soda Saga", "maker": "King", "storeId": "9NBLGGH1ZRPV",
+      "what": "A puzzle game with purchases inside. Some PCs came with it.",
+      "without": "Only the game itself is gone.",
+      "data": "Progress that is not linked to an account is deleted."
+    },
+    {
+      "familyName": "Clipchamp.Clipchamp_yxz26nhyzhsrt", "name": "Clipchamp", "maker": "Microsoft", "storeId": "9P1J8S7CCWWT",
+      "what": "Edits videos.",
+      "without": "Video projects can only be opened on the Clipchamp website.",
+      "data": "Projects or changes that are only on this PC can be lost. Export videos you still need first."
+    },
+    {
+      "familyName": "Microsoft.WindowsAlarms_8wekyb3d8bbwe", "name": "Clock", "maker": "Microsoft", "storeId": "9WZDNCRFJ3PR",
+      "what": "Alarms, timers, a stopwatch, world clocks and focus sessions.",
+      "without": "Alarms and timers you set in it no longer ring. The clock on the taskbar stays.",
+      "data": "Your alarms, timers and saved cities are deleted."
+    },
+    {
+      "familyName": "Microsoft.Copilot_8wekyb3d8bbwe", "name": "Copilot", "maker": "Microsoft", "storeId": "9NHT9RB2F4HD",
+      "what": "Microsoft's AI assistant.",
+      "without": "The Copilot key on newer keyboards may do something else. Copilot in Edge and in Office apps is separate and stays.",
+      "data": "Its settings and sign-in are deleted. Conversations saved to your account stay there."
+    },
+    {
+      "familyName": "Disney.37853FC22B2CE_6rarf9sa4v8jt", "name": "Disney+", "maker": "Disney", "storeId": "9NXQXXLFST89",
+      "what": "Plays films and series for people with a subscription. Some PCs came with it.",
+      "without": "You can still watch in a web browser. Removing the app does not end a subscription.",
+      "data": "Its settings, sign-in and anything it stored for watching offline are deleted."
+    },
+    {
+      "familyName": "C27EB4BA.DropboxOEM_xbfy0k16fey96", "name": "Dropbox promotion", "maker": "Dropbox", "storeId": "9NXVKMG8GMTZ",
+      "what": "Offers Dropbox to owners of a new PC. It is not the program that syncs your files.",
+      "without": "The offer is gone. An installed Dropbox keeps working.",
+      "data": "Its settings are deleted. Files in Dropbox stay."
+    },
+    {
+      "familyName": "FACEBOOK.FACEBOOK_8xx8rvfyw5nnt", "name": "Facebook", "maker": "Meta", "storeId": "9WZDNCRFJ2WL",
+      "what": "Shows Facebook in its own window. Some PCs came with it.",
+      "without": "Its notifications stop. The website still works.",
+      "data": "Its settings and sign-in are deleted. Your account stays."
+    },
+    {
+      "familyName": "Microsoft.WindowsFeedbackHub_8wekyb3d8bbwe", "name": "Feedback Hub", "maker": "Microsoft", "storeId": "9NBLGGH4R32N",
+      "what": "Sends problem reports and suggestions about Windows to Microsoft.",
+      "without": "You cannot send feedback from this PC, and feedback links in Windows open nothing.",
+      "data": "Drafts you have not sent are deleted."
+    },
+    {
+      "familyName": "Facebook.InstagramBeta_8xx8rvfyw5nnt", "name": "Instagram", "maker": "Meta", "storeId": "9NBLGGH5L9XT",
+      "what": "Shows Instagram in its own window. Some PCs came with it.",
+      "without": "Its notifications stop. The website still works.",
+      "data": "Its settings and sign-in are deleted. Your account stays."
+    },
+    {
+      "familyName": "7EE7776C.LinkedInforWindows_w1wdnht996qgy", "name": "LinkedIn", "maker": "LinkedIn", "storeId": "9WZDNCRFJ4Q7",
+      "what": "Shows LinkedIn in its own window. Some PCs came with it.",
+      "without": "Its notifications stop. The website still works.",
+      "data": "Its settings and sign-in are deleted. Your account stays."
+    },
+    {
+      "familyName": "Microsoft.MicrosoftOfficeHub_8wekyb3d8bbwe", "name": "Microsoft 365 Copilot", "maker": "Microsoft", "storeId": "9WZDNCRD29V9",
+      "what": "A start page for Office files with Copilot chat. It was called Office and Microsoft 365 before.",
+      "without": "Word, Excel and PowerPoint stay if you have them. You open files from there or from File Explorer.",
+      "data": "Its settings and sign-in are deleted. Your files stay."
+    },
+    {
+      "familyName": "MSTeams_8wekyb3d8bbwe", "name": "Microsoft Teams", "maker": "Microsoft", "storeId": "XP8BT8DW290MPQ",
+      "what": "Chat, calls and online meetings, for private and work accounts.",
+      "without": "You get no calls or messages from Teams on this PC. Meetings can still be joined in a web browser.",
+      "data": "Its settings and sign-in are deleted. Chats stay in your account."
+    },
+    {
+      "familyName": "Microsoft.Todos_8wekyb3d8bbwe", "name": "Microsoft To Do", "maker": "Microsoft", "storeId": "9NBLGGH5R558",
+      "what": "Keeps lists of tasks and reminds you of them.",
+      "without": "Reminders no longer appear on this PC.",
+      "data": "Its settings and sign-in are deleted. Lists stay in your account, except changes that have not synced yet."
+    },
+    {
+      "familyName": "4DF9E0F8.Netflix_mcm4njqhnhss8", "name": "Netflix", "maker": "Netflix", "storeId": "9WZDNCRFJ3TJ",
+      "what": "Plays films and series for people with a subscription. Some PCs came with it.",
+      "without": "You can still watch in a web browser. Removing the app does not end a subscription.",
+      "data": "Its settings, sign-in and anything it stored for watching offline are deleted."
+    },
+    {
+      "familyName": "Microsoft.BingNews_8wekyb3d8bbwe", "name": "News", "maker": "Microsoft", "storeId": "9WZDNCRFHVFW",
+      "what": "Shows news from Microsoft's news service.",
+      "without": "News in Widgets and in Edge is separate and stays.",
+      "data": "Its settings are deleted."
+    },
+    {
+      "familyName": "Microsoft.OutlookForWindows_8wekyb3d8bbwe", "name": "Outlook (new)", "maker": "Microsoft", "storeId": "9NRX63209R7B",
+      "what": "Mail and calendar. The Outlook that comes with Office is a different program.",
+      "without": "New mail and calendar reminders from it no longer appear, and mail links need another app.",
+      "data": "Its settings and accounts are deleted, so you add the accounts again. Mail stays with your mail provider."
+    },
+    {
+      "familyName": "Microsoft.Paint_8wekyb3d8bbwe", "name": "Paint", "maker": "Microsoft", "storeId": "9PCFS5B6T72H",
+      "what": "Draws and edits simple pictures.",
+      "without": "Commands such as \"Edit with Paint\" need another app.",
+      "data": "Its settings and any work you have not saved are deleted. Saved pictures stay."
+    },
+    {
+      "familyName": "Microsoft.PowerAutomateDesktop_8wekyb3d8bbwe", "name": "Power Automate", "maker": "Microsoft", "storeId": "9NFTCH6J7FHV",
+      "what": "Repeats tasks for you, such as copying data between programs.",
+      "without": "Flows you made for this PC no longer run.",
+      "data": "Its settings and sign-in are deleted. Flows are kept with the account you signed in with."
+    },
+    {
+      "familyName": "MicrosoftCorporationII.QuickAssist_8wekyb3d8bbwe", "name": "Quick Assist", "maker": "Microsoft", "storeId": "9P7BP5VNWKX5",
+      "what": "Lets someone you trust see or control this PC over the internet to help you.",
+      "without": "You cannot give or get help this way, and Ctrl + Windows + Q opens nothing.",
+      "data": "Its settings are deleted."
+    },
+    {
+      "familyName": "Microsoft.MicrosoftSolitaireCollection_8wekyb3d8bbwe", "name": "Solitaire & Casual Games", "maker": "Microsoft", "storeId": "9WZDNCRFHWD2",
+      "what": "Card and puzzle games with adverts.",
+      "without": "Only the games themselves are gone.",
+      "data": "Progress and statistics are deleted, unless you signed in and they were saved to your account."
+    },
+    {
+      "familyName": "Microsoft.WindowsSoundRecorder_8wekyb3d8bbwe", "name": "Sound Recorder", "maker": "Microsoft", "storeId": "9WZDNCRFHWKN",
+      "what": "Records sound with the microphone.",
+      "without": "Other apps can still use the microphone.",
+      "data": "Its settings are deleted. Open it first and check where your recordings are. Copy any that you need to another folder."
+    },
+    {
+      "familyName": "SpotifyAB.SpotifyMusic_zpdnekdrzrea0", "name": "Spotify", "maker": "Spotify", "storeId": "9NCBCSZSJRSB",
+      "what": "Plays music and podcasts. Some PCs came with it.",
+      "without": "You can still listen in a web browser. Removing the app does not end a subscription.",
+      "data": "Its settings, sign-in and downloaded music are deleted. Playlists stay in your account."
+    },
+    {
+      "familyName": "Microsoft.MicrosoftStickyNotes_8wekyb3d8bbwe", "name": "Sticky Notes", "maker": "Microsoft", "storeId": "9NBLGGH4QGHW",
+      "what": "Keeps short notes on your screen.",
+      "without": "Notes no longer show on the desktop.",
+      "data": "Notes that were not synced to an account are deleted for good. Check in its settings that you are signed in and that syncing has finished."
+    },
+    {
+      "familyName": "BytedancePte.Ltd.TikTok_6yccndn6064se", "name": "TikTok", "maker": "TikTok", "storeId": "9NH2GPH4JZS4",
+      "what": "Shows TikTok in its own window. Some PCs came with it.",
+      "without": "Its notifications stop. The website still works.",
+      "data": "Its settings, sign-in and drafts are deleted. Your account stays."
+    },
+    {
+      "familyName": "Microsoft.BingWeather_8wekyb3d8bbwe", "name": "Weather", "maker": "Microsoft", "storeId": "9WZDNCRFJ3Q2",
+      "what": "Shows the weather and forecasts.",
+      "without": "The weather on the taskbar and in Widgets is separate and stays.",
+      "data": "Its settings and favourite places are deleted."
+    },
+    {
+      "familyName": "5319275A.WhatsAppDesktop_cv1g1gvanyjgm", "name": "WhatsApp", "maker": "Meta", "storeId": "9NKSQGP7F2NH",
+      "what": "Messages and calls, linked to WhatsApp on your phone. Some PCs came with it.",
+      "without": "You get no messages or calls from it on this PC. Your phone is not affected.",
+      "data": "Its settings and its copy of your chats on this PC are deleted. You link the PC again after a reinstall."
+    },
+    {
+      "familyName": "Microsoft.GamingApp_8wekyb3d8bbwe", "name": "Xbox", "maker": "Microsoft", "storeId": "9MV0B5HZVK9Z",
+      "what": "Finds, installs and updates PC games, including those from Game Pass.",
+      "without": "Games you got through it cannot be updated or managed until it is back, and some may not start.",
+      "data": "Its settings and sign-in are deleted. Installed games stay on the drive."
+    },
+
+    { "familyName": "Microsoft.Microsoft3DViewer_8wekyb3d8bbwe", "name": "3D Viewer", "maker": "Microsoft", "ended": true },
+    { "familyName": "Microsoft.549981C3F5F10_8wekyb3d8bbwe", "name": "Cortana", "maker": "Microsoft", "ended": true },
+    { "familyName": "Microsoft.WindowsMaps_8wekyb3d8bbwe", "name": "Maps", "maker": "Microsoft", "ended": true },
+    { "familyName": "Microsoft.Wallet_8wekyb3d8bbwe", "name": "Microsoft Pay", "maker": "Microsoft", "ended": true },
+    { "familyName": "Microsoft.OneConnect_8wekyb3d8bbwe", "name": "Mobile Plans", "maker": "Microsoft", "ended": true },
+    { "familyName": "Microsoft.Office.OneNote_8wekyb3d8bbwe", "name": "OneNote for Windows 10", "maker": "Microsoft", "ended": true },
+    { "familyName": "Microsoft.MSPaint_8wekyb3d8bbwe", "name": "Paint 3D", "maker": "Microsoft", "ended": true },
+    { "familyName": "Microsoft.People_8wekyb3d8bbwe", "name": "People", "maker": "Microsoft", "ended": true },
+    { "familyName": "Microsoft.Print3D_8wekyb3d8bbwe", "name": "Print 3D", "maker": "Microsoft", "ended": true },
+    { "familyName": "Microsoft.SkypeApp_kzf8qxf38zg5c", "name": "Skype", "maker": "Microsoft", "ended": true },
+    { "familyName": "Microsoft.Getstarted_8wekyb3d8bbwe", "name": "Tips", "maker": "Microsoft", "ended": true },
+    { "familyName": "Microsoft.XboxApp_8wekyb3d8bbwe", "name": "Xbox Console Companion", "maker": "Microsoft", "ended": true },
+
+    { "familyName": "Microsoft.Windows.DevHome_8wekyb3d8bbwe", "name": "Advanced settings (was Dev Home)", "maker": "Microsoft", "keep": "Microsoft now uses this package for advanced settings in Windows." },
+    { "familyName": "Microsoft.DesktopAppInstaller_8wekyb3d8bbwe", "name": "App Installer", "maker": "Microsoft", "keep": "It holds WinGet, which installs and updates other apps. Windows does not allow removing it." },
+    { "familyName": "Microsoft.ApplicationCompatibilityEnhancements_8wekyb3d8bbwe", "name": "Application compatibility", "maker": "Microsoft", "keep": "Windows uses it to run older apps." },
+    { "familyName": "MicrosoftWindows.CrossDevice_cw5n1h2txyewy", "name": "Cross-device experience", "maker": "Microsoft", "keep": "Windows uses it to connect with your phone and other devices." },
+    { "familyName": "MicrosoftCorporationII.MicrosoftFamily_8wekyb3d8bbwe", "name": "Family Safety", "maker": "Microsoft", "keep": "It belongs to family limits. SystemLens has not confirmed that those still work without it." },
+    { "familyName": "Microsoft.XboxGamingOverlay_8wekyb3d8bbwe", "name": "Game Bar", "maker": "Microsoft", "keep": "Windows opens it for Windows + G and for recording games." },
+    { "familyName": "Microsoft.GamingServices_8wekyb3d8bbwe", "name": "Gaming Services", "maker": "Microsoft", "keep": "Games from the Xbox app need it to install and start." },
+    { "familyName": "Microsoft.GetHelp_8wekyb3d8bbwe", "name": "Get Help", "maker": "Microsoft", "keep": "Troubleshooters in Windows Settings open in it." },
+    { "familyName": "microsoft.windowscommunicationsapps_8wekyb3d8bbwe", "name": "Mail and Calendar", "maker": "Microsoft", "keep": "Microsoft has replaced it with the new Outlook, so SystemLens cannot promise that it works again after a reinstall." },
+    { "familyName": "Microsoft.ZuneMusic_8wekyb3d8bbwe", "name": "Media Player", "maker": "Microsoft", "keep": "Windows opens music and videos with it. Microsoft advises against removing apps that open common files." },
+    { "familyName": "Microsoft.MicrosoftEdge.Stable_8wekyb3d8bbwe", "name": "Microsoft Edge", "maker": "Microsoft", "keep": "It belongs to the Edge program. Where Windows allows removing it, Windows Settings offers that." },
+    { "familyName": "Microsoft.WindowsStore_8wekyb3d8bbwe", "name": "Microsoft Store", "maker": "Microsoft", "keep": "It installs and updates Store apps. Without it, removed apps could not be installed again." },
+    { "familyName": "Microsoft.MixedReality.Portal_8wekyb3d8bbwe", "name": "Mixed Reality Portal", "maker": "Microsoft", "keep": "Microsoft has ended Windows Mixed Reality, so SystemLens cannot promise that it works again after a reinstall." },
+    { "familyName": "Microsoft.ZuneVideo_8wekyb3d8bbwe", "name": "Movies & TV", "maker": "Microsoft", "keep": "Windows 10 opens videos with it, and films bought from Microsoft play in it." },
+    { "familyName": "Microsoft.WindowsNotepad_8wekyb3d8bbwe", "name": "Notepad", "maker": "Microsoft", "keep": "Windows opens text files with it. Microsoft advises against removing apps that open common files." },
+    { "familyName": "Microsoft.Office.ActionsServer_8wekyb3d8bbwe", "name": "Office actions", "maker": "Microsoft", "keep": "It belongs to the Office programs." },
+    { "familyName": "Microsoft.OfficePushNotificationUtility_8wekyb3d8bbwe", "name": "Office notifications", "maker": "Microsoft", "keep": "It belongs to the Office programs." },
+    { "familyName": "Microsoft.OneDriveSync_8wekyb3d8bbwe", "name": "OneDrive", "maker": "Microsoft", "keep": "It belongs to the OneDrive program. Uninstall OneDrive itself in Windows Settings." },
+    { "familyName": "Microsoft.OneDrive.Photos_8wekyb3d8bbwe", "name": "OneDrive photos", "maker": "Microsoft", "keep": "It belongs to the OneDrive program. Uninstall OneDrive itself in Windows Settings." },
+    { "familyName": "Microsoft.YourPhone_8wekyb3d8bbwe", "name": "Phone Link", "maker": "Microsoft", "keep": "Microsoft says it is built into Windows and cannot be uninstalled." },
+    { "familyName": "Microsoft.Windows.Photos_8wekyb3d8bbwe", "name": "Photos", "maker": "Microsoft", "keep": "Windows opens pictures with it. Microsoft advises against removing apps that open common files." },
+    { "familyName": "Microsoft.ScreenSketch_8wekyb3d8bbwe", "name": "Snipping Tool", "maker": "Microsoft", "keep": "Windows opens it for Windows + Shift + S and the Print Screen key." },
+    { "familyName": "Microsoft.StartExperiencesApp_8wekyb3d8bbwe", "name": "Start experiences", "maker": "Microsoft", "keep": "Windows uses it for content in Widgets and other places." },
+    { "familyName": "Microsoft.StorePurchaseApp_8wekyb3d8bbwe", "name": "Store purchases", "maker": "Microsoft", "keep": "The Microsoft Store and other apps use it for purchases." },
+    { "familyName": "Microsoft.WindowsTerminal_8wekyb3d8bbwe", "name": "Terminal", "maker": "Microsoft", "keep": "Windows opens command lines in it." },
+    { "familyName": "Microsoft.BingSearch_8wekyb3d8bbwe", "name": "Web search from Bing", "maker": "Microsoft", "keep": "Windows Search uses it for results from the web." },
+    { "familyName": "MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy", "name": "Widgets", "maker": "Microsoft", "keep": "Windows uses it for Widgets, including the weather on the taskbar." },
+    { "familyName": "Microsoft.WidgetsPlatformRuntime_8wekyb3d8bbwe", "name": "Widgets platform", "maker": "Microsoft", "keep": "Widgets from Windows and other apps need it." },
+    { "familyName": "Microsoft.SecHealthUI_8wekyb3d8bbwe", "name": "Windows Security", "maker": "Microsoft", "keep": "It shows the state of virus protection and the firewall. Windows does not allow removing it." },
+    { "familyName": "Microsoft.Xbox.TCUI_8wekyb3d8bbwe", "name": "Xbox in-game experience", "maker": "Microsoft", "keep": "Games use it for friends, invitations and profiles." },
+    { "familyName": "Microsoft.XboxSpeechToTextOverlay_8wekyb3d8bbwe", "name": "Xbox speech to text", "maker": "Microsoft", "keep": "Games use it to show speech as text." },
+    { "familyName": "Microsoft.XboxIdentityProvider_8wekyb3d8bbwe", "name": "Xbox sign-in", "maker": "Microsoft", "keep": "Games use it to sign in, also ones that are not from Microsoft." },
+
+    { "familyName": "Microsoft.AV1VideoExtension_8wekyb3d8bbwe", "name": "AV1 video", "maker": "Microsoft", "keep": "Other apps need it to play videos in this format." },
+    { "familyName": "Microsoft.AVCEncoderVideoExtension_8wekyb3d8bbwe", "name": "AVC video encoder", "maker": "Microsoft", "keep": "Other apps need it to record videos in this format." },
+    { "familyName": "Microsoft.HEIFImageExtension_8wekyb3d8bbwe", "name": "HEIF images", "maker": "Microsoft", "keep": "Other apps need it to show photos in this format, such as those from many phones." },
+    { "familyName": "Microsoft.HEVCVideoExtension_8wekyb3d8bbwe", "name": "HEVC video", "maker": "Microsoft", "keep": "Other apps need it to play videos in this format." },
+    { "familyName": "Microsoft.MPEG2VideoExtension_8wekyb3d8bbwe", "name": "MPEG-2 video", "maker": "Microsoft", "keep": "Other apps need it to play videos in this format." },
+    { "familyName": "Microsoft.RawImageExtension_8wekyb3d8bbwe", "name": "Raw images", "maker": "Microsoft", "keep": "Other apps need it to show raw photos from cameras." },
+    { "familyName": "Microsoft.VP9VideoExtensions_8wekyb3d8bbwe", "name": "VP9 video", "maker": "Microsoft", "keep": "Other apps need it to play videos in this format." },
+    { "familyName": "Microsoft.WebMediaExtensions_8wekyb3d8bbwe", "name": "Web media", "maker": "Microsoft", "keep": "Other apps need it to play some sound and video from the web." },
+    { "familyName": "Microsoft.WebpImageExtension_8wekyb3d8bbwe", "name": "WebP images", "maker": "Microsoft", "keep": "Other apps need it to show pictures in this format." }
+  ]
+}
