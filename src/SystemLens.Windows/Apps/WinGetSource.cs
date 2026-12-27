@@ -155,9 +155,17 @@ public sealed class WinGetSource(TimeProvider? time = null) : IAppSource
         };
     }
 
-    /// <summary>When WinGet cannot say, assume the installer asks.</summary>
     private static bool AsksForAdmin(PackageVersionInfo version) =>
-        Optional(() => version.GetApplicableInstaller(new InstallOptions())) is not { } installer || installer.Scope == PackageInstallerScope.System || installer.ElevationRequirement != ElevationRequirement.Unknown;
+        Optional(() => version.GetApplicableInstaller(new InstallOptions())) is not { } installer
+        || AsksForAdmin(installer.Scope, installer.ElevationRequirement, installer.NestedInstallerType == PackageInstallerType.Unknown ? installer.InstallerType : installer.NestedInstallerType);
+
+    /// <summary>When the catalogue does not say, assume the installer asks, unless it is a kind that only copies files for this user.</summary>
+    internal static bool AsksForAdmin(PackageInstallerScope scope, ElevationRequirement elevation, PackageInstallerType type) => elevation switch
+    {
+        ElevationRequirement.ElevationRequired or ElevationRequirement.ElevatesSelf => true,
+        ElevationRequirement.ElevationProhibited => false,
+        _ => scope == PackageInstallerScope.System || (scope == PackageInstallerScope.Unknown && type is not (PackageInstallerType.Portable or PackageInstallerType.Msix)),
+    };
 
     private static CatalogPackage? Installed(PackageManager manager, string packageId) => ById(manager, CompositeSearchBehavior.LocalCatalogs, packageId);
 

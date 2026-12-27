@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- An app update is no longer said to need approval when its installer refuses administrator rights, and it is now said when the catalogue does not know.
 - Screen readers now get a name for the checkbox column in the list of updates.
 
 ## [0.1.0-alpha.2] - 2026-12-27
