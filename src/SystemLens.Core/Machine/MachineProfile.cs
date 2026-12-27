@@ -56,7 +56,11 @@ public sealed record BatteryInfo(int? ChargePercent, bool OnMains, long? DesignC
 
 public enum StabilityKind { UnexpectedShutdown, SystemCrash, AppCrash, AppHang }
 
-public sealed record StabilityEvent(DateTimeOffset At, StabilityKind Kind, string? AppName, string? Detail);
+public sealed record StabilityEvent(DateTimeOffset At, StabilityKind Kind, string? AppName, string? Detail)
+{
+    /// <summary>Where the program is, to find the app it belongs to. Not shown, because it can hold a user name.</summary>
+    public string? AppPath { get; init; }
+}
 
 public enum StartupSource { UserRegistry, MachineRegistry, MachineRegistry32, UserFolder, MachineFolder }
 
@@ -91,4 +95,8 @@ public static class StartupApproval
 
 public enum AppKind { Desktop, Store }
 
-public sealed record InstalledApp(string Id, string Name, string? Publisher, string? Version, long? SizeBytes, DateOnly? InstalledOn, AppKind Kind, string? InstallLocation, bool IsSystemComponent);
+public sealed record InstalledApp(string Id, string Name, string? Publisher, string? Version, long? SizeBytes, DateOnly? InstalledOn, AppKind Kind, string? InstallLocation, bool IsSystemComponent)
+{
+    /// <summary>The moment, where Windows keeps more than a date. That is only so for Store apps, and an update replaces it.</summary>
+    public DateTimeOffset? InstalledAt { get; init; }
+}

@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using SystemLens.App.Controls;
 using SystemLens.App.Services;
 using SystemLens.Core.Actions;
+using SystemLens.Core.Changes;
 using SystemLens.Core.Formatting;
 using SystemLens.Core.History;
 using SystemLens.Core.Machine;
@@ -266,13 +267,7 @@ public sealed partial class HistoryViewModel : PageViewModel
         Runs = [.. _services.History.Recent(100).Select(r => new RunViewModel(r) { IsOpen = open.Contains(r.Id) })];
         Problems = [.. (_state.Stability ?? []).Take(300).Select(e => new StabilityRow(
             When.Text(e.At),
-            e.Kind switch
-            {
-                StabilityKind.UnexpectedShutdown => "Windows did not shut down cleanly",
-                StabilityKind.SystemCrash => "Windows crashed",
-                StabilityKind.AppCrash => (e.AppName ?? "An app") + " crashed",
-                _ => (e.AppName ?? "An app") + " stopped responding",
-            },
+            TimelineBuilder.Title(e),
             e.Detail ?? ""))];
         ProblemNote = _state.LoadedAt is null ? "Reading the Windows event log"
             : _state.Stability is null ? "Windows did not let SystemLens read the event log."
@@ -311,6 +306,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         _shell = shell;
         Theme = Enum.TryParse(services.History.GetSetting(ThemeSetting), out ThemeChoice theme) ? theme : ThemeChoice.System;
         IsRecording = services.Monitor.IsRecording;
+        IsNoticing = services.Memory.IsOn;
     }
 
     public string DataFolder => _services.IsDemo ? "The demo keeps nothing" : _services.DataFolder;
@@ -352,6 +348,39 @@ public sealed partial class SettingsViewModel : PageViewModel
         ClearNote = "Recorded measurements were erased. The list of changes made by SystemLens is kept, because it holds what is needed to undo them.";
     }
 
+    [ObservableProperty]
+    public partial bool IsNoticing { get; set; }
+
+    [ObservableProperty]
+    public partial string? ForgetNote { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsConfirmingForget { get; set; }
+
+    [RelayCommand]
+    public void AskForget()
+    {
+        ForgetNote = null;
+        IsConfirmingForget = true;
+    }
+
+    [RelayCommand]
+    public void KeepNoticed() => IsConfirmingForget = false;
+
+    [RelayCommand]
+    public void Forget()
+    {
+        if (!IsConfirmingForget)
+        {
+            return;
+        }
+
+        _services.Memory.Erase();
+        IsConfirmingForget = false;
+        ForgetNote = "Erased." + (IsNoticing ? " SystemLens starts again from how this PC looks the next time it checks." : "");
+        _ = _shell.Changes.RefreshAsync();
+    }
+
     [RelayCommand]
     public void OpenProject()
     {
@@ -361,12 +390,25 @@ public sealed partial class SettingsViewModel : PageViewModel
         }
     }
 
-    protected override void OnHidden() => IsConfirmingClear = false;
+    protected override void OnHidden()
+    {
+        IsConfirmingClear = false;
+        IsConfirmingForget = false;
+    }
 
     partial void OnThemeChanged(ThemeChoice value)
     {
         _services.History.SetSetting(ThemeSetting, value.ToString());
         (System.Windows.Application.Current as App)?.ApplyTheme(value);
+    }
+
+    partial void OnIsNoticingChanged(bool value)
+    {
+        if (value != _services.Memory.IsOn)
+        {
+            _services.Memory.IsOn = value;
+            _ = _shell.Changes.RefreshAsync();
+        }
     }
 
     partial void OnIsRecordingChanged(bool value)

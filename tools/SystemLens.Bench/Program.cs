@@ -5,12 +5,16 @@
 // "--repositories [folder]" reads the Git repositories and package caches that a scan finds, and prints counts only.
 // "--preinstalled" reads the packages of this account and prints how many would be offered, without names. It removes nothing.
 // "--settings" reads the Windows settings of this account and prints how many can be changed, without names or values. It changes nothing.
+// "--changes" reads what Windows recorded about changes and problems, and prints counts only, without names or dates.
 using System.Diagnostics;
 using SystemLens.Core.Apps;
+using SystemLens.Core.Changes;
+using SystemLens.Core.History;
 using SystemLens.Core.Repositories;
 using SystemLens.Core.Settings;
 using SystemLens.Core.Storage;
 using SystemLens.Windows.Apps;
+using SystemLens.Windows.Machine;
 using SystemLens.Windows.Settings;
 using SystemLens.Windows.Storage;
 using SystemLens.Windows.Telemetry;
@@ -65,6 +69,62 @@ if (args is ["--settings"])
         PowerTimes times = windows.ReadPower(reading);
         Console.WriteLine($"power times: {new[] { times.PluggedIn, times.OnBattery }.Count(t => t is not null)} read, {new[] { times.DefaultPluggedIn, times.DefaultOnBattery }.Count(t => t is not null)} defaults read, {(times.HasBattery ? 2 : 1)} expected of each");
     }
+
+    return;
+}
+
+if (args is ["--changes"])
+{
+    TimeSpan period = TimelineBuilder.Period;
+    for (int run = 1; run <= 2; run++)
+    {
+        long start = Stopwatch.GetTimestamp();
+        WindowsRecords windows = ChangeReader.Read(period);
+        double read = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        start = Stopwatch.GetTimestamp();
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        var none = new OwnRecords { Runs = new([]), Minutes = new([]), Noticed = Reading.Missing<NoticedChange>("Not read here.") };
+        Timeline timeline = TimelineBuilder.Build(windows, none, now, TimeZoneInfo.Local);
+        HappenedBefore[] before = [.. timeline.Problems.Select(p => HappenedBefore.Of(p, timeline, TimeZoneInfo.Local))];
+        Console.WriteLine($"changes {run}: read in {read:N0} ms, put together in {Stopwatch.GetElapsedTime(start).TotalMilliseconds:N0} ms");
+        if (run == 1)
+        {
+            continue;
+        }
+
+        Console.WriteLine($"  updates {windows.Updates.OrEmpty.Count} ({windows.Updates.OrEmpty.Count(u => u.FromStore)} from the Store), installers {string.Join(", ", windows.Installers.OrEmpty.CountBy(i => i.Act))}, apps {windows.Apps.OrEmpty.Count} ({windows.Apps.OrEmpty.Count(a => a.InstalledAt is not null)} exact, {windows.Apps.OrEmpty.Count(a => a.InstalledAt is null && a.InstalledOn is not null)} date only), drivers {windows.Drivers.OrEmpty.Count}, clock {windows.Clock.OrEmpty.Count}, app failures {string.Join(", ", windows.AppFailures.OrEmpty.CountBy(e => e.Kind))}, shutdowns {string.Join(", ", windows.Shutdowns.OrEmpty.CountBy(e => e.Kind))}");
+        foreach (SourceReport source in timeline.Sources)
+        {
+            Console.WriteLine($"  {source.Source}: {source.State}{(source.Since is { } since ? $", reaches back {(now - since).TotalDays:N0} days" : "")}");
+        }
+
+        Console.WriteLine($"  timeline: {string.Join(", ", timeline.Changes.CountBy(c => (c.Kind, c.IsRoutine ? "routine" : "shown")))}");
+        Console.WriteLine($"  {timeline.Changes.Count(c => c.Parts.Count > 0)} hold several ({timeline.Changes.Sum(c => c.Parts.Count)} in all), {timeline.Changes.Count(c => c.Sources.Count > 1)} seen by two sources, precision {string.Join(", ", timeline.Changes.CountBy(c => c.When.Precision))}, {timeline.Changes.Count(c => !c.IsRoutine) / period.TotalDays:N1} shown a day");
+        Console.WriteLine($"  problems: {string.Join(", ", timeline.Problems.Select(p => $"{p.Kind} x{p.Occurrences.Count}{(p.EarlierAt is null ? "" : " again")}"))}");
+        Console.WriteLine($"  before them: {string.Join(", ", before.SelectMany(b => b.Changes).CountBy(c => c.Fit))}, stands out: {HappenedBefore.Standout(timeline, TimeZoneInfo.Local)?.Change.Fit.ToString() ?? "nothing"}");
+    }
+
+    // Two looks in a row must find nothing different. The history file for this is a new one that is deleted again.
+    string folder = Directory.CreateTempSubdirectory("systemlens-bench-").FullName;
+    string file = Path.Combine(folder, "history.db");
+    using (var history = new HistoryStore(file))
+    {
+        var memory = new ChangeMemory(history);
+        for (int look = 1; look <= 2; look++)
+        {
+            long start = Stopwatch.GetTimestamp();
+            var seen = new Dictionary<StatePart, IReadOnlyList<SeenItem>>
+            {
+                [StatePart.Apps] = ChangeMemory.Apps(InstalledAppsReader.Read()),
+                [StatePart.Startup] = ChangeMemory.Startup(StartupReader.Read(new RegistryStartupApprovals())),
+                [StatePart.Settings] = ChangeMemory.Settings(SettingsCatalog.Load(), new WindowsSettings()),
+            };
+            memory.Look(seen, DateTimeOffset.UtcNow.AddMinutes(look - 2));
+            Console.WriteLine($"look {look}: {string.Join(", ", seen.Select(s => $"{s.Value.Count} {s.Key}"))}, {memory.Read(DateTimeOffset.UtcNow.AddDays(-1)).OrEmpty.Count} noticed, {seen.Keys.Sum(k => history.GetSeen(k.ToString())!.Value.State.Length) / 1024.0:N0} KB, {Stopwatch.GetElapsedTime(start).TotalMilliseconds:N0} ms");
+        }
+    }
+
+    Directory.Delete(folder, true);
 
     return;
 }

@@ -22,6 +22,7 @@ It runs entirely on your PC. There is no account and no telemetry. It uses the i
 - **Preinstalled apps.** Says what each one does, who made it and what stops working without it. You remove the ones you do not want for your account only, and can put them back. Apps that Windows or other apps need are left out, with the reason.
 - **Windows settings.** Settings of the taskbar, File Explorer, privacy, notifications and power, each with what it does, how it is set now and what Windows uses by default. You change the ones you choose for your account only, and undo brings back exactly what was there. There is no "recommended" set. What an employer or school manages is left alone.
 - **This PC.** The hardware as Windows reports it.
+- **What changed?** One timeline of apps, updates, drivers, startup entries and settings that changed, beside crashes, unexpected shutdowns and slow periods. For a problem it shows what happened shortly before, how well that fits and how to check it yourself. It says "before", not "because", and names what cannot be known.
 - **History.** Every change SystemLens made, with undo. Also crashes from the Windows event log, and free space over time.
 
 Any term with a dotted underline opens an explanation that uses the readings from your own PC.

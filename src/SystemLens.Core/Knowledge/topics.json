@@ -280,6 +280,16 @@
       "related": ["unexpected-shutdown"]
     },
     {
+      "id": "what-changed",
+      "title": "Before is not because",
+      "summary": "A change that came shortly before a problem is a good place to start looking. It is not proof that the change is the reason.",
+      "normal": "Most PCs change every few days: apps and Windows update themselves. So there is nearly always something that happened before a problem. It means more when the app that fails is the one that changed, when the problem never happened before, and when it keeps coming back since.",
+      "options": ["Undo one thing at a time, and wait long enough to see whether the problem stays away.", "If the problem returns after the change was undone, look somewhere else.", "Look for the same problem on the website of the app or device maker."],
+      "technical": "SystemLens lists changes up to three days before a problem was first recorded. A problem counts as new when it was not recorded for a week. Times come from the System and Application event logs, from the records of installed apps and devices, and from comparing this PC with how it looked at the last look. A slow period is at least ten minutes in which the processor, memory or disk was at its limit and at least ten points above the level this PC stayed below for 95% of the recorded time on earlier days.",
+      "sources": [{ "title": "Event Logging", "url": "https://learn.microsoft.com/windows/win32/eventlog/event-logging" }, { "title": "Windows Installer event logging", "url": "https://learn.microsoft.com/windows/win32/msi/event-logging" }],
+      "related": ["app-crash", "unexpected-shutdown"]
+    },
+    {
       "id": "refresh-rate",
       "title": "Screen refresh rate",
       "summary": "How many times each second the screen draws a new picture. More makes movement look smoother.",

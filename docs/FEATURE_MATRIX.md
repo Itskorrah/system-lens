@@ -43,8 +43,11 @@ What each word means:
 | Changing Windows settings and undoing it | Verified in CI | 16 settings of the current user. Every choice is made, checked and undone on a temporary Windows 11 machine, also from "not set". Settings under a real employer's or school's management have not been tried, only the policy values themselves. Not run on a personal PC by the developers. |
 | Uninstalling other apps | Planned | Opens Windows Settings. |
 | Crash and shutdown history | Verified | Last 30 days of the Windows event log. |
+| What changed? Timeline of apps, updates, drivers, startup entries and settings | Verified | Read on one real PC, read-only, in 0.5 seconds. The counts agreed with the event logs. Two looks in a row noticed nothing. Reading Windows Installer entries is also tested in CI with written entries. Apps with a setup program of their own show only the date of their latest change. |
+| What happened before a problem | Partly verified | Tested with made-up records, including entries with only a date, a changed clock and daylight saving. On the one real PC nothing stood out. It shows the order in time, not the cause. |
+| Slow periods | Partly verified | Processor, memory and disk against this PC's own usual values, only while SystemLens was open. Tested with made-up series. A short measurement on one real PC stayed quiet, also during a full build. No real slowdown has been caught yet. |
 | Free space over time | Verified | One reading for each day the app is opened. |
-| Explanations | Verified | 39 topics, checked for sources and valid links between topics. |
+| Explanations | Verified | 40 topics, checked for sources and valid links between topics. |
 | Light and dark themes, scaling, keyboard | Partly verified | Contrast, names and table keys are tested. A screen reader has not been tried. |
 | Gaming, profiles | Planned | See the [roadmap](ROADMAP.md). |
 

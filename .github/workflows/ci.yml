@@ -49,10 +49,10 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with: { global-json-file: global.json }
-      - name: Remove and put back real apps, change and undo real settings
+      - name: Remove and put back real apps, change and undo real settings, read what changed
         env:
           SYSTEMLENS_DISPOSABLE_MACHINE: 1
-        run: dotnet test --project tests/SystemLens.Windows.Tests -c Release --filter-class SystemLens.Windows.Tests.StorePackagesTests SystemLens.Windows.Tests.SettingsTests --report-xunit-trx --results-directory results
+        run: dotnet test --project tests/SystemLens.Windows.Tests -c Release --filter-class SystemLens.Windows.Tests.StorePackagesTests SystemLens.Windows.Tests.SettingsTests SystemLens.Windows.Tests.ChangeReaderTests --report-xunit-trx --results-directory results
       - name: Show results on the run page
         if: always()
         shell: pwsh

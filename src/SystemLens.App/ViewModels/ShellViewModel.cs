@@ -45,6 +45,7 @@ public sealed partial class ShellViewModel : ObservableObject
     {
         _services = services;
         State = new SystemState(services);
+        Changes = new ChangeState(services, State);
         Explain = new ExplainViewModel(services, State, this);
         Storage = new StorageViewModel(services, State, this);
         WindowsSettings = new WindowsSettingsViewModel(services, this);
@@ -58,6 +59,7 @@ public sealed partial class ShellViewModel : ObservableObject
             WindowsSettings,
             new MachineViewModel(State),
             new HistoryViewModel(services, State, this),
+            new ChangesViewModel(Changes, this),
         ];
         Settings = new SettingsViewModel(services, this);
         Search = new SearchViewModel(this, services.Knowledge, services.Settings);
@@ -65,6 +67,7 @@ public sealed partial class ShellViewModel : ObservableObject
     }
 
     public SystemState State { get; }
+    public ChangeState Changes { get; }
     public ExplainViewModel Explain { get; }
     public StorageViewModel Storage { get; }
     public WindowsSettingsViewModel WindowsSettings { get; }
@@ -356,6 +359,7 @@ public sealed partial class SearchViewModel : ObservableObject
         "windows-settings" => "taskbar file explorer privacy notifications power options preferences customise customize tweak",
         "machine" => "hardware specs system information",
         "history" => "changes undo crashes free space",
+        "changes" => "timeline before slow slowdown crash since when update driver installed recently happened problem",
         _ => "theme dark light privacy data",
     };
 

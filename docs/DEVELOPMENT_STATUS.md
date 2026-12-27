@@ -2,7 +2,7 @@
 
 For whoever picks this up next. Update it when you stop.
 
-**Version:** 0.1.0-alpha.8, which shows Windows settings and changes some of them. Nothing is half finished.
+**Version:** 0.1.0-alpha.9, which shows what changed before a problem. Nothing is half finished.
 
 ## Done
 
@@ -12,11 +12,10 @@ The app, action pipeline, storage tools, findings, explanations, history, demo, 
 
 Do these one at a time and in this order. A feature is finished when it is merged with green checks, this file is up to date, and a small alpha release is out. The [roadmap](ROADMAP.md) says more about each.
 
-1. "What changed?": a timeline that links new apps, updates and settings to slowdowns or crashes.
-2. Gaming: frame rates, stutter and what limits performance, measured before and after.
-3. Profiles: gaming, work, battery and quiet modes that switch back cleanly.
-4. Networking and maintenance: connection troubleshooting, drivers and system file checks.
-5. Version 1.0: fix what testers find, and add a signed installer if a certificate is paid for.
+1. Gaming: frame rates, stutter and what limits performance, measured before and after.
+2. Profiles: gaming, work, battery and quiet modes that switch back cleanly.
+3. Networking and maintenance: connection troubleshooting, drivers and system file checks.
+4. Version 1.0: fix what testers find, and add a signed installer if a certificate is paid for.
 
 ## Good to know
 
@@ -42,6 +41,11 @@ Do these one at a time and in this order. A feature is finished when it is merge
 - Taskbar labels and open File Explorer windows follow a change only after a `WM_SETTINGCHANGE` with the text `TraySettings` or `ShellState`. Without a text nothing happens. Explorer never needs a restart.
 - To learn whether Windows follows a value, open the page in Windows Settings on a `windows-11-arm` machine, read its switches through UI Automation, write the value, and read them again. A first-run page covers the desktop there until its `WWAHost` process ends.
 - GitHub's `windows-latest` is Windows Server and comes with almost no apps. The `windows-11-arm` machine is a real Windows 11, so the CI job for removing apps and changing settings runs there.
+- "What changed?" reads the sources named in [ADR 9](adr/0009-what-changed-from-what-windows-records.md). `SystemLens.Bench -- --changes` reads the real records of a PC, looks twice and prints counts only. The second look must notice nothing. Run it after touching a reader, because the demo hides faults there.
+- Never write "caused by" on that page. `HappenedBefore` decides how well a change fits, and `Standout` when the headline may name one.
+- Kernel-General event 1 with reason 2 is the hardware clock after sleep, not a change by a person or program. There are dozens a month.
+- The tables `seen` and `noticed` came without a new database version, so that older versions can still open the file. Try the previous release against the new file whenever a table is added.
+- `--capture <folder> light` or `dark` draws one theme, so two processes can draw at the same time.
 - `MoveStep` covers both moving and renaming. `MoveStepHandler` moves within a drive, and `DriveCopy` does the copy, compare and remove for another one. Tests on a PC with one drive pass `isOtherDrive` to take that path.
 - `DriveCopy` flushes every file before its original may go. That costs about 3 milliseconds a file and is why many small files are slow.
 - A new kind of step makes history unreadable for older versions, as "move" did for alpha.3 "remove-app" for alpha.6 and "setting" for alpha.7. Say so in the release notes.

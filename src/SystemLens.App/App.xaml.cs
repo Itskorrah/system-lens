@@ -79,7 +79,7 @@ public partial class App : Application
         SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
         if (captureFolder is not null)
         {
-            await Views.Capture.RunAsync(window, _shell, _services, captureFolder);
+            await Views.Capture.RunAsync(window, _shell, _services, captureFolder, Enum.TryParse(e.Args.ElementAtOrDefault(capture + 2), true, out ThemeChoice only) ? only : null);
             Shutdown();
             return;
         }

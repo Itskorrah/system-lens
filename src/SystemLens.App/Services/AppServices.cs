@@ -3,6 +3,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using SystemLens.Core.Actions;
 using SystemLens.Core.Apps;
+using SystemLens.Core.Changes;
 using SystemLens.Core.Diagnostics;
 using SystemLens.Core.History;
 using SystemLens.Core.Knowledge;
@@ -29,6 +30,9 @@ public interface IMachineData
     IReadOnlyList<StartupEntry> ReadStartup();
     IReadOnlyList<InstalledApp> ReadApps();
     bool IsRestartPending();
+
+    /// <summary>What Windows recorded about changes and problems. A part that cannot be read says so itself.</summary>
+    WindowsRecords ReadChanges();
 }
 
 internal sealed class WindowsMachineData(IStartupApprovals approvals) : IMachineData
@@ -39,6 +43,7 @@ internal sealed class WindowsMachineData(IStartupApprovals approvals) : IMachine
     public IReadOnlyList<StartupEntry> ReadStartup() => StartupReader.Read(approvals);
     public IReadOnlyList<InstalledApp> ReadApps() => InstalledAppsReader.Read();
     public bool IsRestartPending() => MachineProfileReader.IsRestartPending();
+    public WindowsRecords ReadChanges() => ChangeReader.Read(TimelineBuilder.Period);
 }
 
 /// <summary>Asks where a list of apps is or should go. Null when the user changes their mind.</summary>
@@ -83,6 +88,7 @@ public sealed class AppServices : IDisposable
     public required ActionExecutor Executor { get; init; }
     public required PlanFactory Plans { get; init; }
     public required MonitorService Monitor { get; init; }
+    public ChangeMemory Memory => field ??= new ChangeMemory(History);
     public KnowledgeBase Knowledge { get; } = KnowledgeBase.Load();
     public CleanupCatalog Cleanup { get; } = CleanupCatalog.Load();
     public PreinstalledCatalog Preinstalled { get; } = PreinstalledCatalog.Load();

@@ -200,6 +200,19 @@ public partial class ScreenTests
                 await Check(page.Id);
             }
 
+            ChangesViewModel changes = shell.Pages.OfType<ChangesViewModel>().Single();
+            shell.SelectedPage = changes;
+            await shell.Changes.RefreshAsync();
+            changes.ShowStandout();
+            await Check("changes, problem");
+            changes.ShowRoutine = true;
+            changes.Current = changes.Rows.First(r => r.Change?.Action is not null);
+            await Check("changes, change");
+            changes.Tab = ChangesTab.Sources;
+            await Check("changes, sources");
+            shell.SelectedPage = shell.Settings;
+            shell.Settings.AskForget();
+            await Check("settings, erase what was remembered");
             shell.SelectedPage = shell.Storage;
             await shell.Storage.StartScanAsync(@"C:\");
             await shell.Storage.FindDuplicatesAsync();
