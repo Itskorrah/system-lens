@@ -316,7 +316,7 @@
           <Border Background="{TemplateBinding Background}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="8,0">
             <Grid>
               <StackPanel Orientation="Horizontal" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center">
-                <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" />
+                <ContentPresenter TextElement.Foreground="{TemplateBinding Foreground}" />
                 <TextBlock x:Name="Arrow" FontFamily="{StaticResource IconFont}" FontSize="9" Margin="5,1,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Accent}" />
               </StackPanel>
               <Thumb x:Name="PART_RightHeaderGripper" Width="6" HorizontalAlignment="Right" Cursor="SizeWE" Opacity="0" Margin="0,0,-8,0" />

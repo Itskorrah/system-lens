@@ -3,27 +3,93 @@
     <DockPanel DockPanel.Dock="Top">
       <Button DockPanel.Dock="Right" Content="Uninstall in Windows Settings" Command="{Binding OpenUninstallCommand}" VerticalAlignment="Top" />
       <StackPanel>
-        <TextBlock Text="Installed apps" Style="{StaticResource PageTitle}" />
+        <TextBlock Text="Apps" Style="{StaticResource PageTitle}" />
         <TextBlock Text="{Binding Summary}" Style="{StaticResource Muted}" Margin="0,4,0,0" />
       </StackPanel>
     </DockPanel>
-    <DockPanel DockPanel.Dock="Top" Margin="0,16,0,8">
-      <TextBox Width="280" Tag="Filter by name or publisher" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=120}" AutomationProperties.Name="Filter apps" />
-      <CheckBox Content="Show system components" IsChecked="{Binding ShowSystem}" Margin="20,0,0,0" VerticalAlignment="Center" />
-      <Button Content="About app sizes" Style="{StaticResource Term}" CommandParameter="installed-apps" HorizontalAlignment="Right" VerticalAlignment="Center" />
-    </DockPanel>
+    <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Margin="0,14,0,0">
+      <StackPanel Orientation="Horizontal">
+        <RadioButton Content="Installed" Style="{StaticResource ViewTab}" GroupName="AppsTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Installed}" />
+        <RadioButton Content="Updates" Style="{StaticResource ViewTab}" GroupName="AppsTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Updates}" />
+      </StackPanel>
+    </Border>
+
     <Grid>
-      <DataGrid ItemsSource="{Binding Rows}" AutomationProperties.Name="Installed apps">
-        <DataGrid.Columns>
-          <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="3*" MinWidth="160" ElementStyle="{StaticResource CellText}" />
-          <DataGridTextColumn Header="Publisher" Binding="{Binding Publisher}" Width="2*" MinWidth="110" ElementStyle="{StaticResource CellMuted}" />
-          <DataGridTextColumn Header="Version" Binding="{Binding Version}" Width="120" ElementStyle="{StaticResource CellMuted}" CanUserSort="False" />
-          <DataGridTextColumn Header="Type" Binding="{Binding Kind}" Width="76" ElementStyle="{StaticResource CellMuted}" />
-          <DataGridTextColumn Header="Installed" Binding="{Binding Installed}" SortMemberPath="InstalledOn" Width="100" ElementStyle="{StaticResource CellMuted}" />
-          <DataGridTextColumn Header="Stated size" Binding="{Binding Size}" SortMemberPath="SizeBytes" Width="104" ElementStyle="{StaticResource CellNumber}" HeaderStyle="{StaticResource NumberHeader}" />
-        </DataGrid.Columns>
-      </DataGrid>
-      <TextBlock Text="No app matches that filter." Style="{StaticResource Muted}" Margin="0,48,0,0" Visibility="{Binding IsEmpty, Converter={StaticResource Visible}}" />
+      <DockPanel Visibility="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Installed}">
+        <DockPanel DockPanel.Dock="Top" Margin="0,12,0,8">
+          <TextBox Width="280" Tag="Filter by name or publisher" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=120}" AutomationProperties.Name="Filter apps" />
+          <CheckBox Content="Show system components" IsChecked="{Binding ShowSystem}" Margin="20,0,0,0" VerticalAlignment="Center" />
+          <Button Content="About app sizes" Style="{StaticResource Term}" CommandParameter="installed-apps" HorizontalAlignment="Right" VerticalAlignment="Center" />
+        </DockPanel>
+        <Grid>
+          <DataGrid ItemsSource="{Binding Rows}" AutomationProperties.Name="Installed apps">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="3*" MinWidth="160" ElementStyle="{StaticResource CellText}" />
+              <DataGridTextColumn Header="Publisher" Binding="{Binding Publisher}" Width="2*" MinWidth="110" ElementStyle="{StaticResource CellMuted}" />
+              <DataGridTextColumn Header="Version" Binding="{Binding Version}" Width="120" ElementStyle="{StaticResource CellMuted}" CanUserSort="False" />
+              <DataGridTextColumn Header="Type" Binding="{Binding Kind}" Width="76" ElementStyle="{StaticResource CellMuted}" />
+              <DataGridTextColumn Header="Installed" Binding="{Binding Installed}" SortMemberPath="InstalledOn" Width="100" ElementStyle="{StaticResource CellMuted}" />
+              <DataGridTextColumn Header="Stated size" Binding="{Binding Size}" SortMemberPath="SizeBytes" Width="104" ElementStyle="{StaticResource CellNumber}" HeaderStyle="{StaticResource NumberHeader}" />
+            </DataGrid.Columns>
+          </DataGrid>
+          <TextBlock Text="No app matches that filter." Style="{StaticResource Muted}" Margin="0,48,0,0" Visibility="{Binding IsEmpty, Converter={StaticResource Visible}}" />
+        </Grid>
+      </DockPanel>
+
+      <Grid Visibility="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Updates}">
+        <StackPanel Visibility="{Binding Phase, Converter={StaticResource Matches}, ConverterParameter=Ask}" MaxWidth="600" HorizontalAlignment="Left" Margin="0,20,0,0">
+          <TextBlock Text="{Binding CheckProblem}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,14" Visibility="{Binding CheckProblem, Converter={StaticResource NotEmpty}}" AutomationProperties.LiveSetting="Assertive" />
+          <TextBlock Text="See which apps have a newer version" Style="{StaticResource SectionTitle}" />
+          <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" Text="This uses the internet. WinGet, the package manager in Windows, downloads its catalogue from Microsoft and looks up the apps that match. Nothing is installed by checking." />
+          <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+            <Button Content="Check for updates" Style="{StaticResource PrimaryButton}" Command="{Binding CheckForUpdatesCommand}" />
+            <Button Content="How WinGet works" Style="{StaticResource Term}" CommandParameter="app-updates" Margin="16,0,0,0" VerticalAlignment="Center" />
+          </StackPanel>
+        </StackPanel>
+
+        <StackPanel Visibility="{Binding Phase, Converter={StaticResource Matches}, ConverterParameter=Checking}" MaxWidth="600" HorizontalAlignment="Left" Width="600" Margin="0,20,0,0">
+          <TextBlock Text="Asking WinGet about your apps. The first check can take a minute." />
+          <ProgressBar IsIndeterminate="True" Margin="0,12,0,16" AutomationProperties.Name="Checking for updates" />
+          <Button Content="Stop" Command="{Binding StopCheckCommand}" HorizontalAlignment="Left" MinWidth="84" />
+        </StackPanel>
+
+        <DockPanel Visibility="{Binding Phase, Converter={StaticResource Matches}, ConverterParameter=Ready}">
+          <DockPanel DockPanel.Dock="Top" Margin="0,12,0,8">
+            <Button DockPanel.Dock="Right" Content="Check again" Command="{Binding CheckForUpdatesCommand}" VerticalAlignment="Top" />
+            <TextBlock Text="{Binding CheckSummary}" Style="{StaticResource Muted}" Margin="0,5,16,0" />
+          </DockPanel>
+          <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,10" Visibility="{Binding HasUpdates, Converter={StaticResource Visible}}">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Content="Review updates" Style="{StaticResource PrimaryButton}" Command="{Binding ReviewUpdatesCommand}" IsEnabled="{Binding CanReview}" />
+              <TextBlock Text="{Binding SelectionSummary}" VerticalAlignment="Center" />
+            </DockPanel>
+          </Border>
+          <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,10" Visibility="{Binding HasCurrentUpdate, Converter={StaticResource Visible}}">
+            <TextBlock Style="{StaticResource Muted}" VerticalAlignment="Center"><Run Text="{Binding CurrentUpdate.Name, Mode=OneWay}" Foreground="{DynamicResource Ink}" FontWeight="SemiBold" /><Run Text="  Package" /><Run Text=" " /><Run Text="{Binding CurrentUpdate.Update.PackageId, Mode=OneWay}" /><Run Text=", licence:" /><Run Text=" " /><Run Text="{Binding CurrentUpdate.Licence, Mode=OneWay}" /></TextBlock>
+            <Button Content="What changed in this version" Style="{StaticResource QuietButton}" Command="{Binding OpenReleaseNotesCommand}" Margin="12,0,0,0" Visibility="{Binding CurrentUpdate.HasNotes, Converter={StaticResource Visible}, FallbackValue=Collapsed}" ToolTip="Opens the publisher's page in your browser" />
+          </StackPanel>
+          <Grid>
+            <DataGrid ItemsSource="{Binding Updates}" SelectedItem="{Binding CurrentUpdate}" PreviewKeyDown="OnUpdateKey" AutomationProperties.Name="Available updates" Visibility="{Binding HasUpdates, Converter={StaticResource Visible}}">
+              <DataGrid.Columns>
+                <DataGridTemplateColumn Width="40" CanUserSort="False" CanUserResize="False">
+                  <DataGridTemplateColumn.Header>
+                    <CheckBox IsChecked="{Binding DataContext.AllSelected, RelativeSource={RelativeSource AncestorType=UserControl}}" AutomationProperties.Name="Select every update" />
+                  </DataGridTemplateColumn.Header>
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate><CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat='Update {0}'}" /></DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="3*" MinWidth="150" ElementStyle="{StaticResource CellText}" />
+                <DataGridTextColumn Header="Publisher" Binding="{Binding Publisher}" Width="2*" MinWidth="100" ElementStyle="{StaticResource CellMuted}" />
+                <DataGridTextColumn Header="Installed" Binding="{Binding InstalledVersion}" Width="124" ElementStyle="{StaticResource CellMuted}" CanUserSort="False" />
+                <DataGridTextColumn Header="New version" Binding="{Binding NewVersion}" Width="124" ElementStyle="{StaticResource CellText}" CanUserSort="False" />
+                <DataGridTextColumn Header="Note" Binding="{Binding Approval}" Width="150" ElementStyle="{StaticResource CellMuted}" />
+              </DataGrid.Columns>
+            </DataGrid>
+            <TextBlock Text="Every app that WinGet knows is up to date." Margin="0,12,0,0" Visibility="{Binding HasNoUpdates, Converter={StaticResource Visible}}" />
+          </Grid>
+        </DockPanel>
+      </Grid>
     </Grid>
   </DockPanel>
 </UserControl>

@@ -59,7 +59,7 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
     public ProposedPlan Startup(StartupEntry entry, bool enable)
     {
         IStepHandler handler = _handlers[typeof(StartupStep)];
-        var draft = new StartupStep(entry.Name, entry.Source, enable) { Before = new StepState("", "") };
+        var draft = new StartupStep(entry.Name, entry.Source, enable) { Command = entry.Command, Before = new StepState("", "") };
         StepState now = handler.Observe(draft);
         string? refusal = handler.Refuse(draft) ?? (now.Token == "missing" ? "The entry is no longer there." : null);
         return new ProposedPlan(

@@ -394,7 +394,7 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
             return;
         }
 
-        string[] moved = [.. run.Steps.Where(s => s is { Step: RecycleStep, Result.Status: StepStatus.Succeeded or StepStatus.AlreadyDone }).Select(s => s.Step.Target)];
+        string[] moved = [.. run.Steps.Where(s => s is { Step: RecycleStep, Result: { Status: StepStatus.Succeeded } or { After.Token: "missing" } }).Select(s => s.Step.Target)];
         if (moved.Length == 0)
         {
             return;

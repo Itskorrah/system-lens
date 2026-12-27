@@ -44,7 +44,7 @@ public sealed partial class ShellViewModel : ObservableObject
             new ActivityViewModel(services),
             Storage,
             new StartupViewModel(services, State, this),
-            new AppsViewModel(services),
+            new AppsViewModel(this, services),
             new MachineViewModel(State),
             new HistoryViewModel(services, State, this),
         ];
@@ -280,7 +280,7 @@ public sealed partial class SearchViewModel : ObservableObject
         "activity" => "task manager processes cpu processor memory disk network gpu graphics performance",
         "storage" => "disk space folders files",
         "startup" => "boot sign in",
-        "apps" => "programs software installed",
+        "apps" => "programs software installed update upgrade winget version",
         "machine" => "hardware specs system information",
         "history" => "changes undo crashes free space",
         _ => "theme dark light privacy data",

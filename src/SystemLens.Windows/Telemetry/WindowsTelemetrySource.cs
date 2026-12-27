@@ -13,7 +13,7 @@ public sealed class WindowsTelemetrySource : ITelemetrySource
     private readonly CounterQuery _counters = new();
     private readonly Dictionary<(int Id, long Created), (long Cpu, long Io)> _previousProcesses = [];
     private (long Idle, long Total)? _previousCpu;
-    private (long Received, long Sent)? _previousNetwork;
+    private Dictionary<ulong, (long Received, long Sent)>? _previousNetwork;
     private long _previousTimestamp;
     private long _previousProcessTimestamp;
     // Pinned, because the names Windows returns are pointers into this buffer.
@@ -80,13 +80,9 @@ public sealed class WindowsTelemetrySource : ITelemetrySource
             return (null, null);
         }
 
-        (long Received, long Sent)? previous = _previousNetwork;
+        Dictionary<ulong, (long Received, long Sent)>? previous = _previousNetwork;
         _previousNetwork = now;
-
-        // Totals fall when an adapter is unplugged. That is not negative traffic.
-        return previous is { } p && seconds is > 0 && now.Received >= p.Received && now.Sent >= p.Sent
-            ? ((now.Received - p.Received) / seconds, (now.Sent - p.Sent) / seconds)
-            : (null, null);
+        return previous is not null && seconds is > 0 ? NetworkCounters.Rate(previous, now, seconds.Value) : (null, null);
     }
 
     private unsafe List<ProcessReading> ReadProcesses(Dictionary<int, double> gpuByProcess)
@@ -186,8 +182,25 @@ internal static class NetworkCounters
     private const int RowSize = 1352;
     private const byte HardwareInterface = 1;
 
-    /// <summary>Totals over connected physical adapters. Offsets follow MIB_IF_ROW2.</summary>
-    public static unsafe (long Received, long Sent)? Read()
+    /// <summary>Counts only adapters present both times. One that reconnects brings its whole total since start-up, which is not new traffic.</summary>
+    internal static (double Received, double Sent) Rate(Dictionary<ulong, (long Received, long Sent)> before, Dictionary<ulong, (long Received, long Sent)> now, double seconds)
+    {
+        double received = 0;
+        double sent = 0;
+        foreach ((ulong adapter, (long Received, long Sent) count) in now)
+        {
+            if (before.TryGetValue(adapter, out (long Received, long Sent) earlier))
+            {
+                received += Math.Max(0, count.Received - earlier.Received);
+                sent += Math.Max(0, count.Sent - earlier.Sent);
+            }
+        }
+
+        return (received / seconds, sent / seconds);
+    }
+
+    /// <summary>Byte totals of each connected physical adapter by its permanent id. Offsets follow MIB_IF_ROW2.</summary>
+    public static unsafe Dictionary<ulong, (long Received, long Sent)>? Read()
     {
         if (IpHelper.GetIfTable2(out byte* table) != 0)
         {
@@ -197,20 +210,18 @@ internal static class NetworkCounters
         try
         {
             uint count = *(uint*)table;
-            long received = 0;
-            long sent = 0;
+            var totals = new Dictionary<ulong, (long, long)>();
             for (uint i = 0; i < count; i++)
             {
                 byte* row = table + 8 + (i * RowSize);
                 bool isUp = *(uint*)(row + 1156) == 1;
                 if (isUp && (row[1152] & HardwareInterface) != 0)
                 {
-                    received += *(long*)(row + 1208);
-                    sent += *(long*)(row + 1280);
+                    totals[*(ulong*)row] = (*(long*)(row + 1208), *(long*)(row + 1280));
                 }
             }
 
-            return (received, sent);
+            return totals;
         }
         finally
         {

@@ -108,6 +108,18 @@ internal static class Capture
                 await Shoot("review" + suffix, 1280, 820);
                 shell.Dialog!.Cancel();
                 storage.Tab = StorageTab.Map;
+                AppsViewModel apps = shell.Pages.OfType<AppsViewModel>().Single();
+                shell.SelectedPage = apps;
+                apps.Tab = AppsTab.Updates;
+                await Shoot("updates-ask" + suffix, 1280, 820);
+                await apps.CheckForUpdatesAsync();
+                apps.AllSelected = true;
+                apps.CurrentUpdate = apps.Updates[0];
+                await Shoot("updates" + suffix, 1280, 820);
+                await apps.ReviewUpdatesAsync();
+                await Shoot("updates-review" + suffix, 1280, 820);
+                shell.Dialog!.Cancel();
+                apps.Tab = AppsTab.Installed;
             }
         }
 

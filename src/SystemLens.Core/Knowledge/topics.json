@@ -261,7 +261,17 @@
       "options": ["Uninstall what you do not use in Windows Settings."],
       "technical": "Desktop apps register themselves in the registry and report their own size, so sizes can be missing or wrong. SystemLens hides entries that mark themselves as system components unless you ask for them.",
       "sources": [{ "title": "Uninstall registry key", "url": "https://learn.microsoft.com/windows/win32/msi/uninstall-registry-key" }],
-      "related": ["free-space", "startup-apps"]
+      "related": ["app-updates", "free-space", "startup-apps"]
+    },
+    {
+      "id": "app-updates",
+      "title": "App updates",
+      "summary": "WinGet is the package manager that comes with Windows. It matches the apps on your PC with a public catalogue, so many apps can be updated from one place.",
+      "normal": "Many apps are not in the list. Some update themselves, some come from the Microsoft Store, and some are not in the catalogue. An app can also be a version behind for a while without any harm.",
+      "options": ["Update browsers and other apps that open files from the internet first, because their updates often fix security problems.", "Read what changed before you update an app your work depends on.", "Close an app before you update it."],
+      "technical": "SystemLens uses the WinGet programming interface with Microsoft's community catalogue only, and never the command line. The catalogue lists the publisher's download address and a SHA-256 hash, and WinGet refuses a download that does not match. Volunteers and publishers submit entries, which Microsoft checks automatically. The installer itself comes from the publisher and runs with the rights it asks for.",
+      "sources": [{ "title": "Use the WinGet tool to install and manage applications", "url": "https://learn.microsoft.com/windows/package-manager/winget/" }, { "title": "Submit packages to Windows Package Manager", "url": "https://learn.microsoft.com/windows/package-manager/package/" }],
+      "related": ["installed-apps"]
     }
   ]
 }

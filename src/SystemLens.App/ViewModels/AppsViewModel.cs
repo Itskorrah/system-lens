@@ -1,0 +1,262 @@
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using SystemLens.App.Services;
+using SystemLens.Core.Actions;
+using SystemLens.Core.Apps;
+using SystemLens.Core.Formatting;
+using SystemLens.Core.Machine;
+
+namespace SystemLens.App.ViewModels;
+
+public enum AppsTab { Installed, Updates }
+
+public enum UpdatesPhase { Ask, Checking, Ready }
+
+public sealed record AppRow(InstalledApp App)
+{
+    public string Name => App.Name;
+    public string Publisher => App.Publisher ?? "";
+    public string Version => App.Version ?? "";
+    public string Size => App.SizeBytes is { } bytes ? Format.Bytes(bytes) : "";
+    public long SizeBytes => App.SizeBytes ?? -1;
+    public string Installed => App.InstalledOn?.ToString("d MMM yyyy", CultureInfo.CurrentCulture) ?? "";
+    public DateOnly InstalledOn => App.InstalledOn ?? DateOnly.MinValue;
+    public string Kind => App.Kind == AppKind.Store ? "Store" : "Desktop";
+}
+
+public sealed partial class UpdateRow(AppUpdate update, Action selectionChanged) : ObservableObject
+{
+    public AppUpdate Update { get; } = update;
+    public string Name => Update.Name;
+    public string Publisher => Update.Publisher;
+    public string InstalledVersion => Update.InstalledVersion;
+    public string NewVersion => Update.NewVersion;
+    public string Approval => Update.NeedsAgreement ? "Needs an agreement" : Update.AsksForAdmin ? "May ask for approval" : "";
+    public string Licence => Update.License ?? "not stated";
+    public bool HasNotes => Update.ReleaseNotesUrl?.StartsWith("https://", StringComparison.OrdinalIgnoreCase) == true;
+
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
+
+    partial void OnIsSelectedChanged(bool value) => selectionChanged();
+}
+
+public sealed partial class AppsViewModel(ShellViewModel shell, AppServices services) : PageViewModel("apps", "Apps", "\uE71D")
+{
+    private IReadOnlyList<InstalledApp>? _all;
+    private CancellationTokenSource? _check;
+
+    [ObservableProperty]
+    public partial AppsTab Tab { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<AppRow> Rows { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial string Filter { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool ShowSystem { get; set; }
+
+    [ObservableProperty]
+    public partial string Summary { get; private set; } = "Reading installed apps";
+
+    [ObservableProperty]
+    public partial bool IsEmpty { get; private set; }
+
+    [ObservableProperty]
+    public partial UpdatesPhase Phase { get; private set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<UpdateRow> Updates { get; private set; } = [];
+
+    /// <summary>Why the last check gave nothing. Shown where the check was started.</summary>
+    [ObservableProperty]
+    public partial string CheckProblem { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string CheckSummary { get; private set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCurrentUpdate))]
+    public partial UpdateRow? CurrentUpdate { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsPreparing { get; private set; }
+
+    public bool HasCurrentUpdate => CurrentUpdate is not null;
+    public bool HasUpdates => Updates.Count > 0;
+    public bool HasNoUpdates => Phase == UpdatesPhase.Ready && Updates.Count == 0;
+    public bool CanReview => !IsPreparing && Updates.Any(u => u.IsSelected);
+    public string SelectionSummary => Updates.Count(u => u.IsSelected) is var count and > 0 ? Format.Plural(count, "app", "apps") + " selected" : "Select the apps to update. Nothing changes until you confirm.";
+
+    public bool? AllSelected
+    {
+        get => Updates.All(u => u.IsSelected) ? Updates.Count > 0 : Updates.Any(u => u.IsSelected) ? null : false;
+        set
+        {
+            foreach (UpdateRow row in Updates)
+            {
+                row.IsSelected = value == true;
+            }
+        }
+    }
+
+    [RelayCommand]
+    public async Task ReloadAsync()
+    {
+        _all = await Task.Run(services.Machine.ReadApps);
+        Load();
+    }
+
+    [RelayCommand]
+    public void OpenUninstall()
+    {
+        if (!services.IsDemo)
+        {
+            WindowsLinks.OpenSettings("ms-settings:appsfeatures");
+        }
+    }
+
+    /// <summary>The only thing in SystemLens that uses the internet, and it starts only from this button.</summary>
+    [RelayCommand]
+    public async Task CheckForUpdatesAsync()
+    {
+        if (Phase == UpdatesPhase.Checking)
+        {
+            return;
+        }
+
+        using var stop = new CancellationTokenSource();
+        _check = stop;
+        CheckProblem = "";
+        CurrentUpdate = null;
+        Phase = UpdatesPhase.Checking;
+        try
+        {
+            // WinGet cannot be interrupted in the middle of a request, so stopping leaves it to finish unseen.
+            UpdateCheck result = await Task.Run(() => services.Updates.Check(stop.Token), stop.Token).WaitAsync(stop.Token);
+            CheckSummary = $"WinGet knows {Format.Count(result.Known)} of the {Format.Plural(result.Installed, "app", "apps")} it found here. Others update themselves or through the Microsoft Store.";
+            Show(result.Updates);
+            Phase = UpdatesPhase.Ready;
+        }
+        catch (OperationCanceledException)
+        {
+            Show([]);
+            Phase = UpdatesPhase.Ask;
+        }
+        catch (AppUpdateException ex)
+        {
+            CheckProblem = ex.Message;
+            Show([]);
+            Phase = UpdatesPhase.Ask;
+        }
+        finally
+        {
+            _check = null;
+        }
+    }
+
+    [RelayCommand]
+    public void StopCheck() => _check?.Cancel();
+
+    [RelayCommand]
+    public async Task ReviewUpdatesAsync()
+    {
+        if (!CanReview)
+        {
+            return;
+        }
+
+        AppUpdate[] chosen = [.. Updates.Where(u => u.IsSelected).Select(u => u.Update)];
+        IsPreparing = true;
+        try
+        {
+            ProposedPlan plan = await Task.Run(() => services.Plans.Update(chosen));
+            int count = plan.Plan.Steps.Count;
+            shell.Dialog = new PlanDialogViewModel(services, plan, count == 1 ? "Update" : $"Update {Format.Count(count)} apps", OnReviewClosed);
+        }
+        catch (AppUpdateException ex)
+        {
+            CheckProblem = ex.Message;
+            Phase = UpdatesPhase.Ask;
+        }
+        finally
+        {
+            IsPreparing = false;
+        }
+    }
+
+    [RelayCommand]
+    public void OpenReleaseNotes()
+    {
+        if (!services.IsDemo && CurrentUpdate is { HasNotes: true, Update.ReleaseNotesUrl: { } url })
+        {
+            WindowsLinks.OpenWeb(url);
+        }
+    }
+
+    protected override void OnShown()
+    {
+        if (_all is null)
+        {
+            _ = ReloadAsync();
+        }
+    }
+
+    partial void OnFilterChanged(string value) => Load();
+
+    partial void OnShowSystemChanged(bool value) => Load();
+
+    partial void OnPhaseChanged(UpdatesPhase value) => OnPropertyChanged(nameof(HasNoUpdates));
+
+    partial void OnIsPreparingChanged(bool value) => OnPropertyChanged(nameof(CanReview));
+
+    private void OnReviewClosed(ActionRun? run)
+    {
+        shell.Dialog = null;
+        if (run is null)
+        {
+            return;
+        }
+
+        // No second check on its own: that would use the internet without being asked.
+        HashSet<string> done = [.. run.Steps.Where(s => s.Result.Status == StepStatus.Succeeded).Select(s => ((UpdateStep)s.Step).PackageId)];
+        CurrentUpdate = null;
+        Show([.. Updates.Select(u => u.Update).Where(u => !done.Contains(u.PackageId))]);
+        _ = ReloadAsync();
+    }
+
+    private void Show(IReadOnlyList<AppUpdate> updates)
+    {
+        Updates = [.. updates.Select(u => new UpdateRow(u, OnSelectionChanged))];
+        OnPropertyChanged(nameof(HasUpdates));
+        OnPropertyChanged(nameof(HasNoUpdates));
+        OnSelectionChanged();
+    }
+
+    private void OnSelectionChanged()
+    {
+        OnPropertyChanged(nameof(CanReview));
+        OnPropertyChanged(nameof(SelectionSummary));
+        OnPropertyChanged(nameof(AllSelected));
+    }
+
+    private void Load()
+    {
+        if (_all is null)
+        {
+            return;
+        }
+
+        string[] words = Filter.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        InstalledApp[] visible = [.. _all.Where(a => ShowSystem || !a.IsSystemComponent)];
+        Rows = [.. visible.Where(a => words.All(w => a.Name.Contains(w, StringComparison.CurrentCultureIgnoreCase) || (a.Publisher?.Contains(w, StringComparison.CurrentCultureIgnoreCase) ?? false))).Select(a => new AppRow(a))];
+        int hidden = _all.Count - visible.Length;
+        Summary = Filter.Trim().Length > 0
+            ? $"{Format.Plural(Rows.Count, "match", "matches")} in {Format.Plural(visible.Length, "app", "apps")}"
+            : Format.Plural(visible.Length, "app", "apps") + (hidden > 0 ? $", and {Format.Plural(hidden, "system component", "system components")} hidden" : "");
+        IsEmpty = Rows.Count == 0;
+    }
+}

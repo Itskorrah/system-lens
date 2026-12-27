@@ -22,7 +22,7 @@ public static class MachineProfileReader
             {
                 return read();
             }
-            catch (Exception ex) when (ex is ManagementException or COMException or UnauthorizedAccessException or IOException or Win32Exception or FormatException or InvalidCastException or System.Security.SecurityException)
+            catch (Exception ex) when (ex is ManagementException or COMException or UnauthorizedAccessException or IOException or Win32Exception or FormatException or InvalidCastException or OverflowException or ArgumentException or System.Security.SecurityException)
             {
                 unavailable.Add(name + ": " + ex.Message.Trim());
                 return fallback;
@@ -63,7 +63,7 @@ public static class MachineProfileReader
             {
                 if (drive.IsReady)
                 {
-                    volumes.Add(new VolumeInfo(drive.Name, drive.VolumeLabel, drive.DriveFormat, drive.TotalSize, drive.TotalFreeSpace, drive.Name.Equals(system, StringComparison.OrdinalIgnoreCase)));
+                    volumes.Add(new VolumeInfo(drive.Name, drive.VolumeLabel, drive.DriveFormat, drive.TotalSize, drive.TotalFreeSpace, drive.Name.Equals(system, StringComparison.OrdinalIgnoreCase)) { IsRemovable = drive.DriveType == DriveType.Removable });
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -203,7 +203,7 @@ public static class MachineProfileReader
         }
 
         return new BatteryInfo(
-            status.BatteryLifePercent == unknown ? 0 : status.BatteryLifePercent,
+            status.BatteryLifePercent == unknown ? null : status.BatteryLifePercent,
             status.AcLineStatus == 1,
             Capacity("SELECT DesignedCapacity FROM BatteryStaticData", "DesignedCapacity"),
             Capacity("SELECT FullChargedCapacity FROM BatteryFullChargedCapacity", "FullChargedCapacity"));
@@ -213,7 +213,7 @@ public static class MachineProfileReader
     {
         try
         {
-            long total = Query(@"root\wmi", query, o => Convert.ToInt64(o[property] ?? 0L, CultureInfo.InvariantCulture)).Sum();
+            long total = Query(@"root\wmi", query, o => Convert.ToInt64(o[property] ?? 0L, CultureInfo.InvariantCulture)).Where(c => c < uint.MaxValue).Sum(); // The largest value stands for "unknown".
             return total > 0 ? total : null;
         }
         catch (ManagementException)

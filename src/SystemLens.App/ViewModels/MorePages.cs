@@ -69,83 +69,6 @@ public sealed partial class StartupViewModel : PageViewModel
     }
 }
 
-public sealed record AppRow(InstalledApp App)
-{
-    public string Name => App.Name;
-    public string Publisher => App.Publisher ?? "";
-    public string Version => App.Version ?? "";
-    public string Size => App.SizeBytes is { } bytes ? Format.Bytes(bytes) : "";
-    public long SizeBytes => App.SizeBytes ?? -1;
-    public string Installed => App.InstalledOn?.ToString("d MMM yyyy", CultureInfo.CurrentCulture) ?? "";
-    public DateOnly InstalledOn => App.InstalledOn ?? DateOnly.MinValue;
-    public string Kind => App.Kind == AppKind.Store ? "Store" : "Desktop";
-}
-
-public sealed partial class AppsViewModel(AppServices services) : PageViewModel("apps", "Installed apps", "\uE71D")
-{
-    private IReadOnlyList<InstalledApp>? _all;
-
-    [ObservableProperty]
-    public partial IReadOnlyList<AppRow> Rows { get; private set; } = [];
-
-    [ObservableProperty]
-    public partial string Filter { get; set; } = "";
-
-    [ObservableProperty]
-    public partial bool ShowSystem { get; set; }
-
-    [ObservableProperty]
-    public partial string Summary { get; private set; } = "Reading installed apps";
-
-    [ObservableProperty]
-    public partial bool IsEmpty { get; private set; }
-
-    [RelayCommand]
-    public async Task ReloadAsync()
-    {
-        _all = await Task.Run(services.Machine.ReadApps);
-        Load();
-    }
-
-    [RelayCommand]
-    public void OpenUninstall()
-    {
-        if (!services.IsDemo)
-        {
-            WindowsLinks.OpenSettings("ms-settings:appsfeatures");
-        }
-    }
-
-    protected override void OnShown()
-    {
-        if (_all is null)
-        {
-            _ = ReloadAsync();
-        }
-    }
-
-    partial void OnFilterChanged(string value) => Load();
-
-    partial void OnShowSystemChanged(bool value) => Load();
-
-    private void Load()
-    {
-        if (_all is null)
-        {
-            return;
-        }
-
-        string[] words = Filter.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        InstalledApp[] visible = [.. _all.Where(a => ShowSystem || !a.IsSystemComponent)];
-        Rows = [.. visible.Where(a => words.All(w => a.Name.Contains(w, StringComparison.CurrentCultureIgnoreCase) || (a.Publisher?.Contains(w, StringComparison.CurrentCultureIgnoreCase) ?? false))).Select(a => new AppRow(a))];
-        int hidden = _all.Count - visible.Length;
-        Summary = Filter.Trim().Length > 0
-            ? $"{Format.Plural(Rows.Count, "match", "matches")} in {Format.Plural(visible.Length, "app", "apps")}"
-            : Format.Plural(visible.Length, "app", "apps") + (hidden > 0 ? $", and {Format.Plural(hidden, "system component", "system components")} hidden" : "");
-        IsEmpty = Rows.Count == 0;
-    }
-}
-
 public sealed record Fact(string Label, string Value, string? TopicId = null)
 {
     public bool HasTopic => TopicId is not null;
@@ -244,7 +167,7 @@ public sealed partial class MachineViewModel : PageViewModel
         if (p.Battery is { } battery)
         {
             Add("Battery",
-                new Fact("Charge", battery.ChargePercent + "%" + (battery.OnMains ? ", plugged in" : "")),
+                new Fact("Charge", (battery.ChargePercent is { } charge ? charge + "%" : "Not reported") + (battery.OnMains ? ", plugged in" : "")),
                 Optional("Capacity", battery.HealthPercent is { } health ? Format.Percent(health) + " of the original" : null, "battery"));
         }
 

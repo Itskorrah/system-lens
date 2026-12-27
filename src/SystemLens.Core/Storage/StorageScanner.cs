@@ -119,7 +119,7 @@ public sealed class StorageScanner(IDirectoryReader reader, int? maxWorkers = nu
                 bool isLink = (entry.Attributes & FileAttributes.ReparsePoint) != 0 && (entry.ReparseTag & NameSurrogate) != 0;
                 if (entry.IsDirectory)
                 {
-                    var child = new DirectoryNode(entry.Name, node);
+                    var child = new DirectoryNode(entry.Name, node) { TouchedUtcTicks = Math.Max(entry.TouchedUtcTicks, entry.LastWriteUtcTicks) };
                     directories.Add(child);
                     child.Status = isLink ? DirectoryStatus.LinkNotFollowed
                         : (entry.Attributes & RecallOnOpen) != 0 ? DirectoryStatus.OnlineOnly
@@ -143,7 +143,7 @@ public sealed class StorageScanner(IDirectoryReader reader, int? maxWorkers = nu
                     traits |= FileTraits.Compressed;
                 }
 
-                files.Add(new FileEntry(entry.Name, entry.LogicalBytes, entry.AllocatedBytes, entry.LastWriteUtcTicks, entry.FileId, traits));
+                files.Add(new FileEntry(entry.Name, entry.LogicalBytes, entry.AllocatedBytes, entry.LastWriteUtcTicks, Math.Max(entry.TouchedUtcTicks, entry.LastWriteUtcTicks), entry.FileId, traits));
                 bytes += entry.AllocatedBytes;
             }
 
@@ -184,7 +184,8 @@ public sealed class StorageScanner(IDirectoryReader reader, int? maxWorkers = nu
 
     private sealed class Totals
     {
-        private readonly HashSet<ulong> _seen = [];
+        /// <summary>Files with more than one name, with the largest size listed for any of them. Windows refreshes only the name that was used to write.</summary>
+        private readonly Dictionary<ulong, (long Allocated, long Logical, bool Counted)> _shared = [];
 
         public long ExtraLinkBytes { get; private set; }
         public long ExtraLinks { get; private set; }
@@ -197,6 +198,7 @@ public sealed class StorageScanner(IDirectoryReader reader, int? maxWorkers = nu
         /// </summary>
         public void Aggregate(DirectoryNode root)
         {
+            FindSharedFiles(root);
             var order = new List<DirectoryNode>();
             foreach (DirectoryNode node in OrderedPreorder(root))
             {
@@ -244,18 +246,49 @@ public sealed class StorageScanner(IDirectoryReader reader, int? maxWorkers = nu
             }
         }
 
+        private void FindSharedFiles(DirectoryNode root)
+        {
+            var seen = new HashSet<ulong>();
+            foreach (FileEntry file in root.SelfAndDescendants().SelectMany(d => d.Files))
+            {
+                // File id 0 means the file system does not supply one (FAT, some network shares).
+                if (file.FileId != 0 && !seen.Add(file.FileId))
+                {
+                    _shared[file.FileId] = default;
+                }
+            }
+
+            if (_shared.Count == 0)
+            {
+                return;
+            }
+
+            foreach (FileEntry file in root.SelfAndDescendants().SelectMany(d => d.Files))
+            {
+                if (_shared.TryGetValue(file.FileId, out var largest))
+                {
+                    _shared[file.FileId] = (Math.Max(largest.Allocated, file.AllocatedBytes), Math.Max(largest.Logical, file.LogicalBytes), false);
+                }
+            }
+        }
+
         private void AddFiles(DirectoryNode node)
         {
             for (int i = 0; i < node.Files.Length; i++)
             {
                 ref FileEntry file = ref node.Files[i];
 
-                // File id 0 means the file system does not supply one (FAT, some network shares).
-                if (file.FileId != 0 && !_seen.Add(file.FileId))
+                if (_shared.TryGetValue(file.FileId, out var shared))
                 {
-                    file = file with { Traits = file.Traits | FileTraits.ExtraHardLink };
-                    ExtraLinkBytes += file.AllocatedBytes;
-                    ExtraLinks++;
+                    file = file with { AllocatedBytes = shared.Allocated, LogicalBytes = shared.Logical, Traits = file.Traits | FileTraits.HasOtherNames };
+                    if (shared.Counted)
+                    {
+                        file = file with { Traits = file.Traits | FileTraits.ExtraHardLink };
+                        ExtraLinkBytes += file.AllocatedBytes;
+                        ExtraLinks++;
+                    }
+
+                    _shared[file.FileId] = shared with { Counted = true };
                 }
 
                 if ((file.Traits & FileTraits.OnlineOnly) != 0)

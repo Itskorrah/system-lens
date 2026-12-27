@@ -15,7 +15,7 @@ public sealed class LowDiskSpaceRule : IDiagnosticRule
 
     public IEnumerable<Finding> Evaluate(SystemFacts facts)
     {
-        foreach (VolumeInfo volume in facts.Machine.Volumes)
+        foreach (VolumeInfo volume in facts.Machine.Volumes.Where(v => !v.IsRemovable))
         {
             // Both limits apply, because 5% of a large drive is still plenty of room.
             bool urgent = volume.FreePercent < 5 && volume.FreeBytes < 10 * Gigabyte;

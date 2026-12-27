@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Automation.Peers;
@@ -110,7 +109,7 @@ public partial class ScreenTests
     public void Every_term_in_the_interface_has_an_explanation()
     {
         KnowledgeBase knowledge = KnowledgeBase.Load();
-        string[] files = System.IO.Directory.GetFiles(System.IO.Path.Combine(SourceFolder(), "..", "..", "src", "SystemLens.App", "Views"), "*.xaml");
+        string[] files = System.IO.Directory.GetFiles(ViewsFolder, "*.xaml");
         string[] ids = [.. files.SelectMany(f => TermPattern().Matches(System.IO.File.ReadAllText(f))).Select(m => m.Groups[1].Value)];
         Assert.NotEmpty(ids);
         Assert.All(ids, id => Assert.NotNull(knowledge.Find(id)));
@@ -119,7 +118,9 @@ public partial class ScreenTests
     [GeneratedRegex("StaticResource Term}\"[^>]*?CommandParameter=\"([a-z-]+)\"")]
     private static partial Regex TermPattern();
 
-    private static string SourceFolder([CallerFilePath] string path = "") => System.IO.Path.GetDirectoryName(path)!;
+    /// <summary>Set by the project file, because release builds hide real source paths.</summary>
+    private static string ViewsFolder => typeof(ScreenTests).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false)
+        .Cast<System.Reflection.AssemblyMetadataAttribute>().Single(a => a.Key == "ViewsFolder").Value!;
 
     /// <summary>Controls a screen reader would announce without saying what they are.</summary>
     private static IEnumerable<string> Unnamed(DependencyObject parent)

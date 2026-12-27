@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows.Threading;
 using SystemLens.App.Services;
 using SystemLens.Core.Actions;
+using SystemLens.Core.Apps;
 using SystemLens.Core.History;
 using SystemLens.Core.Machine;
 using SystemLens.Core.Storage;
@@ -24,7 +25,8 @@ internal static class DemoMachine
         var history = new HistoryStore(Path.Combine(folder, "history.db"));
         var disk = new DemoDisk();
         var startup = new DemoStartup();
-        IStepHandler[] handlers = [new DemoRecycleHandler(disk), new Windows.Actions.StartupStepHandler(startup)];
+        var updates = new DemoUpdates();
+        IStepHandler[] handlers = [new DemoRecycleHandler(disk), new Windows.Actions.StartupStepHandler(startup), new UpdateStepHandler(updates)];
         var telemetry = new DemoTelemetry();
         var monitor = new MonitorService(telemetry, history, dispatcher);
         foreach (SystemSample sample in telemetry.Past(150))
@@ -40,6 +42,7 @@ internal static class DemoMachine
             Machine = new Data(startup),
             Directories = disk,
             Content = disk,
+            Updates = updates,
             KnownFolders = new Dictionary<string, string> { ["LocalAppData"] = DemoDisk.LocalAppData, ["UserProfile"] = DemoDisk.Profile, ["Windows"] = @"C:\Windows", ["SystemDrive"] = "C:" },
             History = history,
             Executor = new ActionExecutor(handlers, history),
@@ -140,6 +143,44 @@ internal static class DemoMachine
     }
 }
 
+internal sealed class DemoUpdates : IAppUpdateSource
+{
+    private readonly Dictionary<string, AppUpdate> _available = new AppUpdate[]
+    {
+        new("ExampleSoftware.ArchiveTool", "Archive Tool", "Example Software", "24.9", "25.1") { License = "LGPL-2.1", ReleaseNotesUrl = "https://example.com/archive/25.1", AsksForAdmin = true },
+        new("ExampleDevTools.CodeEditor", "Code Editor", "Example Dev Tools", "1.107.0", "1.108.1") { License = "MIT", ReleaseNotesUrl = "https://example.com/editor/1.108" },
+        new("ExampleGames.GameLauncher", "Game Launcher", "Example Games", "3.42.1", "3.44.0") { License = "Proprietary", AsksForAdmin = true },
+        new("ExampleImaging.PhotoStudio", "Photo Studio", "Example Imaging", "15.1.0", "15.2.3") { License = "Proprietary", AsksForAdmin = true, NeedsAgreement = true },
+    }.ToDictionary(u => u.PackageId);
+
+    private readonly Dictionary<string, string> _installed = [];
+
+    public UpdateCheck Check(CancellationToken cancellation)
+    {
+        cancellation.WaitHandle.WaitOne(300);
+        cancellation.ThrowIfCancellationRequested();
+        return new UpdateCheck([.. _available.Values.Where(u => InstalledVersion(u.PackageId) != u.NewVersion)], 8, 11, DateTimeOffset.Now);
+    }
+
+    public string? InstalledVersion(string packageId) =>
+        _installed.GetValueOrDefault(packageId) ?? _available.GetValueOrDefault(packageId)?.InstalledVersion;
+
+    public string? Install(string packageId, string version, IProgress<string> activity, CancellationToken cancellation)
+    {
+        for (int part = 1; part <= 3; part++)
+        {
+            activity.Report($"Downloading, {part * 30} MB of 90 MB");
+            cancellation.WaitHandle.WaitOne(80);
+            cancellation.ThrowIfCancellationRequested();
+        }
+
+        activity.Report("Installing");
+        Thread.Sleep(100);
+        _installed[packageId] = version;
+        return null;
+    }
+}
+
 internal sealed class DemoStartup : Windows.Machine.IStartupApprovals
 {
     private readonly Dictionary<string, byte[]?> _values = new()
@@ -156,7 +197,8 @@ internal sealed class DemoStartup : Windows.Machine.IStartupApprovals
 
     public void Write(StartupSource source, string name, byte[]? value) => _values[name] = value;
 
-    public bool EntryExists(StartupSource source, string name) => _values.ContainsKey(name);
+    public Windows.Machine.StartupTarget? Find(StartupSource source, string name) =>
+        Entries().FirstOrDefault(e => e.Name == name) is { } entry ? new(entry.Command, entry.Command) : null;
 
     public IReadOnlyList<StartupEntry> Entries()
     {
@@ -270,7 +312,7 @@ internal sealed class DemoRecycleHandler(DemoDisk disk) : IStepHandler
     {
         Thread.Sleep(120);
         disk.Hide(step.Target, true);
-        return "demo";
+        return new StepOutcome("demo");
     }
 
     public void Restore(PlanStep step, string restoreData) => disk.Hide(step.Target, false);

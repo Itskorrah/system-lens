@@ -64,6 +64,42 @@ public class FlowTests
         await shell.Dialog.ConfirmAsync(); // A second click must not run it again.
         shell.Dialog.Cancel();
         await Ui.Until(() => !startup.Rows.Single(r => r.Name == row.Name).IsEnabled);
+
+        startup.Change(startup.Rows.Single(r => r.Name == row.Name));
+        await shell.Dialog!.ConfirmAsync();
+        Assert.True(shell.Dialog.CanUndo);
+        await shell.Dialog.UndoAsync();
+        Assert.False(shell.Dialog.CanUndo);
+        Assert.Equal("Everything is back as it was.", shell.Dialog.Summary);
+    });
+
+    [Fact]
+    public Task Updating_an_app_removes_it_from_the_list() => Ui.WithDemo(async (shell, _) =>
+    {
+        AppsViewModel apps = shell.Pages.OfType<AppsViewModel>().Single();
+        Assert.Equal(UpdatesPhase.Ask, apps.Phase); // Nothing goes online before the button is pressed.
+        await apps.CheckForUpdatesAsync();
+        int before = apps.Updates.Count;
+        apps.AllSelected = true;
+        await apps.ReviewUpdatesAsync();
+        Assert.Single(shell.Dialog!.LeftOut); // The one that needs an agreement.
+        await shell.Dialog.ConfirmAsync();
+        Assert.All(shell.Dialog.Steps, s => Assert.Equal("Done", s.Outcome));
+        Assert.False(shell.Dialog.CanUndo);
+        shell.Dialog.Cancel();
+        Assert.Single(apps.Updates);
+        Assert.Equal(4, before);
+    });
+
+    [Fact]
+    public Task Stopping_a_check_returns_to_the_start() => Ui.WithDemo(async (shell, _) =>
+    {
+        AppsViewModel apps = shell.Pages.OfType<AppsViewModel>().Single();
+        Task check = apps.CheckForUpdatesAsync();
+        Assert.Equal(UpdatesPhase.Checking, apps.Phase);
+        apps.StopCheck();
+        await check;
+        Assert.Equal(UpdatesPhase.Ask, apps.Phase);
     });
 
     [Fact]
@@ -84,7 +120,7 @@ public class FlowTests
 
         set.Copies[1].IsSelected = false;
         await shell.Storage.ReviewDuplicatesAsync();
-        Assert.All(shell.Dialog!.Steps, s => Assert.Equal("Keeping " + set.Copies[1].FullPath, s.KeptCopy));
+        Assert.All(shell.Dialog!.Steps, s => Assert.Equal("Keeping " + set.Copies[1].FullPath, s.Detail));
     });
 
     [Fact]

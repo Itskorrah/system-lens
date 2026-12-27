@@ -81,7 +81,8 @@ public sealed class WindowsDirectoryReader : IDirectoryReader
                     *(long*)(entry + 40),
                     *(long*)(entry + 48),
                     FileTimeToUtcTicks(*(long*)(entry + 24)),
-                    id));
+                    id,
+                    FileTimeToUtcTicks(Math.Max(Math.Max(*(long*)(entry + 8), *(long*)(entry + 24)), *(long*)(entry + 32)))));
             }
 
             if (next == 0)
@@ -109,14 +110,20 @@ public sealed class WindowsDirectoryReader : IDirectoryReader
 
 public sealed class SharedFileContent : IFileContent
 {
-    public Stream Open(string path) => new FileStream(path, new FileStreamOptions
-    {
-        Mode = FileMode.Open,
-        Access = FileAccess.Read,
-        Share = FileShare.ReadWrite | FileShare.Delete,
-        Options = FileOptions.SequentialScan,
-        BufferSize = 0,
-    });
+    // Windows attribute bits that .NET does not name. All three mean that reading would fetch the content.
+    private const FileAttributes OnlineOnly = FileAttributes.Offline | (FileAttributes)0x0004_0000 | (FileAttributes)0x0040_0000;
+
+    /// <summary>The scan already skips online-only files, but a file can become one after the scan.</summary>
+    public Stream Open(string path) => (File.GetAttributes(path) & OnlineOnly) != 0
+        ? throw new IOException("The content is only online, and reading it would download it.")
+        : new FileStream(path, new FileStreamOptions
+        {
+            Mode = FileMode.Open,
+            Access = FileAccess.Read,
+            Share = FileShare.ReadWrite | FileShare.Delete,
+            Options = FileOptions.SequentialScan,
+            BufferSize = 0,
+        });
 }
 
 public static class KnownFolders
@@ -132,6 +139,53 @@ public static class KnownFolders
             ["Windows"] = windows,
             ["SystemDrive"] = windows.Length >= 2 ? windows[..2] : "",
         };
+    }
+
+    /// <summary>Folders that Windows or a profile depends on. Each may not be moved, while what is inside may.</summary>
+    public static IReadOnlyList<string> Essential()
+    {
+        static string Folder(Environment.SpecialFolder folder) => Environment.GetFolderPath(folder);
+        string profile = Folder(Environment.SpecialFolder.UserProfile);
+        string shared = Environment.GetEnvironmentVariable("PUBLIC") ?? "";
+        string local = Folder(Environment.SpecialFolder.LocalApplicationData);
+        string roaming = Folder(Environment.SpecialFolder.ApplicationData);
+        return
+        [
+            profile,
+            .. Children(Path.GetDirectoryName(profile)),
+            .. Children(shared),
+            local,
+            Path.Combine(local, "Temp"),
+            Path.Combine(local, "Microsoft"),
+            Path.Combine(local, "Packages"),
+            Path.Combine(local, "Programs"),
+            roaming,
+            Path.Combine(roaming, "Microsoft"),
+            Path.Combine(profile, "AppData", "LocalLow"),
+            Folder(Environment.SpecialFolder.DesktopDirectory),
+            Folder(Environment.SpecialFolder.MyDocuments),
+            Folder(Environment.SpecialFolder.MyPictures),
+            Folder(Environment.SpecialFolder.MyMusic),
+            Folder(Environment.SpecialFolder.MyVideos),
+            Path.Combine(profile, "Downloads"),
+            Shell32.KnownFolder(new Guid("374DE290-123F-4565-9164-39C4925E467B")) ?? "", // Downloads, which can be relocated.
+            Environment.GetEnvironmentVariable("OneDrive") ?? "",
+            Environment.GetEnvironmentVariable("OneDriveConsumer") ?? "",
+            Environment.GetEnvironmentVariable("OneDriveCommercial") ?? "",
+            .. Children(profile).Where(c => Path.GetFileName(c).StartsWith("OneDrive", StringComparison.OrdinalIgnoreCase)),
+        ];
+    }
+
+    private static string[] Children(string? folder)
+    {
+        try
+        {
+            return Directory.Exists(folder) ? Directory.GetDirectories(folder) : [];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
     }
 
     public static string SystemDrive => Path.GetPathRoot(Environment.SystemDirectory) ?? @"C:\";

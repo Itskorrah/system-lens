@@ -7,9 +7,9 @@ SystemLens changes things on people's PCs. This page says how it keeps those cha
 1. **Discover and explain.** The page shows the item and what it is for.
 2. **Preview.** `PlanFactory` reads the current state of each target and builds an `ActionPlan`. Targets that must not be touched are left out, with the reason shown.
 3. **Confirm.** The review lists every target, its state before and after, benefits, side effects, rights needed and how to undo it. Cancel has the focus first.
-4. **Execute.** Approving creates an `ApprovedPlan` tied to a SHA-256 fingerprint of everything in the plan. The executor accepts nothing else. For each step it reads the state again. If the target changed since the review, the step is skipped and says so.
+4. **Execute.** Approving creates an `ApprovedPlan` tied to a SHA-256 fingerprint of everything in the plan. The executor accepts nothing else. For each step it reads the state again. If the target changed since the review, or is gone, the step is skipped and says so.
 5. **Verify.** The state is read once more. A step counts as done only when the result is what the plan promised.
-6. **Record.** Each step is written to disk as "started" before it happens and updated after, so a crash leaves a trace.
+6. **Record.** Each step is written to disk as "started" before it happens and updated after, so a crash leaves a trace. If a record cannot be saved, the run stops there, says so, and offers undo on the spot.
 7. **Restore.** Data needed to undo is saved with the step. Undo runs through the same checks.
 
 One failure does not stop the other steps, and the summary never hides it. Stopping takes effect after the current item.
@@ -25,7 +25,7 @@ One failure does not stop the other steps, and the summary never hides it. Stopp
 
 ## Privacy
 
-SystemLens reads names, sizes and states. It opens file contents in one case, which is when you ask it to find duplicates. It does not read serial numbers, network addresses, window titles or web history. It opens no network connections. Links to websites and Windows Settings open in your browser or in Settings, and only when you click them.
+SystemLens reads names, sizes and states. It opens files in two cases: when you ask it to find duplicates, and to read the publisher name from the programs that start with Windows. It does not read serial numbers, network addresses, window titles or web history. It opens no network connections. Links to websites and Windows Settings open in your browser or in Settings, and only when you click them.
 
 ## Known limits
 

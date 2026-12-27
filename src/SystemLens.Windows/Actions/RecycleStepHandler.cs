@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.ExceptionServices;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using SystemLens.Core.Actions;
@@ -21,7 +22,6 @@ public sealed class RecycleStepHandler(PathGuard guard) : IStepHandler
     public static PathGuard CreateGuard()
     {
         static string Folder(Environment.SpecialFolder f) => Environment.GetFolderPath(f);
-        string profile = Folder(Environment.SpecialFolder.UserProfile);
         return new PathGuard(
             [
                 Folder(Environment.SpecialFolder.Windows),
@@ -29,21 +29,7 @@ public sealed class RecycleStepHandler(PathGuard guard) : IStepHandler
                 Folder(Environment.SpecialFolder.ProgramFilesX86),
                 Folder(Environment.SpecialFolder.CommonApplicationData),
             ],
-            [
-                profile,
-                Path.Combine(Path.GetDirectoryName(profile) ?? "", "Default"),
-                Environment.GetEnvironmentVariable("PUBLIC") ?? "",
-                Folder(Environment.SpecialFolder.LocalApplicationData),
-                Folder(Environment.SpecialFolder.ApplicationData),
-                Path.Combine(Folder(Environment.SpecialFolder.LocalApplicationData), "Temp"),
-                Folder(Environment.SpecialFolder.DesktopDirectory),
-                Folder(Environment.SpecialFolder.MyDocuments),
-                Folder(Environment.SpecialFolder.MyPictures),
-                Folder(Environment.SpecialFolder.MyMusic),
-                Folder(Environment.SpecialFolder.MyVideos),
-                Path.Combine(profile, "Downloads"),
-                Environment.GetEnvironmentVariable("OneDrive") ?? "",
-            ]);
+            KnownFolders.Essential());
     }
 
     public StepState Observe(PlanStep step) => Observe(((RecycleStep)step).Path);
@@ -64,18 +50,34 @@ public sealed class RecycleStepHandler(PathGuard guard) : IStepHandler
         }
 
         ScanResult scan = new StorageScanner(new WindowsDirectoryReader(), 2).Scan(path, null, CancellationToken.None);
-        long newest = 0;
-        foreach (DirectoryNode node in scan.Root.SelfAndDescendants())
+        string incomplete = scan.Root.SelfAndDescendants().Any(d => d.Status is DirectoryStatus.AccessDenied or DirectoryStatus.Failed) ? ", and folders that could not be read"
+            : scan.OnlineOnlyFiles > 0 || scan.Root.SelfAndDescendants().Any(d => d.Status == DirectoryStatus.OnlineOnly) ? ", some of it only online"
+            : "";
+        return new StepState(
+            "folder|" + Fingerprint(scan.Root),
+            $"{Format.Plural(scan.Root.FileCount, "file", "files")}, {Format.Bytes(scan.Root.AllocatedBytes)}{incomplete}");
+    }
+
+    /// <summary>Covers the name, size and write date of everything inside, so replacing one file with another counts as a change.</summary>
+    private static string Fingerprint(DirectoryNode root)
+    {
+        var lines = new List<string>();
+        foreach (DirectoryNode node in root.SelfAndDescendants())
         {
-            foreach (FileEntry entry in node.Files)
-            {
-                newest = Math.Max(newest, entry.LastWriteUtcTicks);
-            }
+            string path = node.FullPath;
+            lines.Add(string.Create(CultureInfo.InvariantCulture, $"{path}|{node.Status}"));
+            lines.AddRange(node.Files.Select(f => string.Create(CultureInfo.InvariantCulture, $"{path}\\{f.Name}|{f.LogicalBytes}|{f.LastWriteUtcTicks}")));
         }
 
-        return new StepState(
-            string.Create(CultureInfo.InvariantCulture, $"folder|{scan.Root.FileCount}|{scan.Root.LogicalBytes}|{newest}|{scan.Root.UnreadableCount}"),
-            $"{Format.Plural(scan.Root.FileCount, "file", "files")}, {Format.Bytes(scan.Root.AllocatedBytes)}");
+        lines.Sort(StringComparer.Ordinal);
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        foreach (string line in lines)
+        {
+            hash.AppendData(MemoryMarshal.AsBytes(line.AsSpan()));
+            hash.AppendData([0, 0]);
+        }
+
+        return Convert.ToHexString(hash.GetHashAndReset());
     }
 
     public bool IsSatisfied(PlanStep step, StepState state) => state.Token == Missing.Token;
@@ -85,7 +87,7 @@ public sealed class RecycleStepHandler(PathGuard guard) : IStepHandler
         var recycle = (RecycleStep)step;
         return guard.Check(recycle.Path)
             ?? FindLink(recycle.Path)
-            ?? (recycle.KeptCopyPath is null ? null : CheckDuplicate(recycle));
+            ?? (recycle.KeptCopyPath is null ? null : FindLink(recycle.KeptCopyPath) ?? CheckDuplicate(recycle));
     }
 
     public StepOutcome Execute(PlanStep step, IProgress<string> activity, CancellationToken cancellation)
@@ -104,6 +106,11 @@ public sealed class RecycleStepHandler(PathGuard guard) : IStepHandler
             throw new IOException("The record of where the item went does not match.");
         }
 
+        if (!Path.Exists(info.RecycledPath) && Observe(original).Token == step.Before.Token)
+        {
+            return; // An earlier undo, or the user in File Explorer, already put it back.
+        }
+
         if (Path.Exists(original))
         {
             throw new IOException("Something else is there now. Move it first, then try again.");
@@ -114,12 +121,12 @@ public sealed class RecycleStepHandler(PathGuard guard) : IStepHandler
             throw new IOException("It is no longer in the Recycle Bin.");
         }
 
-        Directory.CreateDirectory(Path.GetDirectoryName(original)!);
         if (FindLink(Path.GetDirectoryName(original)!) is { } link)
         {
             throw new IOException(link);
         }
 
+        Directory.CreateDirectory(Path.GetDirectoryName(original)!);
         if (Directory.Exists(info.RecycledPath))
         {
             Directory.Move(info.RecycledPath, original);
@@ -131,7 +138,14 @@ public sealed class RecycleStepHandler(PathGuard guard) : IStepHandler
 
         // The bin keeps a small companion record per item. Leaving it would show an entry that cannot be opened.
         string record = Path.Combine(Path.GetDirectoryName(info.RecycledPath)!, "$I" + Path.GetFileName(info.RecycledPath)[2..]);
-        File.Delete(record);
+        try
+        {
+            File.Delete(record);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The item itself is back, which is what counts.
+        }
     }
 
     /// <summary>Accepts only "X:\$Recycle.Bin\(user id)\$R(name)", because the path was read back from disk.</summary>

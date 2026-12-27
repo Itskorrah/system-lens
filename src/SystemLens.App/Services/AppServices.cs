@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows.Threading;
 using SystemLens.Core.Actions;
+using SystemLens.Core.Apps;
 using SystemLens.Core.Diagnostics;
 using SystemLens.Core.History;
 using SystemLens.Core.Knowledge;
@@ -8,6 +9,7 @@ using SystemLens.Core.Machine;
 using SystemLens.Core.Storage;
 using SystemLens.Core.Telemetry;
 using SystemLens.Windows.Actions;
+using SystemLens.Windows.Apps;
 using SystemLens.Windows.Machine;
 using SystemLens.Windows.Storage;
 using SystemLens.Windows.Telemetry;
@@ -43,6 +45,7 @@ public sealed class AppServices : IDisposable
     public required IMachineData Machine { get; init; }
     public required IDirectoryReader Directories { get; init; }
     public required IFileContent Content { get; init; }
+    public required IAppUpdateSource Updates { get; init; }
     public required IReadOnlyDictionary<string, string> KnownFolders { get; init; }
     public required HistoryStore History { get; init; }
     public required ActionExecutor Executor { get; init; }
@@ -62,7 +65,8 @@ public sealed class AppServices : IDisposable
         history.MarkInterruptedRuns();
         history.Prune(DateTimeOffset.UtcNow);
         var approvals = new RegistryStartupApprovals();
-        IStepHandler[] handlers = [new RecycleStepHandler(RecycleStepHandler.CreateGuard()), new StartupStepHandler(approvals)];
+        var updates = new WinGetSource();
+        IStepHandler[] handlers = [new RecycleStepHandler(RecycleStepHandler.CreateGuard()), new StartupStepHandler(approvals), new UpdateStepHandler(updates)];
         return new AppServices
         {
             IsDemo = false,
@@ -70,6 +74,7 @@ public sealed class AppServices : IDisposable
             Machine = new WindowsMachineData(approvals),
             Directories = new WindowsDirectoryReader(),
             Content = new SharedFileContent(),
+            Updates = updates,
             KnownFolders = Windows.Storage.KnownFolders.ForCatalog(),
             History = history,
             Executor = new ActionExecutor(handlers, history),

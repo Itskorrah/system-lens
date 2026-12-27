@@ -98,7 +98,7 @@ public sealed class DuplicateFinder(IFileContent content)
 
     private static IEnumerable<FoundFile> Candidates(DirectoryNode root, long minimumBytes)
     {
-        const FileTraits excluded = FileTraits.ExtraHardLink | FileTraits.OnlineOnly | FileTraits.Link;
+        const FileTraits excluded = FileTraits.HasOtherNames | FileTraits.OnlineOnly | FileTraits.Link;
         foreach (DirectoryNode node in root.SelfAndDescendants())
         {
             foreach (FileEntry file in node.Files)
