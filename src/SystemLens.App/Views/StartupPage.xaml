@@ -10,19 +10,19 @@
     <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" MaxWidth="760" HorizontalAlignment="Left" Margin="0,12,0,0"
                Text="Turning an app off stops it opening when you sign in. It stays installed, and you can still open it yourself. Entries for all users need administrator rights, so change those in Windows Settings." />
     <Button DockPanel.Dock="Top" Content="Should I turn these off?" Style="{StaticResource Term}" CommandParameter="startup-apps" HorizontalAlignment="Left" Margin="0,8,0,8" />
-    <DataGrid ItemsSource="{Binding Rows}" RowHeight="46" AutomationProperties.Name="Startup apps">
+    <DataGrid x:Name="Table" ItemsSource="{Binding Rows}" RowHeight="46" AutomationProperties.Name="Startup apps">
       <DataGrid.Columns>
         <DataGridTemplateColumn Header="Name" SortMemberPath="Name" Width="2*" MinWidth="160">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
-              <StackPanel VerticalAlignment="Center">
+              <StackPanel VerticalAlignment="Center" ToolTip="{Binding Entry.Command}">
                 <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                 <TextBlock Text="{Binding Publisher}" Style="{StaticResource Small}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
               </StackPanel>
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTextColumn Header="Command" Binding="{Binding Entry.Command}" Width="3*" MinWidth="120" ElementStyle="{StaticResource CellMuted}" />
+        <DataGridTextColumn x:Name="CommandColumn" Header="Command" Binding="{Binding Entry.Command}" Width="3*" MinWidth="120" ElementStyle="{StaticResource CellMuted}" />
         <DataGridTextColumn Header="Applies to" Binding="{Binding Scope}" Width="90" ElementStyle="{StaticResource CellMuted}" />
         <DataGridTextColumn Header="At sign-in" Binding="{Binding State}" Width="80" ElementStyle="{StaticResource CellText}" />
         <DataGridTemplateColumn Header="Change" Width="104" CanUserSort="False">

@@ -33,6 +33,17 @@ public class DiagnosticsTests
     };
 
     [Fact]
+    public void What_Windows_did_not_report_is_named_once_and_not_counted()
+    {
+        DiagnosticEngine engine = DiagnosticEngine.CreateDefault();
+        (int all, IReadOnlyList<string> _) = engine.Coverage(Facts(Healthy) with { Stability = [] });
+        (int some, IReadOnlyList<string> missing) = engine.Coverage(Facts(Healthy) with { Stability = null });
+        Assert.Equal(all - 2, some);
+        Assert.Contains("recent errors", missing);
+        Assert.Equal(missing.Distinct(), missing);
+    }
+
+    [Fact]
     public void A_nearly_full_usb_stick_is_not_a_problem() =>
         Assert.Empty(Evaluate(Facts(Healthy with { Volumes = [new VolumeInfo(@"E:\", "", "FAT32", 8 * GB, GB / 10, false) { IsRemovable = true }] })));
 

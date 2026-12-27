@@ -42,10 +42,25 @@ public sealed partial class UpdateRow(AppUpdate update, Action selectionChanged)
     partial void OnIsSelectedChanged(bool value) => selectionChanged();
 }
 
-public sealed partial class AppsViewModel(ShellViewModel shell, AppServices services) : PageViewModel("apps", "Apps", "\uE71D")
+public sealed partial class AppsViewModel : PageViewModel
 {
+    private readonly ShellViewModel _shell;
+    private readonly AppServices _services;
     private IReadOnlyList<InstalledApp>? _all;
+    private bool _outdated = true;
     private CancellationTokenSource? _check;
+
+    public AppsViewModel(ShellViewModel shell, AppServices services)
+        : base("apps", "Apps", "\uE71D")
+    {
+        _shell = shell;
+        _services = services;
+        shell.State.Changed += (_, _) =>
+        {
+            _outdated = true;
+            OnShownOrChanged();
+        };
+    }
 
     [ObservableProperty]
     public partial AppsTab Tab { get; set; }
@@ -106,20 +121,22 @@ public sealed partial class AppsViewModel(ShellViewModel shell, AppServices serv
     [RelayCommand]
     public async Task ReloadAsync()
     {
-        _all = await Task.Run(services.Machine.ReadApps);
-        Load();
-    }
-
-    [RelayCommand]
-    public void OpenUninstall()
-    {
-        if (!services.IsDemo)
+        _outdated = false;
+        try
         {
-            WindowsLinks.OpenSettings("ms-settings:appsfeatures");
+            _all = await Task.Run(_services.Machine.ReadApps);
+            Load();
+        }
+        catch (Exception ex) when (ex is not (OutOfMemoryException or StackOverflowException))
+        {
+            Summary = "Installed apps could not be read. " + ex.Message;
         }
     }
 
-    /// <summary>The only thing in SystemLens that uses the internet, and it starts only from this button.</summary>
+    [RelayCommand]
+    public void OpenUninstall() => _shell.Navigate("ms-settings:appsfeatures");
+
+    /// <summary>Uses the internet, so it starts only from its button.</summary>
     [RelayCommand]
     public async Task CheckForUpdatesAsync()
     {
@@ -136,7 +153,7 @@ public sealed partial class AppsViewModel(ShellViewModel shell, AppServices serv
         try
         {
             // WinGet cannot be interrupted in the middle of a request, so stopping leaves it to finish unseen.
-            UpdateCheck result = await Task.Run(() => services.Updates.Check(stop.Token), stop.Token).WaitAsync(stop.Token);
+            UpdateCheck result = await Task.Run(() => _services.Updates.Check(stop.Token), stop.Token).WaitAsync(stop.Token);
             CheckSummary = $"WinGet knows {Format.Count(result.Known)} of the {Format.Plural(result.Installed, "app", "apps")} it found here. Others update themselves or through the Microsoft Store.";
             Show(result.Updates);
             Phase = UpdatesPhase.Ready;
@@ -173,9 +190,9 @@ public sealed partial class AppsViewModel(ShellViewModel shell, AppServices serv
         IsPreparing = true;
         try
         {
-            ProposedPlan plan = await Task.Run(() => services.Plans.Update(chosen));
+            ProposedPlan plan = await Task.Run(() => _services.Plans.Update(chosen));
             int count = plan.Plan.Steps.Count;
-            shell.Dialog = new PlanDialogViewModel(services, plan, count == 1 ? "Update" : $"Update {Format.Count(count)} apps", OnReviewClosed);
+            _shell.Dialog = new PlanDialogViewModel(_services, plan, count == 1 ? "Update" : $"Update {Format.Count(count)} apps", OnReviewClosed);
         }
         catch (AppUpdateException ex)
         {
@@ -191,15 +208,17 @@ public sealed partial class AppsViewModel(ShellViewModel shell, AppServices serv
     [RelayCommand]
     public void OpenReleaseNotes()
     {
-        if (!services.IsDemo && CurrentUpdate is { HasNotes: true, Update.ReleaseNotesUrl: { } url })
+        if (CurrentUpdate is { HasNotes: true, Update.ReleaseNotesUrl: { } url } && _shell.CanLeaveApp())
         {
             WindowsLinks.OpenWeb(url);
         }
     }
 
-    protected override void OnShown()
+    protected override void OnShown() => OnShownOrChanged();
+
+    private void OnShownOrChanged()
     {
-        if (_all is null)
+        if (IsShown && _outdated)
         {
             _ = ReloadAsync();
         }
@@ -215,7 +234,7 @@ public sealed partial class AppsViewModel(ShellViewModel shell, AppServices serv
 
     private void OnReviewClosed(ActionRun? run)
     {
-        shell.Dialog = null;
+        _shell.Dialog = null;
         if (run is null)
         {
             return;

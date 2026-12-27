@@ -162,8 +162,27 @@ public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJo
         }
         catch (Exception ex) when (ex is not (OutOfMemoryException or StackOverflowException))
         {
-            return new StepResult(StepStatus.Failed, ex.Message);
+            return AfterFailure(step, handler, ex);
         }
+    }
+
+    /// <summary>An error does not prove that nothing happened, so look before saying so.</summary>
+    private static StepResult AfterFailure(PlanStep step, IStepHandler handler, Exception failure)
+    {
+        try
+        {
+            StepState after = handler.Observe(step);
+            if (after.Token != step.Before.Token)
+            {
+                return new StepResult(StepStatus.Unverified, $"There was an error, but something did change. It is now: {after.Description}. {failure.Message}", After: after);
+            }
+        }
+        catch (Exception ex) when (ex is not (OutOfMemoryException or StackOverflowException))
+        {
+            return new StepResult(StepStatus.Unverified, "There was an error, and the result could not be checked. " + failure.Message);
+        }
+
+        return new StepResult(StepStatus.Failed, failure.Message);
     }
 
     private static StepResult Verify(PlanStep step, IStepHandler handler, StepOutcome outcome)

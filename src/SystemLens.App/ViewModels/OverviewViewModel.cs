@@ -33,7 +33,7 @@ public sealed partial class MeasureViewModel(string title, string topicId, Value
 
         SystemSample latest = samples[^1];
         double? value = read(latest);
-        Value = value is { } v ? LineChart.Describe(v, kind) : "Not available";
+        Value = value is { } v ? LineChart.Describe(v, kind) : "No data";
         Detail = value is null ? "Windows did not report this" : detail(latest);
         DateTimeOffset from = latest.At - window;
         Chart = new ChartData([.. samples.Where(s => s.At >= from).Select(s => new ChartPoint(s.At, read(s)))], from, latest.At, TimeSpan.FromSeconds(12), maximum, kind);
@@ -111,7 +111,7 @@ public sealed partial class OverviewViewModel : PageViewModel
             return;
         }
 
-        MonitorFailure = _services.Monitor.Failure is { } failure ? "Live readings stopped: " + failure : null;
+        MonitorFailure = _services.Monitor.Failure;
         IReadOnlyList<SystemSample> samples = _services.Monitor.Samples.Snapshot();
         foreach (MeasureViewModel measure in Measures)
         {
@@ -133,6 +133,12 @@ public sealed partial class OverviewViewModel : PageViewModel
     {
         if (_state.Profile is not { } profile)
         {
+            if (_state.LoadedAt is not null)
+            {
+                Headline = "SystemLens could not read this PC";
+                Subtitle = string.Join(" ", _state.Problems);
+            }
+
             return;
         }
 
@@ -152,8 +158,10 @@ public sealed partial class OverviewViewModel : PageViewModel
 
         int attention = findings.Count(f => f.Level == FindingLevel.Attention);
         int other = findings.Count - attention;
+        (int checks, IReadOnlyList<string> missing) = _state.Coverage();
         Headline = (attention, other) switch
         {
+            (0, 0) when missing.Count > 0 => "Nothing found in what could be checked",
             (0, 0) => "Nothing needs your attention",
             (0, 1) => "Nothing urgent, and one thing worth knowing",
             (0, _) => $"Nothing urgent, and {other} things worth knowing",
@@ -161,10 +169,12 @@ public sealed partial class OverviewViewModel : PageViewModel
             _ => $"{attention} things need your attention",
         };
         Subtitle = $"{SystemState.Describe(profile.OperatingSystem)}, running for {Format.Duration(DateTimeOffset.Now - profile.OperatingSystem.BootedAt)}. "
-            + $"{_services.Diagnostics.RuleIds.Count} checks made at {_lastDiagnosis.LocalDateTime:t}.";
+            + $"{Format.Plural(checks, "check", "checks")} made, from readings taken at {(_state.LoadedAt ?? _lastDiagnosis).LocalDateTime:t}."
+            + (missing.Count > 0 ? $" Not checked, because Windows did not report it: {string.Join(", ", missing)}." : "")
+            + (_state.Problems.Count > 0 ? " " + string.Join(" ", _state.Problems) : "");
         IsChecked = true;
         Volumes = [.. profile.Volumes.Select(v => new VolumeViewModel(
-            v.Label.Length > 0 ? $"{v.Label} ({v.Root.TrimEnd('\\')})" : v.IsSystem ? $"Windows ({v.Root.TrimEnd('\\')})" : v.Root.TrimEnd('\\'),
+            v.DisplayName,
             Format.Bytes(v.FreeBytes) + " free",
             $"{Format.Bytes(v.UsedBytes)} used of {Format.Bytes(v.TotalBytes)}",
             v.TotalBytes > 0 ? (double)v.UsedBytes / v.TotalBytes : 0,

@@ -68,6 +68,21 @@ public sealed class UpdateTests : IDisposable
     }
 
     [Fact]
+    public async Task An_error_after_the_change_happened_is_not_reported_as_nothing_changed()
+    {
+        _source.OnInstall = () =>
+        {
+            _source.Installed["a"] = "2.0";
+            throw new InvalidOperationException("The installer returned 1.");
+        };
+        ActionPlan plan = Plan(App("a")).Plan;
+        ActionRun run = await _executor.RunAsync(plan.Approve(plan.Fingerprint), null, default);
+        Assert.Equal((RunStatus.Partial, StepStatus.Unverified), (run.Status, run.Steps[0].Result.Status));
+        Assert.Contains("did change", run.Steps[0].Result.Message);
+        Assert.Contains("returned 1", run.Steps[0].Result.Message);
+    }
+
+    [Fact]
     public async Task Stopping_during_the_download_changes_nothing_and_says_so()
     {
         using var stop = new CancellationTokenSource();

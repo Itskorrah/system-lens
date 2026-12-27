@@ -57,7 +57,8 @@ public sealed partial class PlanDialogViewModel : ObservableObject
     private readonly Action<ActionRun?> _closed;
     private readonly ActionRun? _restoring;
     private readonly string _reviewedFingerprint;
-    private readonly CancellationTokenSource _cancel = new();
+    private readonly HashSet<int> _reported = [];
+    private CancellationTokenSource _cancel = new();
     private ActionRun? _finished;
     private bool _undone;
 
@@ -70,8 +71,9 @@ public sealed partial class PlanDialogViewModel : ObservableObject
         ConfirmLabel = confirmLabel;
         LeftOut = [.. proposed.LeftOut.Select(l => l.Target + ": " + l.Reason)];
         Steps = [.. Plan.Steps.Select((s, i) => new PlanStepViewModel(i, s, s.Before.Description, s.ProposedState))];
-        Title = Plan.Title;
-        Why = Plan.Why;
+        Title = CanConfirm ? Plan.Title : "Nothing here can be changed";
+        Why = CanConfirm ? Plan.Why : "SystemLens left out everything you chose, for the reasons below.";
+        Total = Steps.Count;
     }
 
     public PlanDialogViewModel(AppServices services, ActionRun restoring, Action<ActionRun?> closed)
@@ -86,6 +88,7 @@ public sealed partial class PlanDialogViewModel : ObservableObject
         Steps = [.. undoable.Select(s => new PlanStepViewModel(s.Index, s.Step, s.Step.ProposedState, s.Step.Before.Description))];
         Title = "Undo: " + Plan.Title;
         Why = "This reverses only what SystemLens changed at " + When.Text(restoring.StartedAt) + ". If something has changed since, that item is left alone.";
+        Total = Steps.Count;
     }
 
     public ActionPlan Plan { get; }
@@ -96,6 +99,8 @@ public sealed partial class PlanDialogViewModel : ObservableObject
     public ObservableCollection<PlanStepViewModel> Steps { get; }
     public bool IsRestore => _restoring is not null;
     public bool CanConfirm => Steps.Count > 0;
+    public bool ShowsDetails => !IsRestore && CanConfirm;
+    public string CancelLabel => CanConfirm ? "Cancel" : "Close";
     public string StepCount => Format.Plural(Steps.Count, "change", "changes");
     public string Privileges => Plan.UsesInternet
         ? "Uses the internet. " + (Plan.RequiresAdmin ? "Windows may ask you to approve an installer as administrator. SystemLens itself does not get those rights." : "Does not need administrator rights.")
@@ -108,6 +113,10 @@ public sealed partial class PlanDialogViewModel : ObservableObject
 
     [ObservableProperty]
     public partial int Completed { get; private set; }
+
+    /// <summary>How many steps the current run works on. An undo can have fewer than the change had.</summary>
+    [ObservableProperty]
+    public partial int Total { get; private set; }
 
     [ObservableProperty]
     public partial string Summary { get; private set; } = "";
@@ -123,9 +132,9 @@ public sealed partial class PlanDialogViewModel : ObservableObject
     {
         if (Phase == PlanPhase.Review && CanConfirm)
         {
-            await RunAsync(progress => _restoring is null
-                ? _services.Executor.RunAsync(Plan.Approve(_reviewedFingerprint), progress, _cancel.Token)
-                : _services.Executor.RestoreAsync(_restoring, progress, _cancel.Token));
+            await RunAsync((progress, stop) => _restoring is null
+                ? _services.Executor.RunAsync(Plan.Approve(_reviewedFingerprint), progress, stop)
+                : _services.Executor.RestoreAsync(_restoring, progress, stop));
         }
     }
 
@@ -136,31 +145,39 @@ public sealed partial class PlanDialogViewModel : ObservableObject
         if (Phase == PlanPhase.Done && _finished is { CanRestore: true } finished)
         {
             _undone = true;
-            await RunAsync(progress => _services.Executor.RestoreAsync(finished, progress, CancellationToken.None));
+            Total = Steps.Count(s => s.Result is { RestoreData: not null });
+            await RunAsync((progress, stop) => _services.Executor.RestoreAsync(finished, progress, stop));
         }
     }
 
-    private async Task RunAsync(Func<IProgress<StepRecord>, Task<ActionRun>> work)
+    private async Task RunAsync(Func<IProgress<StepRecord>, CancellationToken, Task<ActionRun>> work)
     {
+        _reported.Clear();
+        Completed = 0;
+        _cancel.Dispose();
+        _cancel = new CancellationTokenSource();
+        OfferRecycleBin = false;
+        CanUndo = false;
         Phase = PlanPhase.Running;
         var progress = new Progress<StepRecord>(Show);
         try
         {
-            _finished = await work(progress);
+            _finished = await work(progress, _cancel.Token);
             foreach (StepRecord record in _finished.Steps)
             {
                 Show(record);
             }
 
-            Summary = Summarise(_finished) + (_finished.RecordProblem is null ? "" : " This could not be saved to History, so undo it here if you want it back. (" + _finished.RecordProblem + ")");
-            OfferRecycleBin = !IsRestore && !_undone && !_services.IsDemo && _finished.Steps.Any(s => s is { Step: RecycleStep, Result.Status: StepStatus.Succeeded });
-            CanUndo = !IsRestore && !_undone && _finished.CanRestore;
+            Summary = Summarise(_finished) + (_finished.RecordProblem is null ? ""
+                : (IsRestore || _undone ? " This could not be saved, so History still shows the change as made. (" : " This could not be saved to History, so undo it here if you want it back. (") + _finished.RecordProblem + ")");
+            OfferRecycleBin = !IsRestore && !_services.IsDemo && _finished.Steps.Any(s => s is { Step: RecycleStep, Result.Status: StepStatus.Succeeded });
         }
         catch (Exception ex) when (ex is InvalidOperationException or OperationCanceledException or Microsoft.Data.Sqlite.SqliteException)
         {
             Summary = (_undone ? "It was not put back. " : "Nothing was changed. ") + ex.Message;
         }
 
+        CanUndo = !IsRestore && _finished is { CanRestore: true };
         Phase = PlanPhase.Done;
     }
 
@@ -191,7 +208,10 @@ public sealed partial class PlanDialogViewModel : ObservableObject
             }
 
             step.Result = record.Result;
-            Completed = Steps.Count(s => s.Result is not null and not { Status: StepStatus.NotRun or StepStatus.Started });
+            if (Phase == PlanPhase.Running && record.Result.Status is not (StepStatus.NotRun or StepStatus.Started) && _reported.Add(record.Index))
+            {
+                Completed = Math.Min(Total, _reported.Count);
+            }
         }
     }
 
@@ -201,7 +221,7 @@ public sealed partial class PlanDialogViewModel : ObservableObject
         {
             int restored = Steps.Count(s => s.Result?.Status == StepStatus.Restored);
             int wanted = restored + Steps.Count(s => s.Result?.Status is StepStatus.Succeeded or StepStatus.Unverified);
-            return restored == wanted ? "Everything is back as it was." : $"{Format.Count(restored)} of {Format.Count(wanted)} put back. The others explain why below.";
+            return restored == wanted ? "Everything is back as it was." : $"{Format.Count(restored)} of {Format.Count(wanted)} put back. The others explain why above.";
         }
 
         int done = run.Steps.Count(s => s.Result.Status == StepStatus.Succeeded);
@@ -209,8 +229,8 @@ public sealed partial class PlanDialogViewModel : ObservableObject
         {
             RunStatus.Completed => run.Steps.Count == 1 ? "Done and checked." : $"All {Format.Count(run.Steps.Count)} changes were made and checked.",
             RunStatus.Cancelled => $"Stopped. {Format.Count(done)} of {Format.Count(run.Steps.Count)} changes were made before that.",
-            RunStatus.Failed => "Nothing was changed. The reason is below.",
-            _ => $"{Format.Count(done)} of {Format.Count(run.Steps.Count)} changes were made. The others explain why below.",
+            RunStatus.Failed => "Nothing was changed. The reason is above.",
+            _ => $"{Format.Count(done)} of {Format.Count(run.Steps.Count)} changes were made and checked. The others explain why above.",
         };
     }
 }

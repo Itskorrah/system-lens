@@ -57,6 +57,22 @@ public sealed class AppServices : IDisposable
 
     public StorageScanner CreateScanner() => new(Directories);
 
+    /// <summary>The same services with other answers about the PC, so tests can make readings fail.</summary>
+    internal AppServices With(IMachineData machine) => new()
+    {
+        IsDemo = IsDemo,
+        DataFolder = DataFolder,
+        Machine = machine,
+        Directories = Directories,
+        Content = Content,
+        Updates = Updates,
+        KnownFolders = KnownFolders,
+        History = History,
+        Executor = Executor,
+        Plans = Plans,
+        Monitor = Monitor,
+    };
+
     public static AppServices CreateReal(Dispatcher dispatcher)
     {
         string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SystemLens");
@@ -102,6 +118,8 @@ public sealed class MonitorService(ITelemetrySource source, HistoryStore history
     private readonly SemaphoreSlim _wake = new(0, 1);
     private Task? _loop;
     private volatile bool _inView = true;
+    private volatile string? _readFailure;
+    private volatile string? _saveFailure;
 
     /// <summary>Raised on the interface thread.</summary>
     public event EventHandler? Sampled;
@@ -111,8 +129,8 @@ public sealed class MonitorService(ITelemetrySource source, HistoryStore history
     /// <summary>Refreshed every second sample while in view, because it is the most expensive reading.</summary>
     public IReadOnlyList<ProcessReading> Processes { get; private set; } = [];
 
-    /// <summary>Set when readings stop, so the interface can say so instead of showing old numbers as live.</summary>
-    public string? Failure { get; private set; }
+    /// <summary>Set when readings stop or cannot be saved, so the interface can say so instead of showing old numbers as live.</summary>
+    public string? Failure => _readFailure is { } read ? "Live readings stopped. " + read : _saveFailure is { } save ? "Activity is not being saved to History. " + save : null;
 
     public bool IsRecording { get; set; } = history.GetSetting(RecordSetting) != "off";
 
@@ -168,12 +186,12 @@ public sealed class MonitorService(ITelemetrySource source, HistoryStore history
             {
                 SystemSample sample = source.Read(includeProcesses: _inView && tick % 2 == 0);
                 Samples.Add(sample);
+                _readFailure = null;
                 if (_minutes.Add(sample) is { } minute && IsRecording)
                 {
-                    history.AddMinute(minute);
+                    Save(minute);
                 }
 
-                Failure = null;
                 _ = dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
                 {
                     if (sample.Processes.Count > 0)
@@ -184,9 +202,10 @@ public sealed class MonitorService(ITelemetrySource source, HistoryStore history
                     Sampled?.Invoke(this, EventArgs.Empty);
                 });
             }
-            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or Microsoft.Data.Sqlite.SqliteException)
+            catch (Exception ex) when (ex is not (OutOfMemoryException or StackOverflowException))
             {
-                Failure = ex.Message;
+                // Any kind of failure must be shown. A loop that ended quietly would leave old numbers looking live.
+                _readFailure = ex.Message;
                 _ = dispatcher.BeginInvoke(DispatcherPriority.Background, () => Sampled?.Invoke(this, EventArgs.Empty));
             }
 
@@ -199,6 +218,19 @@ public sealed class MonitorService(ITelemetrySource source, HistoryStore history
             {
                 return;
             }
+        }
+    }
+
+    private void Save(MinuteRecord minute)
+    {
+        try
+        {
+            history.AddMinute(minute);
+            _saveFailure = null;
+        }
+        catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or IOException or InvalidOperationException)
+        {
+            _saveFailure = ex.Message;
         }
     }
 }

@@ -48,7 +48,7 @@
               <TextBlock Text="{Binding Notice}" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
             </DockPanel>
           </Border>
-          <ContentControl Content="{Binding SelectedPage}" Focusable="False" />
+          <ContentControl x:Name="PageHost" Content="{Binding SelectedPage}" Focusable="False" />
         </DockPanel>
       </Border>
 

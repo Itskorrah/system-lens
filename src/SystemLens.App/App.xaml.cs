@@ -11,10 +11,15 @@ namespace SystemLens.App;
 public partial class App : Application
 {
     private const string InstanceName = @"Local\SystemLens.Instance";
+    private static readonly TimeSpan FreshOnReturn = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan FreshWhileOpen = TimeSpan.FromMinutes(10);
+    private int _failures;
     private Mutex? _instance;
     private AppServices? _services;
     private ShellViewModel? _shell;
     private ThemeChoice _theme;
+
+    static App() => Controls.TableKeys.Register();
 
     public App() => ExplainCommand = new RelayCommand<string>(id => _shell?.Explain.Open(id!), id => id is not null);
 
@@ -40,6 +45,7 @@ public partial class App : Application
             return;
         }
 
+        DispatcherUnhandledException += OnUnexpected;
         bool demo = e.Args.Contains("--demo");
         int capture = Array.IndexOf(e.Args, "--capture");
         string? captureFolder = capture >= 0 && capture + 1 < e.Args.Length ? e.Args[capture + 1] : null;
@@ -80,7 +86,25 @@ public partial class App : Application
 
         window.Show();
         _services.Monitor.Start();
-        await _shell.State.RefreshAsync();
+        SystemState state = _shell.State;
+        window.Activated += (_, _) => _ = state.RefreshIfOlderAsync(FreshOnReturn);
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+        timer.Tick += (_, _) => _ = _services.Monitor.InView ? state.RefreshIfOlderAsync(FreshWhileOpen) : Task.CompletedTask;
+        timer.Start();
+        await state.RefreshAsync();
+    }
+
+    /// <summary>Says what went wrong and keeps going, because a change or its undo may be on screen. Repeated failures end the app.</summary>
+    private void OnUnexpected(object sender, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e)
+    {
+        if (_shell is null || ++_failures > 5)
+        {
+            MessageBox.Show("SystemLens has to close because of an error it did not expect.\n\n" + e.Exception.Message, "SystemLens", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+
+        _shell.Notice = "Something went wrong that SystemLens did not expect: " + e.Exception.Message + " If this page looks wrong, open it again.";
+        e.Handled = true;
     }
 
     protected override void OnExit(ExitEventArgs e)

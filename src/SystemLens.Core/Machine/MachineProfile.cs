@@ -40,6 +40,9 @@ public sealed record PhysicalDrive(string Model, DriveMedia Media, string Bus, l
 public sealed record VolumeInfo(string Root, string Label, string FileSystem, long TotalBytes, long FreeBytes, bool IsSystem)
 {
     public bool IsRemovable { get; init; }
+
+    /// <summary>What to call the drive everywhere. Many drives have no label, the Windows drive among them.</summary>
+    public string DisplayName => (Label.Length > 0 ? Label : IsSystem ? "Windows" : IsRemovable ? "Removable drive" : "Drive") + $" ({Root.TrimEnd('\\')})";
     public long UsedBytes => TotalBytes - FreeBytes;
     public double FreePercent => TotalBytes > 0 ? 100.0 * FreeBytes / TotalBytes : 0;
 }

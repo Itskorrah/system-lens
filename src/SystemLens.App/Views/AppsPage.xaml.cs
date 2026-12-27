@@ -1,20 +1,14 @@
 using System.Windows.Controls;
-using System.Windows.Input;
-using SystemLens.App.ViewModels;
+using SystemLens.App.Controls;
 
 namespace SystemLens.App.Views;
 
 public partial class AppsPage : UserControl
 {
-    public AppsPage() => InitializeComponent();
-
-    /// <summary>Space ticks the current row, so the keyboard does not have to reach the small box.</summary>
-    private void OnUpdateKey(object sender, KeyEventArgs e)
+    public AppsPage()
     {
-        if (e.Key == Key.Space && e.OriginalSource is not CheckBox && DataContext is AppsViewModel { CurrentUpdate: { } row })
-        {
-            row.IsSelected = !row.IsSelected;
-            e.Handled = true;
-        }
+        InitializeComponent();
+        TableKeys.HideWhenNarrow(InstalledTable, 700, VersionColumn, KindColumn);
+        TableKeys.HideWhenNarrow(UpdatesTable, 700, UpdatePublisherColumn);
     }
 }

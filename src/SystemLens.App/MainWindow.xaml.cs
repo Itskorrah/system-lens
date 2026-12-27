@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 using SystemLens.App.ViewModels;
 
 namespace SystemLens.App;
@@ -12,6 +13,7 @@ public partial class MainWindow : Window
 {
     private const int UseImmersiveDarkMode = 20;
     private const int CaptionColor = 35;
+    private readonly Dictionary<UIElement, IInputElement?> _cameFrom = [];
     private bool _dark;
 
     public MainWindow()
@@ -21,7 +23,25 @@ public partial class MainWindow : Window
         StateChanged += (_, _) => UpdateInView();
         IsVisibleChanged += (_, _) => UpdateInView();
         SizeChanged += (_, _) => PlaceExplain();
-        DataContextChanged += (_, e) => ((ShellViewModel)e.NewValue).PropertyChanged += OnShellChanged;
+        DataContextChanged += (_, e) =>
+        {
+            var shell = (ShellViewModel)e.NewValue;
+            shell.PropertyChanged += OnShellChanged;
+            shell.Search.PropertyChanged += (_, change) =>
+            {
+                if (change.PropertyName == nameof(SearchViewModel.IsOpen))
+                {
+                    TrackFocus(SearchLayer, shell.Search.IsOpen);
+                }
+            };
+            shell.Explain.PropertyChanged += (_, change) =>
+            {
+                if (change.PropertyName == nameof(ExplainViewModel.IsOpen))
+                {
+                    TrackFocus(ExplainHost, shell.Explain.IsOpen);
+                }
+            };
+        };
     }
 
     /// <summary>Colours the native title bar to match, which keeps Windows' own snap layouts and window menu.</summary>
@@ -111,8 +131,43 @@ public partial class MainWindow : Window
     {
         if (e.PropertyName == nameof(ShellViewModel.Dialog))
         {
-            Shell.IsEnabled = ((ShellViewModel)sender!).Dialog is null;
+            bool open = ((ShellViewModel)sender!).Dialog is not null;
+            if (open)
+            {
+                TrackFocus(DialogLayer, true);
+            }
+
+            Shell.IsEnabled = !open;
+            if (!open)
+            {
+                TrackFocus(DialogLayer, false);
+            }
         }
+    }
+
+    /// <summary>Moves the keyboard into a layer that opens, and back to where it was when the layer closes.</summary>
+    private void TrackFocus(UIElement layer, bool open)
+    {
+        if (open)
+        {
+            _cameFrom.TryAdd(layer, Keyboard.FocusedElement);
+            if (layer == ExplainHost)
+            {
+                Dispatcher.BeginInvoke(DispatcherPriority.Input, () => layer.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)));
+            }
+
+            return;
+        }
+
+        _cameFrom.Remove(layer, out IInputElement? from);
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            // What had the focus may be gone, for example a row that was moved to the Recycle Bin.
+            if (from is not UIElement { IsVisible: true, IsEnabled: true } element || !element.Focus())
+            {
+                PageHost.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+            }
+        });
     }
 
     [LibraryImport("dwmapi")]

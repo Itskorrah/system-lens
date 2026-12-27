@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using SystemLens.App.ViewModels;
@@ -13,6 +14,116 @@ namespace SystemLens.App.Tests;
 
 public partial class ScreenTests
 {
+    [Fact]
+    public Task Tables_work_from_the_keyboard() => Ui.WithDemo(async (shell, _) =>
+    {
+        await shell.Storage.StartScanAsync(@"C:\");
+        shell.SelectedPage = shell.Storage;
+        shell.Storage.Tab = StorageTab.Largest;
+        var window = new MainWindow { DataContext = shell, Left = -4000, WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false, ShowInTaskbar = false };
+        ((App)Application.Current).ApplyTheme(ThemeChoice.Light);
+        window.Show();
+        try
+        {
+            async Task Idle() => await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            async Task Press(Key key)
+            {
+                var focused = (UIElement)Keyboard.FocusedElement;
+                bool Raise(RoutedEvent stage)
+                {
+                    var press = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!, 0, key) { RoutedEvent = stage };
+                    focused.RaiseEvent(press);
+                    return press.Handled;
+                }
+
+                if (!Raise(Keyboard.PreviewKeyDownEvent))
+                {
+                    Raise(Keyboard.KeyDownEvent);
+                }
+
+                Raise(Keyboard.KeyUpEvent);
+
+                await Idle();
+            }
+
+            static T Find<T>(DependencyObject from, Func<T, bool> wanted)
+                where T : DependencyObject =>
+                Tree(from).OfType<T>().First(wanted);
+
+            await Idle();
+            DataGrid largest = Find<DataGrid>(window, g => g.Name == "LargestTable");
+            largest.Focus();
+            largest.CurrentCell = new DataGridCellInfo(largest.Items[0], largest.Columns[0]);
+            largest.SelectedIndex = 0;
+            await Press(Key.Down);
+            await Press(Key.Down);
+            string selected = shell.Storage.SelectionText;
+            Assert.NotEmpty(selected);
+
+            // One Tab leaves the table and keeps what the buttons act on.
+            await Press(Key.Tab);
+            Assert.IsType<Button>(Keyboard.FocusedElement);
+            Assert.Equal(selected, shell.Storage.SelectionText);
+
+            // Up from the first row reaches the headings, and Space sorts.
+            largest.SelectedIndex = 0;
+            largest.CurrentCell = new DataGridCellInfo(largest.Items[0], largest.Columns[0]);
+            largest.Focus();
+            await Idle();
+            await Press(Key.Up);
+            DataGridColumnHeader header = Assert.IsType<DataGridColumnHeader>(Keyboard.FocusedElement);
+            await Press(Key.Space);
+            Assert.NotNull(header.Column.SortDirection);
+            await Press(Key.Down);
+            Assert.IsType<DataGridCell>(Keyboard.FocusedElement);
+
+            // Leaving the tab clears the highlight as well as the bar.
+            shell.Storage.Tab = StorageTab.Map;
+            await Idle();
+            Assert.Null(largest.SelectedItem);
+
+            // Enter opens folders only, and never moves the selection off a file.
+            DataGrid folders = Find<DataGrid>(window, g => g.Name == "FolderTable");
+            StorageItem file = shell.Storage.Items.First(i => !i.IsFolder);
+            folders.SelectedItem = file;
+            folders.CurrentCell = new DataGridCellInfo(file, folders.Columns[0]);
+            folders.Focus();
+            await Press(Key.Enter);
+            Assert.Equal(file.FullPath, Assert.Single(shell.Storage.Selection).Path);
+
+            // Closing a layer puts the keyboard back.
+            IInputElement before = Keyboard.FocusedElement;
+            shell.Search.Open();
+            await Idle();
+            Assert.NotSame(before, Keyboard.FocusedElement);
+            shell.Search.Close();
+            await Idle();
+            Assert.Same(before, Keyboard.FocusedElement);
+            shell.Explain.Open("memory");
+            await Idle();
+            Assert.NotSame(before, Keyboard.FocusedElement);
+            shell.Explain.Close();
+            await Idle();
+            Assert.Same(before, Keyboard.FocusedElement);
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        static IEnumerable<DependencyObject> Tree(DependencyObject at)
+        {
+            yield return at;
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(at); i++)
+            {
+                foreach (DependencyObject child in Tree(VisualTreeHelper.GetChild(at, i)))
+                {
+                    yield return child;
+                }
+            }
+        }
+    });
+
     [Theory]
     [InlineData(ThemeChoice.Light)]
     [InlineData(ThemeChoice.Dark)]

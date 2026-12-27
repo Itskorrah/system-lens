@@ -59,7 +59,9 @@ public sealed partial class CleanupRow(CleanupOpportunity opportunity, CleanupLo
 public sealed partial class StorageViewModel(AppServices services, SystemState state, ShellViewModel shell)
     : PageViewModel("storage", "Storage", "\uEDA2")
 {
-    private CancellationTokenSource? _work;
+    private const string Intro = "Scan a drive or folder to see what is using the space. A scan reads names and sizes only. It never opens or changes a file.";
+    private CancellationTokenSource? _scanWork;
+    private CancellationTokenSource? _duplicateWork;
     private Dictionary<string, long> _previousScan = [];
 
     public ShellViewModel Shell { get; } = shell;
@@ -70,10 +72,17 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
     public ObservableCollection<CleanupRow> CleanupRows { get; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsChooser), nameof(ShowsResults), nameof(Subtitle))]
     public partial StoragePhase Phase { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsChooser), nameof(ShowsResults), nameof(Subtitle))]
     public partial StorageTab Tab { get; set; }
+
+    /// <summary>Clean up looks at fixed places, so it is the one view that needs no scan.</summary>
+    public bool ShowsChooser => Phase == StoragePhase.Choose && Tab != StorageTab.Cleanup;
+    public bool ShowsResults => Phase == StoragePhase.Ready && Tab != StorageTab.Cleanup;
+    public string Subtitle => Phase == StoragePhase.Ready ? ScanSummary : Tab == StorageTab.Cleanup ? "What apps left behind on this PC" : Intro;
 
     [ObservableProperty]
     public partial IReadOnlyList<VolumeInfo> Volumes { get; private set; } = [];
@@ -95,6 +104,7 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
     public partial DirectoryNode? Current { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Subtitle))]
     public partial string ScanSummary { get; private set; } = "";
 
     [ObservableProperty]
@@ -176,9 +186,10 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
     [RelayCommand]
     public async Task StartScanAsync(string root)
     {
-        _work?.Cancel();
+        _scanWork?.Cancel();
+        _duplicateWork?.Cancel();
         using var work = new CancellationTokenSource();
-        _work = work;
+        _scanWork = work;
         Phase = StoragePhase.Scanning;
         ScanStatus = "Starting";
         ScanPath = root;
@@ -190,13 +201,29 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
             ScanPath = p.CurrentPath;
             ScanShare = volume is { UsedBytes: > 0 } ? Math.Min(0.99, (double)p.AllocatedBytes / volume.UsedBytes) : null;
         });
-        ScanResult result = await services.CreateScanner().ScanAsync(root, progress, work.Token);
-        if (_work != work)
+        ScanResult result;
+        try
+        {
+            result = await services.CreateScanner().ScanAsync(root, progress, work.Token);
+        }
+        catch (Exception ex) when (ex is not (OutOfMemoryException or StackOverflowException))
+        {
+            if (_scanWork == work)
+            {
+                _scanWork = null;
+                Phase = StoragePhase.Choose;
+                Shell.Notice = $"{root} could not be scanned. {ex.Message}";
+            }
+
+            return;
+        }
+
+        if (_scanWork != work)
         {
             return; // A newer scan took over.
         }
 
-        _work = null;
+        _scanWork = null;
         if (result.WasCancelled)
         {
             Phase = StoragePhase.Choose;
@@ -214,14 +241,25 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
     }
 
     [RelayCommand]
-    public void CancelScan() => _work?.Cancel();
+    public void CancelScan() => _scanWork?.Cancel();
 
     [RelayCommand]
     public void NewScan()
     {
-        _work?.Cancel();
+        _scanWork?.Cancel();
+        _duplicateWork?.Cancel();
+        Tab = StorageTab.Map;
         Phase = StoragePhase.Choose;
         _ = LoadVolumesAsync();
+    }
+
+    /// <summary>Something outside this page put items back, so the scan no longer matches the disk.</summary>
+    public void MarkOutdated()
+    {
+        if (Scan is not null)
+        {
+            ScanNotes = "Something was put back after this scan. Scan again to see it here.";
+        }
     }
 
     public void Open(DirectoryNode node)
@@ -257,7 +295,7 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
     [RelayCommand]
     public void ShowInExplorer(string? path)
     {
-        if (path is not null && !services.IsDemo && !WindowsLinks.ShowInExplorer(path))
+        if (path is not null && Shell.CanLeaveApp() && !WindowsLinks.ShowInExplorer(path))
         {
             Shell.Notice = "That item is no longer there. Scan again to update the list.";
         }
@@ -278,7 +316,7 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
         }
 
         using var work = new CancellationTokenSource();
-        _work = work;
+        _duplicateWork = work;
         IsFindingDuplicates = true;
         Duplicates.Clear();
         var progress = new Progress<DuplicateProgress>(p =>
@@ -289,9 +327,28 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
             }
         });
         DirectoryNode root = Scan.Root;
-        DuplicateResult result = await Task.Run(() => new DuplicateFinder(services.Content).Find(root, 1 << 20, progress, work.Token));
-        IsFindingDuplicates = false;
-        _work = null;
+        DuplicateResult result;
+        try
+        {
+            result = await Task.Run(() => new DuplicateFinder(services.Content).Find(root, 1 << 20, progress, work.Token));
+        }
+        catch (Exception ex) when (ex is not (OutOfMemoryException or StackOverflowException))
+        {
+            DuplicateStatus = "The search stopped early. " + ex.Message;
+            return;
+        }
+        finally
+        {
+            IsFindingDuplicates = false;
+            _duplicateWork = null;
+        }
+
+        if (Scan?.Root != root)
+        {
+            DuplicateStatus = "The search stopped because a new scan started.";
+            return;
+        }
+
         foreach (DuplicateGroup group in result.Groups.Take(200))
         {
             var copies = group.Files.Select(f => new DuplicateCopy(f)).ToList();
@@ -308,7 +365,7 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
     }
 
     [RelayCommand]
-    public void StopDuplicates() => _work?.Cancel();
+    public void StopDuplicates() => _duplicateWork?.Cancel();
 
     [RelayCommand]
     public Task ReviewDuplicatesAsync()
@@ -342,8 +399,22 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
 
         IsMeasuringCleanup = true;
         CleanupStatus = "Measuring temporary files and caches";
-        IReadOnlyList<CleanupOpportunity> found = await Task.Run(() =>
-            services.Cleanup.Measure(services.CreateScanner(), services.KnownFolders, DateTimeOffset.UtcNow, CancellationToken.None));
+        IReadOnlyList<CleanupOpportunity> found;
+        try
+        {
+            found = await Task.Run(() =>
+                services.Cleanup.Measure(services.CreateScanner(), services.KnownFolders, DateTimeOffset.UtcNow, CancellationToken.None));
+        }
+        catch (Exception ex) when (ex is not (OutOfMemoryException or StackOverflowException))
+        {
+            CleanupStatus = "These places could not be measured. " + ex.Message;
+            return;
+        }
+        finally
+        {
+            IsMeasuringCleanup = false;
+        }
+
         CleanupRows.Clear();
         foreach (CleanupOpportunity opportunity in found)
         {
@@ -352,7 +423,6 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
             CleanupRows.Add(row);
         }
 
-        IsMeasuringCleanup = false;
         CleanupStatus = found.Count == 0 ? "None of the places SystemLens knows about use space on this PC." : "";
         UpdateCleanupSelection();
     }
@@ -377,11 +447,26 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
         }
     }
 
-    private async Task LoadVolumesAsync() => Volumes = await Task.Run(services.Machine.ReadVolumes);
+    private async Task LoadVolumesAsync()
+    {
+        try
+        {
+            Volumes = await Task.Run(services.Machine.ReadVolumes);
+        }
+        catch (Exception ex) when (ex is not (OutOfMemoryException or StackOverflowException))
+        {
+            Shell.Notice = "The drives could not be read. " + ex.Message;
+        }
+    }
 
     private async Task ReviewAsync(string title, string why, IReadOnlyList<string> sideEffects, IReadOnlyList<RecycleRequest> requests)
     {
         ProposedPlan plan = await Task.Run(() => services.Plans.Recycle(title, why, sideEffects, requests));
+        if (plan.Plan.Steps.Count == 0 && plan.LeftOut.Count == 0)
+        {
+            return;
+        }
+
         string label = plan.Plan.Steps.Count == 1 ? "Move to Recycle Bin" : $"Move {Format.Count(plan.Plan.Steps.Count)} items to Recycle Bin";
         Shell.Dialog = new PlanDialogViewModel(services, plan, label, OnReviewClosed);
     }
@@ -395,6 +480,7 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
         }
 
         string[] moved = [.. run.Steps.Where(s => s is { Step: RecycleStep, Result: { Status: StepStatus.Succeeded } or { After.Token: "missing" } }).Select(s => s.Step.Target)];
+        _ = state.RefreshAsync();
         if (moved.Length == 0)
         {
             return;
@@ -411,6 +497,7 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
             // The open folder itself may be what moved.
             Open(scan.Root.Find(current.FullPath) ?? scan.Root);
             ShowTotals(scan);
+            ScanSummary = Summarise(scan) + " left after what you moved";
             MapVersion++;
         }
 
@@ -446,7 +533,7 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
         _previousScan = previous.ToDictionary(f => f.Path, f => f.Bytes, StringComparer.OrdinalIgnoreCase);
         ChangeNote = previous.Count > 0 ? "Changes are since your scan on " + When.Text(previous[0].ScannedAt) : "";
 
-        ScanSummary = $"{Format.Bytes(result.Root.AllocatedBytes)} in {Format.Plural(result.Root.FileCount, "file", "files")}, read in {(result.Elapsed.TotalSeconds < 1 ? "under a second" : result.Elapsed.TotalSeconds.ToString("0") + " seconds")}";
+        ScanSummary = $"{Summarise(result)}, read in {(result.Elapsed.TotalSeconds < 1 ? "under a second" : result.Elapsed.TotalSeconds.ToString("0") + " seconds")}";
         var notes = new List<string>();
         if (volume is not null && volume.UsedBytes - result.Root.AllocatedBytes is > 0 and var unseen)
         {
@@ -463,6 +550,8 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
         Open(result.Root);
         Phase = StoragePhase.Ready;
     }
+
+    private static string Summarise(ScanResult result) => $"{Format.Bytes(result.Root.AllocatedBytes)} in {Format.Plural(result.Root.FileCount, "file", "files")}";
 
     private void ShowTotals(ScanResult result)
     {

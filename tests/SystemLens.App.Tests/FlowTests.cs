@@ -1,5 +1,9 @@
+using SystemLens.App.Demo;
+using SystemLens.App.Services;
 using SystemLens.App.ViewModels;
 using SystemLens.Core.Actions;
+using SystemLens.Core.Machine;
+using SystemLens.Core.Storage;
 
 namespace SystemLens.App.Tests;
 
@@ -132,6 +136,125 @@ public class FlowTests
         Assert.False(shell.Dialog!.CanConfirm);
         Assert.Equal(2, shell.Dialog.LeftOut.Count);
     });
+
+    [Fact]
+    public Task A_review_with_nothing_left_says_so() => Ui.WithDemo(async (shell, _) =>
+    {
+        await shell.Storage.StartScanAsync(@"C:\");
+        shell.Storage.Selection = [(@"C:\Windows", true, 1)];
+        await shell.Storage.RecycleSelectionAsync();
+        Assert.Equal("Nothing here can be changed", shell.Dialog!.Title);
+        Assert.False(shell.Dialog.ShowsDetails);
+        shell.OpenSettings();
+        shell.Search.Open();
+        Assert.False(shell.Search.IsOpen); // Nothing else opens on top of a review.
+        Assert.NotSame(shell.Settings, shell.SelectedPage);
+    });
+
+    [Fact]
+    public Task Clean_up_opens_without_a_scan() => Ui.WithDemo(async (shell, _) =>
+    {
+        shell.SelectedPage = shell.Storage;
+        Assert.True(shell.Storage.ShowsChooser);
+        shell.Storage.Tab = StorageTab.Cleanup;
+        await Ui.Until(() => shell.Storage.CleanupRows.Count > 0);
+        Assert.False(shell.Storage.ShowsChooser);
+        Assert.False(shell.Storage.ShowsResults);
+    });
+
+    [Fact]
+    public Task Totals_follow_a_move_and_an_undo_marks_the_scan() => Ui.WithDemo(async (shell, _) =>
+    {
+        await shell.Storage.StartScanAsync(@"C:\");
+        string before = shell.Storage.Subtitle;
+        StorageItem item = shell.Storage.Items.First(i => i.Name == "Users");
+        DirectoryNodePath(shell, item.FullPath + @"\Alex\Videos");
+        await shell.Storage.RecycleSelectionAsync();
+        await shell.Dialog!.ConfirmAsync();
+        Assert.Equal(1, shell.Dialog.Completed);
+        shell.Dialog.Cancel();
+        Assert.NotEqual(before, shell.Storage.Subtitle);
+        Assert.DoesNotContain("put back", shell.Storage.ScanNotes);
+
+        HistoryViewModel history = shell.Pages.OfType<HistoryViewModel>().Single();
+        shell.SelectedPage = history;
+        history.Restore(history.Runs[0]);
+        await shell.Dialog!.ConfirmAsync();
+        shell.Dialog.Cancel();
+        Assert.Contains("put back", shell.Storage.ScanNotes);
+
+        static void DirectoryNodePath(ShellViewModel shell, string path) => shell.Storage.Selection = [(path, true, 1)];
+    });
+
+    [Fact]
+    public Task Erasing_measurements_needs_a_separate_second_choice() => Ui.WithDemo((shell, _) =>
+    {
+        shell.OpenSettings();
+        shell.Settings.Clear();
+        Assert.Null(shell.Settings.ClearNote);
+        shell.Settings.AskClear();
+        shell.SelectedPage = shell.Pages[0];
+        shell.Settings.Clear(); // Leaving the page withdrew the question.
+        Assert.Null(shell.Settings.ClearNote);
+        shell.Settings.AskClear();
+        shell.Settings.Clear();
+        Assert.NotNull(shell.Settings.ClearNote);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task The_demo_says_why_it_opens_nothing() => Ui.WithDemo((shell, _) =>
+    {
+        shell.Settings.OpenProject();
+        Assert.Contains("demo", shell.Notice);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Missing_readings_are_named_and_never_reported_as_good_news() => Ui.Run(async () =>
+    {
+        AppServices demo = DemoMachine.Create(System.Windows.Threading.Dispatcher.CurrentDispatcher);
+        var machine = new BrokenMachine(demo.Machine);
+        AppServices services = demo.With(machine);
+        try
+        {
+            var shell = new ShellViewModel(services);
+            var overview = (OverviewViewModel)shell.Pages[0];
+            HistoryViewModel history = shell.Pages.OfType<HistoryViewModel>().Single();
+            shell.SelectedPage = history;
+            Assert.StartsWith("Reading", history.ProblemNote);
+
+            await shell.State.RefreshAsync(); // Startup apps throw, and that must not end the app.
+            Assert.Contains("recent errors", overview.Subtitle);
+            Assert.Contains("Startup apps could not be read", overview.Subtitle);
+            Assert.DoesNotContain("no crashes", history.ProblemNote);
+
+            AppsViewModel apps = shell.Pages.OfType<AppsViewModel>().Single();
+            shell.SelectedPage = apps;
+            await Ui.Until(() => apps.Summary.Contains("could not be read"));
+
+            DateTimeOffset? first = shell.State.LoadedAt;
+            await shell.State.RefreshIfOlderAsync(TimeSpan.FromHours(1));
+            Assert.Equal(first, shell.State.LoadedAt);
+            await shell.State.RefreshIfOlderAsync(TimeSpan.Zero);
+            Assert.NotEqual(first, shell.State.LoadedAt);
+        }
+        finally
+        {
+            demo.Dispose();
+            System.IO.Directory.Delete(demo.DataFolder, recursive: true);
+        }
+    });
+
+    private sealed class BrokenMachine(IMachineData real) : IMachineData
+    {
+        public MachineProfile ReadProfile() => real.ReadProfile();
+        public IReadOnlyList<VolumeInfo> ReadVolumes() => real.ReadVolumes();
+        public IReadOnlyList<StabilityEvent>? ReadStability() => null;
+        public IReadOnlyList<StartupEntry> ReadStartup() => throw new System.Security.SecurityException("Not allowed");
+        public IReadOnlyList<InstalledApp> ReadApps() => throw new UnauthorizedAccessException("Not allowed");
+        public bool IsRestartPending() => false;
+    }
 
     [Fact]
     public Task Settings_takes_the_highlight_from_the_main_list() => Ui.WithDemo((shell, _) =>

@@ -58,6 +58,9 @@ public interface IDiagnosticRule
 {
     string Id { get; }
 
+    /// <summary>Names what Windows did not report, when the rule could not look at anything. Silence must not read as good news.</summary>
+    string? Missing(SystemFacts facts) => null;
+
     IEnumerable<Finding> Evaluate(SystemFacts facts);
 }
 
@@ -81,6 +84,13 @@ public sealed class DiagnosticEngine(IEnumerable<IDiagnosticRule> rules)
     ]);
 
     public IReadOnlyList<string> RuleIds => [.. _rules.Select(r => r.Id)];
+
+    /// <summary>What could not be checked, and how many rules did have something to look at.</summary>
+    public (int Checked, IReadOnlyList<string> Missing) Coverage(SystemFacts facts)
+    {
+        string[] missing = [.. _rules.Select(r => r.Missing(facts)).OfType<string>()];
+        return (_rules.Length - missing.Length, [.. missing.Distinct()]);
+    }
 
     public IReadOnlyList<Finding> Evaluate(SystemFacts facts) =>
         [.. _rules.SelectMany(r => r.Evaluate(facts)).OrderBy(f => f.Level)];

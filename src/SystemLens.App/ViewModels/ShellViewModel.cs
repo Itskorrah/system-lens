@@ -21,9 +21,17 @@ public abstract class PageViewModel(string id, string title, string icon) : Obse
         OnShown();
     }
 
-    public void Hide() => IsShown = false;
+    public void Hide()
+    {
+        IsShown = false;
+        OnHidden();
+    }
 
     protected virtual void OnShown()
+    {
+    }
+
+    protected virtual void OnHidden()
     {
     }
 }
@@ -36,7 +44,7 @@ public sealed partial class ShellViewModel : ObservableObject
     {
         _services = services;
         State = new SystemState(services);
-        Explain = new ExplainViewModel(services, State);
+        Explain = new ExplainViewModel(services, State, this);
         Storage = new StorageViewModel(services, State, this);
         Pages =
         [
@@ -48,7 +56,7 @@ public sealed partial class ShellViewModel : ObservableObject
             new MachineViewModel(State),
             new HistoryViewModel(services, State, this),
         ];
-        Settings = new SettingsViewModel(services);
+        Settings = new SettingsViewModel(services, this);
         Search = new SearchViewModel(this, services.Knowledge);
         SelectedPage = Pages[0];
     }
@@ -88,7 +96,24 @@ public sealed partial class ShellViewModel : ObservableObject
     public partial string? Notice { get; set; }
 
     [RelayCommand]
-    public void OpenSettings() => SelectedPage = Settings;
+    public void OpenSettings()
+    {
+        if (Dialog is null)
+        {
+            SelectedPage = Settings;
+        }
+    }
+
+    /// <summary>False in the demo, which says so instead of doing nothing.</summary>
+    public bool CanLeaveApp()
+    {
+        if (IsDemo)
+        {
+            Notice = "This is the demo, so it does not open anything outside SystemLens.";
+        }
+
+        return !IsDemo;
+    }
 
     /// <summary>Goes to a page id, or opens a Windows Settings address.</summary>
     [RelayCommand]
@@ -96,8 +121,10 @@ public sealed partial class ShellViewModel : ObservableObject
     {
         if (destination.StartsWith("ms-settings:", StringComparison.Ordinal))
         {
-            Notice = _services.IsDemo ? "The demo does not open Windows Settings."
-                : WindowsLinks.OpenSettings(destination) ? null : "Windows could not open that settings page.";
+            if (CanLeaveApp())
+            {
+                Notice = WindowsLinks.OpenSettings(destination) ? null : "Windows could not open that settings page.";
+            }
         }
         else
         {
@@ -119,7 +146,7 @@ public sealed partial class ShellViewModel : ObservableObject
     }
 }
 
-public sealed partial class ExplainViewModel(AppServices services, SystemState state) : ObservableObject
+public sealed partial class ExplainViewModel(AppServices services, SystemState state, ShellViewModel shell) : ObservableObject
 {
     private readonly Stack<Topic> _back = new();
 
@@ -172,7 +199,7 @@ public sealed partial class ExplainViewModel(AppServices services, SystemState s
     [RelayCommand]
     public void OpenSource(string url)
     {
-        if (!services.IsDemo)
+        if (shell.CanLeaveApp())
         {
             WindowsLinks.OpenWeb(url);
         }
@@ -193,9 +220,11 @@ public sealed record SearchResult(string Title, string Detail, string Icon, Acti
 public sealed partial class SearchViewModel : ObservableObject
 {
     private readonly List<(SearchResult Result, string Text)> _index = [];
+    private readonly ShellViewModel _shell;
 
     public SearchViewModel(ShellViewModel shell, KnowledgeBase knowledge)
     {
+        _shell = shell;
         void Add(string title, string detail, string icon, string keywords, Action open) =>
             _index.Add((new SearchResult(title, detail, icon, open), (title + " " + keywords).ToLowerInvariant()));
 
@@ -250,6 +279,11 @@ public sealed partial class SearchViewModel : ObservableObject
     [RelayCommand]
     public void Open()
     {
+        if (_shell.Dialog is not null)
+        {
+            return; // A review must be answered before going anywhere else.
+        }
+
         Query = "";
         Update();
         IsOpen = true;

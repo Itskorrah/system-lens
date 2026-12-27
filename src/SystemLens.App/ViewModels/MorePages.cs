@@ -251,14 +251,19 @@ public sealed partial class HistoryViewModel : PageViewModel
     {
         _shell.Dialog = null;
         Load();
-        _ = _state.RefreshStartupAsync();
+        if (finished is not null)
+        {
+            _shell.Storage.MarkOutdated();
+            _ = _state.RefreshAsync();
+        }
     });
 
     protected override void OnShown() => Load();
 
     private void Load()
     {
-        Runs = [.. _services.History.Recent(100).Select(r => new RunViewModel(r))];
+        HashSet<Guid> open = [.. Runs.Where(r => r.IsOpen).Select(r => r.Run.Id)];
+        Runs = [.. _services.History.Recent(100).Select(r => new RunViewModel(r) { IsOpen = open.Contains(r.Id) })];
         Problems = [.. (_state.Stability ?? []).Take(300).Select(e => new StabilityRow(
             When.Text(e.At),
             e.Kind switch
@@ -269,7 +274,8 @@ public sealed partial class HistoryViewModel : PageViewModel
                 _ => (e.AppName ?? "An app") + " stopped responding",
             },
             e.Detail ?? ""))];
-        ProblemNote = _state.Stability is null && _state.LoadedAt is not null ? "Windows did not let SystemLens read the event log."
+        ProblemNote = _state.LoadedAt is null ? "Reading the Windows event log"
+            : _state.Stability is null ? "Windows did not let SystemLens read the event log."
             : Problems.Count == 0 ? "Windows recorded no crashes, hangs or unclean shutdowns in the last 30 days."
             : "From the Windows event log, last 30 days";
 
@@ -296,11 +302,13 @@ public sealed partial class SettingsViewModel : PageViewModel
 {
     public const string ThemeSetting = "theme";
     private readonly AppServices _services;
+    private readonly ShellViewModel _shell;
 
-    public SettingsViewModel(AppServices services)
+    public SettingsViewModel(AppServices services, ShellViewModel shell)
         : base("settings", "Settings", "\uE713")
     {
         _services = services;
+        _shell = shell;
         Theme = Enum.TryParse(services.History.GetSetting(ThemeSetting), out ThemeChoice theme) ? theme : ThemeChoice.System;
         IsRecording = services.Monitor.IsRecording;
     }
@@ -322,11 +330,20 @@ public sealed partial class SettingsViewModel : PageViewModel
     public partial bool IsConfirmingClear { get; set; }
 
     [RelayCommand]
+    public void AskClear()
+    {
+        ClearNote = null;
+        IsConfirmingClear = true;
+    }
+
+    [RelayCommand]
+    public void KeepMeasurements() => IsConfirmingClear = false;
+
+    [RelayCommand]
     public void Clear()
     {
         if (!IsConfirmingClear)
         {
-            IsConfirmingClear = true;
             return;
         }
 
@@ -338,11 +355,13 @@ public sealed partial class SettingsViewModel : PageViewModel
     [RelayCommand]
     public void OpenProject()
     {
-        if (!_services.IsDemo)
+        if (_shell.CanLeaveApp())
         {
             WindowsLinks.OpenWeb("https://github.com/Itskorrah/system-lens");
         }
     }
+
+    protected override void OnHidden() => IsConfirmingClear = false;
 
     partial void OnThemeChanged(ThemeChoice value)
     {

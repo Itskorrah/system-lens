@@ -14,11 +14,9 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate>
             <StackPanel Margin="0,0,18,0">
-              <DockPanel>
-                <TextBlock DockPanel.Dock="Right" Text="{Binding Value}" Style="{StaticResource Reading}" FontSize="16" />
-                <Button Content="{Binding Title}" Style="{StaticResource Term}" CommandParameter="{Binding TopicId}" VerticalAlignment="Center" />
-              </DockPanel>
-              <c:LineChart Data="{Binding Chart}" Height="96" Margin="0,8,0,4" AutomationProperties.Name="{Binding Title}" />
+              <Button Content="{Binding Title}" Style="{StaticResource Term}" CommandParameter="{Binding TopicId}" HorizontalAlignment="Left" />
+              <TextBlock Text="{Binding Value}" Style="{StaticResource Reading}" FontSize="18" TextTrimming="CharacterEllipsis" Margin="0,3,0,0" />
+              <c:LineChart Data="{Binding Chart}" Height="84" Margin="0,6,0,4" AutomationProperties.Name="{Binding Title}" />
               <TextBlock Text="{Binding Detail}" Style="{StaticResource Small}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}" />
             </StackPanel>
           </DataTemplate>
@@ -39,7 +37,8 @@
         <TextBlock Text="{Binding DayNote}" Style="{StaticResource Small}" />
       </StackPanel>
     </Grid>
-    <DockPanel Grid.Row="2" Margin="0,24,0,6">
+    <DockPanel Grid.Row="2" Margin="0,20,0,6">
+      <TextBlock DockPanel.Dock="Top" Text="{Binding MonitorFailure}" Foreground="{DynamicResource Attention}" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="{Binding MonitorFailure, Converter={StaticResource NotEmpty}}" />
       <TextBox DockPanel.Dock="Right" Width="220" Tag="Filter by name" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=120}" AutomationProperties.Name="Filter apps by name" />
       <TextBlock Text="{Binding Summary}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" />
     </DockPanel>

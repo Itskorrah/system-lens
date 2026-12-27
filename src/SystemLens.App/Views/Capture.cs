@@ -104,6 +104,7 @@ internal static class Capture
                     row.IsSelected = true;
                 }
 
+                await Shoot("cleanup-selected" + suffix, 1280, 820);
                 await storage.ReviewCleanupAsync();
                 await Shoot("review" + suffix, 1280, 820);
                 shell.Dialog!.Cancel();
@@ -126,10 +127,20 @@ internal static class Capture
         ((App)Application.Current).ApplyTheme(ThemeChoice.Light);
         foreach ((string label, double width, double height, double scale) in new[] { ("small", 820.0, 560.0, 1.0), ("large", 1900.0, 1000.0, 1.0), ("highdpi", 1100.0, 720.0, 2.0) })
         {
-            foreach (PageViewModel page in shell.Pages)
+            foreach (PageViewModel page in shell.Pages.Append(shell.Settings))
             {
                 shell.SelectedPage = page;
                 await Shoot(label + "-" + page.Id, width, height, scale);
+            }
+
+            if (services.IsDemo)
+            {
+                AppsViewModel apps = shell.Pages.OfType<AppsViewModel>().Single();
+                shell.SelectedPage = apps;
+                apps.Tab = AppsTab.Updates;
+                await Shoot(label + "-updates", width, height, scale);
+                apps.Tab = AppsTab.Installed;
+                shell.Settings.AskClear();
             }
         }
     }

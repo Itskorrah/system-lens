@@ -8,9 +8,11 @@ using SystemLens.Core.Telemetry;
 
 namespace SystemLens.App.Services;
 
-/// <summary>Slow facts shared by several pages, loaded once and refreshed on request. Lives on the interface thread.</summary>
+/// <summary>Slow facts shared by several pages, read again when the user comes back to the window. Lives on the interface thread.</summary>
 public sealed class SystemState(AppServices services)
 {
+    private Task? _refresh;
+
     public event EventHandler? Changed;
 
     public MachineProfile? Profile { get; private set; }
@@ -20,43 +22,85 @@ public sealed class SystemState(AppServices services)
     public DateTimeOffset? LoadedAt { get; private set; }
     public ScanResult? LastScan { get; private set; }
 
-    public async Task RefreshAsync()
+    /// <summary>What the last refresh could not read, with the reason. Earlier values are kept.</summary>
+    public IReadOnlyList<string> Problems { get; private set; } = [];
+
+    /// <summary>One refresh at a time. Asking during one waits for that one.</summary>
+    public Task RefreshAsync() => _refresh is { IsCompleted: false } running ? running : _refresh = ReadAllAsync();
+
+    public Task RefreshIfOlderAsync(TimeSpan age) =>
+        LoadedAt is { } at && DateTimeOffset.Now - at < age ? Task.CompletedTask : RefreshAsync();
+
+    private async Task ReadAllAsync()
     {
-        Task<MachineProfile> profile = Task.Run(services.Machine.ReadProfile);
-        Task<IReadOnlyList<StabilityEvent>?> stability = Task.Run(services.Machine.ReadStability);
-        Task<(IReadOnlyList<StartupEntry>, bool)> startup = Task.Run(() => (services.Machine.ReadStartup(), services.Machine.IsRestartPending()));
-        Profile = await profile;
-        Stability = await stability;
-        (Startup, RestartPending) = await startup;
-        LoadedAt = DateTimeOffset.Now;
-        if (services.Monitor.IsRecording && !services.IsDemo)
+        var problems = new List<string>();
+
+        // One part that fails must not hide the others or end the app.
+        async Task Read<T>(string what, Func<T> read, Action<T> keep)
         {
-            foreach (VolumeInfo volume in Profile.Volumes)
+            try
             {
-                services.History.AddVolume(new VolumeRecord(DateOnly.FromDateTime(DateTime.Now), volume.Root, volume.TotalBytes, volume.FreeBytes));
+                keep(await Task.Run(read));
+            }
+            catch (Exception ex) when (ex is not (OutOfMemoryException or StackOverflowException))
+            {
+                problems.Add($"{what} could not be read. {ex.Message}");
             }
         }
 
+        await Task.WhenAll(
+            Read("The hardware", services.Machine.ReadProfile, p => Profile = p),
+            Read("The event log", services.Machine.ReadStability, s => Stability = s),
+            Read("Startup apps", services.Machine.ReadStartup, s => Startup = s),
+            Read("Whether a restart is waiting", services.Machine.IsRestartPending, r => RestartPending = r));
+        if (Profile is { } profile && services.Monitor.IsRecording && !services.IsDemo)
+        {
+            await Read("The free space history", () =>
+            {
+                foreach (VolumeInfo volume in profile.Volumes)
+                {
+                    services.History.AddVolume(new VolumeRecord(DateOnly.FromDateTime(DateTime.Now), volume.Root, volume.TotalBytes, volume.FreeBytes));
+                }
+
+                return true;
+            }, _ => { });
+        }
+
+        Problems = problems;
+        LoadedAt = DateTimeOffset.Now;
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>The quick part alone, for right after a startup app was changed.</summary>
     public async Task RefreshStartupAsync()
     {
-        Startup = await Task.Run(services.Machine.ReadStartup);
+        try
+        {
+            Startup = await Task.Run(services.Machine.ReadStartup);
+        }
+        catch (Exception ex) when (ex is not (OutOfMemoryException or StackOverflowException))
+        {
+            Problems = ["Startup apps could not be read. " + ex.Message];
+        }
+
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
     public void SetScan(ScanResult scan) => LastScan = scan;
 
-    public IReadOnlyList<Finding> Diagnose()
+    public IReadOnlyList<Finding> Diagnose() => Facts() is { } facts ? services.Diagnostics.Evaluate(facts) : [];
+
+    public (int Checked, IReadOnlyList<string> Missing) Coverage() => Facts() is { } facts ? services.Diagnostics.Coverage(facts) : (0, []);
+
+    private SystemFacts? Facts()
     {
         if (Profile is null)
         {
-            return [];
+            return null;
         }
 
         string? system = Profile.Volumes.FirstOrDefault(v => v.IsSystem)?.Root;
-        return services.Diagnostics.Evaluate(new SystemFacts
+        return new SystemFacts
         {
             Now = DateTimeOffset.Now,
             Machine = Profile,
@@ -65,7 +109,7 @@ public sealed class SystemState(AppServices services)
             Startup = Startup,
             SystemVolumeHistory = system is null ? [] : services.History.Volumes(system),
             RestartPending = RestartPending,
-        });
+        };
     }
 
     /// <summary>Values for the "On this PC" part of explanations. Anything unknown is left out.</summary>

@@ -77,6 +77,9 @@ public sealed partial class ActivityViewModel : PageViewModel
     public bool HoldOrder { get; set; }
 
     [ObservableProperty]
+    public partial string? MonitorFailure { get; private set; }
+
+    [ObservableProperty]
     public partial bool ShowDay { get; set; }
 
     [ObservableProperty]
@@ -120,6 +123,7 @@ public sealed partial class ActivityViewModel : PageViewModel
             return;
         }
 
+        MonitorFailure = _services.Monitor.Failure;
         IReadOnlyList<SystemSample> samples = _services.Monitor.Samples.Snapshot();
         foreach (MeasureViewModel measure in Measures)
         {

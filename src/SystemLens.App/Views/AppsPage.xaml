@@ -17,18 +17,18 @@
     <Grid>
       <DockPanel Visibility="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Installed}">
         <DockPanel DockPanel.Dock="Top" Margin="0,12,0,8">
-          <TextBox Width="280" Tag="Filter by name or publisher" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=120}" AutomationProperties.Name="Filter apps" />
+          <TextBox Width="220" Tag="Filter by name or publisher" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=120}" AutomationProperties.Name="Filter apps" />
           <CheckBox Content="Show system components" IsChecked="{Binding ShowSystem}" Margin="20,0,0,0" VerticalAlignment="Center" />
           <Button Content="About app sizes" Style="{StaticResource Term}" CommandParameter="installed-apps" HorizontalAlignment="Right" VerticalAlignment="Center" />
         </DockPanel>
         <Grid>
-          <DataGrid ItemsSource="{Binding Rows}" AutomationProperties.Name="Installed apps">
+          <DataGrid x:Name="InstalledTable" ItemsSource="{Binding Rows}" AutomationProperties.Name="Installed apps">
             <DataGrid.Columns>
               <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="3*" MinWidth="160" ElementStyle="{StaticResource CellText}" />
               <DataGridTextColumn Header="Publisher" Binding="{Binding Publisher}" Width="2*" MinWidth="110" ElementStyle="{StaticResource CellMuted}" />
-              <DataGridTextColumn Header="Version" Binding="{Binding Version}" Width="120" ElementStyle="{StaticResource CellMuted}" CanUserSort="False" />
-              <DataGridTextColumn Header="Type" Binding="{Binding Kind}" Width="76" ElementStyle="{StaticResource CellMuted}" />
-              <DataGridTextColumn Header="Installed" Binding="{Binding Installed}" SortMemberPath="InstalledOn" Width="100" ElementStyle="{StaticResource CellMuted}" />
+              <DataGridTextColumn x:Name="VersionColumn" Header="Version" Binding="{Binding Version}" Width="120" ElementStyle="{StaticResource CellMuted}" CanUserSort="False" />
+              <DataGridTextColumn x:Name="KindColumn" Header="Type" Binding="{Binding Kind}" Width="80" ElementStyle="{StaticResource CellMuted}" />
+              <DataGridTextColumn Header="Installed" Binding="{Binding Installed}" SortMemberPath="InstalledOn" Width="104" ElementStyle="{StaticResource CellMuted}" />
               <DataGridTextColumn Header="Stated size" Binding="{Binding Size}" SortMemberPath="SizeBytes" Width="104" ElementStyle="{StaticResource CellNumber}" HeaderStyle="{StaticResource NumberHeader}" />
             </DataGrid.Columns>
           </DataGrid>
@@ -66,10 +66,10 @@
           </Border>
           <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,10" Visibility="{Binding HasCurrentUpdate, Converter={StaticResource Visible}}">
             <TextBlock Style="{StaticResource Muted}" VerticalAlignment="Center"><Run Text="{Binding CurrentUpdate.Name, Mode=OneWay}" Foreground="{DynamicResource Ink}" FontWeight="SemiBold" /><Run Text="  Package" /><Run Text=" " /><Run Text="{Binding CurrentUpdate.Update.PackageId, Mode=OneWay}" /><Run Text=", licence:" /><Run Text=" " /><Run Text="{Binding CurrentUpdate.Licence, Mode=OneWay}" /></TextBlock>
-            <Button Content="What changed in this version" Style="{StaticResource QuietButton}" Command="{Binding OpenReleaseNotesCommand}" Margin="12,0,0,0" Visibility="{Binding CurrentUpdate.HasNotes, Converter={StaticResource Visible}, FallbackValue=Collapsed}" ToolTip="Opens the publisher's page in your browser" />
+            <Button Content="Release notes" Style="{StaticResource QuietButton}" Command="{Binding OpenReleaseNotesCommand}" Margin="12,0,0,0" Visibility="{Binding CurrentUpdate.HasNotes, Converter={StaticResource Visible}, FallbackValue=Collapsed}" ToolTip="Opens the publisher's page in your browser" />
           </StackPanel>
           <Grid>
-            <DataGrid ItemsSource="{Binding Updates}" SelectedItem="{Binding CurrentUpdate}" PreviewKeyDown="OnUpdateKey" AutomationProperties.Name="Available updates" Visibility="{Binding HasUpdates, Converter={StaticResource Visible}}">
+            <DataGrid x:Name="UpdatesTable" ItemsSource="{Binding Updates}" SelectedItem="{Binding CurrentUpdate}" AutomationProperties.Name="Available updates" Visibility="{Binding HasUpdates, Converter={StaticResource Visible}}">
               <DataGrid.Columns>
                 <DataGridTemplateColumn Width="40" CanUserSort="False" CanUserResize="False">
                   <DataGridTemplateColumn.Header>
@@ -80,7 +80,7 @@
                   </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
                 <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="3*" MinWidth="150" ElementStyle="{StaticResource CellText}" />
-                <DataGridTextColumn Header="Publisher" Binding="{Binding Publisher}" Width="2*" MinWidth="100" ElementStyle="{StaticResource CellMuted}" />
+                <DataGridTextColumn x:Name="UpdatePublisherColumn" Header="Publisher" Binding="{Binding Publisher}" Width="2*" MinWidth="100" ElementStyle="{StaticResource CellMuted}" />
                 <DataGridTextColumn Header="Installed" Binding="{Binding InstalledVersion}" Width="124" ElementStyle="{StaticResource CellMuted}" CanUserSort="False" />
                 <DataGridTextColumn Header="New version" Binding="{Binding NewVersion}" Width="124" ElementStyle="{StaticResource CellText}" CanUserSort="False" />
                 <DataGridTextColumn Header="Note" Binding="{Binding Approval}" Width="150" ElementStyle="{StaticResource CellMuted}" />

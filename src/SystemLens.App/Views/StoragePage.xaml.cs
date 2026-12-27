@@ -19,6 +19,7 @@ public partial class StoragePage : UserControl
     public StoragePage()
     {
         InitializeComponent();
+        TableKeys.HideWhenNarrow(LargestTable, 640, KindColumn);
         Loaded += (_, _) =>
         {
             Model.PropertyChanged += OnModelChanged;
@@ -39,6 +40,12 @@ public partial class StoragePage : UserControl
         {
             ShowChangeColumn();
         }
+        else if (e.PropertyName == nameof(StorageViewModel.Tab))
+        {
+            // The bar below starts empty on every tab, so no row may still look selected.
+            FolderTable.UnselectAll();
+            LargestTable.UnselectAll();
+        }
     }
 
     /// <summary>There is nothing to compare with until a second scan.</summary>
@@ -46,6 +53,11 @@ public partial class StoragePage : UserControl
 
     private void OnChooseFolder(object sender, RoutedEventArgs e)
     {
+        if (!Model.Shell.CanLeaveApp())
+        {
+            return;
+        }
+
         var dialog = new OpenFolderDialog { Title = "Choose a folder to scan" };
         if (dialog.ShowDialog(Window.GetWindow(this)) == true)
         {
@@ -63,7 +75,7 @@ public partial class StoragePage : UserControl
 
     private void OnItemKey(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && FolderTable.SelectedItem is StorageItem item)
+        if (e.Key == Key.Enter && FolderTable.SelectedItem is StorageItem { CanOpen: true } item)
         {
             Model.Open(item);
             FocusFirst();
@@ -125,6 +137,15 @@ public sealed class IsBrowsing : IValueConverter
     public static IsBrowsing Instance { get; } = new();
 
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is StorageTab.Map or StorageTab.Largest ? Visibility.Visible : Visibility.Collapsed;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
+}
+
+public sealed class IsNotScanning : IValueConverter
+{
+    public static IsNotScanning Instance { get; } = new();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is StoragePhase.Scanning ? Visibility.Collapsed : Visibility.Visible;
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
 }

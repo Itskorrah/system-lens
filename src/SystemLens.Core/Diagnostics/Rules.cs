@@ -13,6 +13,8 @@ public sealed class LowDiskSpaceRule : IDiagnosticRule
 
     public string Id => "storage.low-space";
 
+    public string? Missing(SystemFacts facts) => facts.Machine.Volumes.Count == 0 ? "free space" : null;
+
     public IEnumerable<Finding> Evaluate(SystemFacts facts)
     {
         foreach (VolumeInfo volume in facts.Machine.Volumes.Where(v => !v.IsRemovable))
@@ -49,6 +51,8 @@ public sealed class DriveHealthRule : IDiagnosticRule
 {
     public string Id => "storage.drive-health";
 
+    public string? Missing(SystemFacts facts) => facts.Machine.Drives.Any(d => d.Health != DriveHealth.Unknown) ? null : "drive health";
+
     public IEnumerable<Finding> Evaluate(SystemFacts facts) =>
         facts.Machine.Drives
             .Where(d => d.Health is DriveHealth.Warning or DriveHealth.Unhealthy)
@@ -70,6 +74,8 @@ public sealed class DriveHealthRule : IDiagnosticRule
 public sealed class UnexpectedShutdownRule : IDiagnosticRule
 {
     public string Id => "stability.unexpected-shutdown";
+
+    public string? Missing(SystemFacts facts) => facts.Stability is null ? "recent errors" : null;
 
     public IEnumerable<Finding> Evaluate(SystemFacts facts)
     {
@@ -123,6 +129,8 @@ public sealed class RepeatedAppFailureRule : IDiagnosticRule
     private const int Threshold = 3;
 
     public string Id => "stability.app-failures";
+
+    public string? Missing(SystemFacts facts) => facts.Stability is null ? "recent errors" : null;
 
     public IEnumerable<Finding> Evaluate(SystemFacts facts)
     {
@@ -202,6 +210,8 @@ public sealed class RefreshRateRule : IDiagnosticRule
 {
     public string Id => "display.refresh-rate";
 
+    public string? Missing(SystemFacts facts) => facts.Machine.Displays.Count == 0 ? "displays" : null;
+
     public IEnumerable<Finding> Evaluate(SystemFacts facts) =>
         facts.Machine.Displays
             .Where(d => d.HighestRefreshHertzAtResolution >= d.RefreshHertz + 10 && d.RefreshHertz > 0)
@@ -229,6 +239,8 @@ public sealed class MemorySpeedRule : IDiagnosticRule
 {
     public string Id => "memory.speed";
 
+    public string? Missing(SystemFacts facts) => facts.Machine.MemoryModules.Any(m => m is { RatedMegatransfers: > 0, ConfiguredMegatransfers: > 0 }) ? null : "memory speed";
+
     public IEnumerable<Finding> Evaluate(SystemFacts facts)
     {
         MemoryModule[] slow = [.. facts.Machine.MemoryModules.Where(m => m is { RatedMegatransfers: > 0, ConfiguredMegatransfers: > 0 } && m.ConfiguredMegatransfers < m.RatedMegatransfers * 0.95)];
@@ -246,7 +258,7 @@ public sealed class MemorySpeedRule : IDiagnosticRule
             Meaning = "The faster profile, called XMP or EXPO, may be off in your PC's firmware. Turning it on can help games and other work limited by the processor. Many people never notice the difference.",
             Evidence = [.. slow.Select(m => $"{m.Slot}: {m.ConfiguredMegatransfers} of {m.RatedMegatransfers} MT/s")],
             Limits = "The firmware reports these numbers and some report them wrongly. XMP and EXPO run memory beyond the standard speed, and not every system is stable with them.",
-            HowToCheck = "The System page shows the new speed after a restart. Compare a benchmark you care about before and after.",
+            HowToCheck = "The This PC page shows the new speed after a restart. Compare a benchmark you care about before and after.",
             TopicId = "memory-speed",
         };
     }
@@ -350,7 +362,7 @@ public sealed class MissingStartupTargetRule : IDiagnosticRule
             Meaning = "These are usually left by an uninstalled app. They do no harm and barely affect sign-in time.",
             Evidence = [.. broken.Take(5).Select(e => $"{e.Name}: {e.ExecutablePath}")],
             Limits = "A program on a drive that is not connected also looks missing.",
-            HowToCheck = "The entry shows as off on the Startup page.",
+            HowToCheck = "The entry shows as off on the Startup apps page.",
             TopicId = "startup-apps",
             Actions = [new FindingAction("Review startup apps", "startup")],
         };

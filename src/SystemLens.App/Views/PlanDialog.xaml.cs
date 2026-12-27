@@ -21,9 +21,10 @@ public partial class PlanDialog : UserControl
                 Dispatcher.BeginInvoke(DispatcherPriority.Input, () => CancelButton.Focus());
                 dialog.PropertyChanged += (_, change) =>
                 {
-                    if (change.PropertyName == nameof(PlanDialogViewModel.Phase) && dialog.Phase == PlanPhase.Done)
+                    if (change.PropertyName == nameof(PlanDialogViewModel.Phase))
                     {
-                        Dispatcher.BeginInvoke(DispatcherPriority.Input, () => CloseButton.Focus());
+                        Button next = dialog.Phase == PlanPhase.Running ? StopButton : CloseButton;
+                        Dispatcher.BeginInvoke(DispatcherPriority.Input, () => next.Focus());
                     }
                 };
             }
