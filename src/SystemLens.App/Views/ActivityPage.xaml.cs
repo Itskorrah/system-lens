@@ -1,0 +1,69 @@
+using System.ComponentModel;
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
+using SystemLens.App.ViewModels;
+
+namespace SystemLens.App.Views;
+
+public partial class ActivityPage : UserControl
+{
+    public ActivityPage()
+    {
+        InitializeComponent();
+        Loaded += (_, _) => ShowSort();
+    }
+
+    private ActivityViewModel? Model => DataContext as ActivityViewModel;
+
+    private void OnSorting(object sender, DataGridSortingEventArgs e)
+    {
+        e.Handled = true; // The view model sorts, because child rows must stay under their app.
+        Model?.SortBy(Enum.Parse<ProcessSort>(e.Column.SortMemberPath));
+        ShowSort();
+    }
+
+    private void ShowSort()
+    {
+        if (Model is { } model)
+        {
+            foreach (DataGridColumn column in Table.Columns)
+            {
+                column.SortDirection = column.SortMemberPath != model.Sort.ToString() ? null
+                    : model.Descending ? ListSortDirection.Descending : ListSortDirection.Ascending;
+            }
+        }
+    }
+
+    private void OnEnter(object sender, MouseEventArgs e) => Hold(true);
+
+    private void OnLeave(object sender, MouseEventArgs e) => Hold(false);
+
+    private void Hold(bool hold)
+    {
+        if (Model is { } model)
+        {
+            model.HoldOrder = hold;
+        }
+    }
+
+    private void OnKey(object sender, KeyEventArgs e)
+    {
+        if (Table.SelectedItem is ProcessRow { CanExpand: true } row && ((e.Key == Key.Right && !row.IsExpanded) || (e.Key == Key.Left && row.IsExpanded) || e.Key is Key.Enter or Key.Space))
+        {
+            Model?.Toggle(row);
+            e.Handled = true;
+        }
+    }
+}
+
+public sealed class Invert : IValueConverter
+{
+    public static Invert Instance { get; } = new();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is false;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => value is true ? false : DependencyProperty.UnsetValue;
+}

@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SystemLens.App/SystemLens.App.csproj" />
+    <Project Path="src/SystemLens.Core/SystemLens.Core.csproj" />
+    <Project Path="src/SystemLens.Windows/SystemLens.Windows.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SystemLens.App.Tests/SystemLens.App.Tests.csproj" />
+    <Project Path="tests/SystemLens.Core.Tests/SystemLens.Core.Tests.csproj" />
+    <Project Path="tests/SystemLens.Windows.Tests/SystemLens.Windows.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/SystemLens.Bench/SystemLens.Bench.csproj" />
+  </Folder>
+</Solution>

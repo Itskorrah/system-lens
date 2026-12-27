@@ -1,0 +1,195 @@
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
+using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Threading;
+using SystemLens.App.ViewModels;
+using SystemLens.Core.Knowledge;
+
+namespace SystemLens.App.Tests;
+
+public partial class ScreenTests
+{
+    [Theory]
+    [InlineData(ThemeChoice.Light)]
+    [InlineData(ThemeChoice.Dark)]
+    public Task Every_screen_loads_without_binding_errors_and_names_its_controls(ThemeChoice theme) => Ui.WithDemo(async (shell, _) =>
+    {
+        var errors = new Collector();
+        PresentationTraceSources.Refresh();
+        PresentationTraceSources.DataBindingSource.Listeners.Add(errors);
+        PresentationTraceSources.DataBindingSource.Switch.Level = SourceLevels.Warning;
+        var window = new MainWindow { DataContext = shell, Left = -4000, WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false, ShowInTaskbar = false };
+        ((App)Application.Current).ApplyTheme(theme);
+        window.Show();
+        var unnamed = new List<string>();
+        var faint = new List<string>();
+        async Task Check(string screen)
+        {
+            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            unnamed.AddRange(Unnamed(window).Select(u => screen + ": " + u));
+            faint.AddRange(Faint(window, Colors.Magenta).Select(f => screen + ": " + f));
+        }
+
+        try
+        {
+            foreach (PageViewModel page in shell.Pages.Append(shell.Settings))
+            {
+                shell.SelectedPage = page;
+                await Check(page.Id);
+            }
+
+            shell.SelectedPage = shell.Storage;
+            await shell.Storage.StartScanAsync(@"C:\");
+            await shell.Storage.FindDuplicatesAsync();
+            foreach (StorageTab tab in Enum.GetValues<StorageTab>())
+            {
+                shell.Storage.Tab = tab;
+                await Ui.Until(() => !shell.Storage.IsMeasuringCleanup);
+                await Check("storage " + tab);
+            }
+
+            shell.Storage.CleanupRows.First(r => r.CanRecycle).IsSelected = true;
+            await shell.Storage.ReviewCleanupAsync();
+            await Check("review");
+            await shell.Dialog!.ConfirmAsync();
+            await Check("done");
+            shell.Dialog.Cancel();
+            HistoryViewModel history = shell.Pages.OfType<HistoryViewModel>().Single();
+            shell.SelectedPage = history;
+            foreach (HistoryTab tab in Enum.GetValues<HistoryTab>())
+            {
+                history.Tab = tab;
+                await Check("history " + tab);
+            }
+
+            shell.SelectedPage = shell.Pages[0];
+            ((OverviewViewModel)shell.Pages[0]).Findings[0].IsOpen = true;
+            shell.Explain.Open("memory");
+            shell.Search.Open();
+            await Check("overlays");
+        }
+        finally
+        {
+            window.Close();
+            PresentationTraceSources.DataBindingSource.Listeners.Remove(errors);
+        }
+
+        Assert.Empty(errors.Messages);
+        Assert.Empty(unnamed.Distinct());
+        Assert.Empty(faint.Distinct());
+    });
+
+    [Theory]
+    [InlineData("Light")]
+    [InlineData("Dark")]
+    public Task Text_has_enough_contrast_on_every_background_it_sits_on(string theme) => Ui.Run(() =>
+    {
+        var colours = new ResourceDictionary { Source = new Uri($"/SystemLens;component/Theme/{theme}.xaml", UriKind.Relative) };
+        Color Of(string key) => ((SolidColorBrush)colours[key]).Color;
+        foreach (string back in new[] { "Window", "Surface", "Raised", "Hover", "AccentSoft" })
+        {
+            foreach (string text in new[] { "Ink", "InkMuted", "InkFaint", "Accent", "Attention", "Opportunity" })
+            {
+                double ratio = Contrast(Of(text), Of(back));
+                double needed = back is "Hover" or "AccentSoft" && text is ("InkFaint" or "Opportunity") ? 3 : 4.5;
+                Assert.True(ratio >= needed, $"{text} on {back} is {ratio:0.00}");
+            }
+        }
+
+        Assert.True(Contrast(Of("OnAccent"), Of("Accent")) >= 4.5);
+        Assert.True(Contrast(Of("ControlLine"), Of("Surface")) >= 3);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public void Every_term_in_the_interface_has_an_explanation()
+    {
+        KnowledgeBase knowledge = KnowledgeBase.Load();
+        string[] files = System.IO.Directory.GetFiles(System.IO.Path.Combine(SourceFolder(), "..", "..", "src", "SystemLens.App", "Views"), "*.xaml");
+        string[] ids = [.. files.SelectMany(f => TermPattern().Matches(System.IO.File.ReadAllText(f))).Select(m => m.Groups[1].Value)];
+        Assert.NotEmpty(ids);
+        Assert.All(ids, id => Assert.NotNull(knowledge.Find(id)));
+    }
+
+    [GeneratedRegex("StaticResource Term}\"[^>]*?CommandParameter=\"([a-z-]+)\"")]
+    private static partial Regex TermPattern();
+
+    private static string SourceFolder([CallerFilePath] string path = "") => System.IO.Path.GetDirectoryName(path)!;
+
+    /// <summary>Controls a screen reader would announce without saying what they are.</summary>
+    private static IEnumerable<string> Unnamed(DependencyObject parent)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(parent, i);
+            if (child is UIElement { IsVisible: false })
+            {
+                continue;
+            }
+
+            bool part = child is FrameworkElement { TemplatedParent: ScrollBar or DataGrid or DataGridColumnHeader or Expander };
+            if (child is not DataGridColumnHeader { Column: null } && child is ButtonBase or TextBox or DataGrid or ListBox or ListBoxItem && !part && UIElementAutomationPeer.CreatePeerForElement((UIElement)child) is { } peer && peer.GetName().Length == 0)
+            {
+                yield return child.GetType().Name + " " + ((FrameworkElement)child).DataContext?.GetType().Name;
+            }
+
+            foreach (string inner in Unnamed(child))
+            {
+                yield return inner;
+            }
+        }
+    }
+
+    /// <summary>Text that is hard to read against the background it was really drawn on. Disabled text is exempt.</summary>
+    private static IEnumerable<string> Faint(DependencyObject parent, Color behind)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(parent, i);
+            if (child is UIElement { IsVisible: false } or UIElement { IsEnabled: false })
+            {
+                continue;
+            }
+
+            Brush? fill = child switch { Border b => b.Background, Panel p => p.Background, _ => null };
+            Color here = fill is SolidColorBrush { Color: { A: 255 } solid } ? solid : behind;
+            if (child is TextBlock { Text.Length: > 0, Foreground: SolidColorBrush ink } text && Contrast(ink.Color, here) < 3)
+            {
+                yield return $"\"{text.Text}\" {ink.Color} on {here}";
+            }
+
+            foreach (string inner in Faint(child, here))
+            {
+                yield return inner;
+            }
+        }
+    }
+
+    private static double Contrast(Color a, Color b)
+    {
+        static double Light(Color c)
+        {
+            static double Channel(byte v) => v / 255.0 <= 0.04045 ? v / 255.0 / 12.92 : Math.Pow(((v / 255.0) + 0.055) / 1.055, 2.4);
+            return (0.2126 * Channel(c.R)) + (0.7152 * Channel(c.G)) + (0.0722 * Channel(c.B));
+        }
+
+        (double x, double y) = (Light(a), Light(b));
+        return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
+    }
+
+    private sealed class Collector : TraceListener
+    {
+        public List<string> Messages { get; } = [];
+
+        public override void Write(string? message)
+        {
+        }
+
+        public override void WriteLine(string? message) => Messages.Add(message ?? "");
+    }
+}

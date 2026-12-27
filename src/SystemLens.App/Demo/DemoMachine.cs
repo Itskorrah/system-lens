@@ -1,0 +1,277 @@
+using System.IO;
+using System.Windows.Threading;
+using SystemLens.App.Services;
+using SystemLens.Core.Actions;
+using SystemLens.Core.History;
+using SystemLens.Core.Machine;
+using SystemLens.Core.Storage;
+using SystemLens.Core.Telemetry;
+
+namespace SystemLens.App.Demo;
+
+/// <summary>
+/// A made-up PC for screenshots, design work and trying the app without touching anything. It reads nothing
+/// from the real computer, and the window always says that it is a demo.
+/// </summary>
+internal static class DemoMachine
+{
+    private const long GB = 1L << 30;
+    private const long MB = 1L << 20;
+
+    public static AppServices Create(Dispatcher dispatcher)
+    {
+        string folder = Directory.CreateTempSubdirectory("systemlens-demo-").FullName;
+        var history = new HistoryStore(Path.Combine(folder, "history.db"));
+        var disk = new DemoDisk();
+        var startup = new DemoStartup();
+        IStepHandler[] handlers = [new DemoRecycleHandler(disk), new Windows.Actions.StartupStepHandler(startup)];
+        var telemetry = new DemoTelemetry();
+        var monitor = new MonitorService(telemetry, history, dispatcher);
+        foreach (SystemSample sample in telemetry.Past(150))
+        {
+            monitor.Feed(sample);
+        }
+
+        history.Batch(() => FillHistory(history));
+        return new AppServices
+        {
+            IsDemo = true,
+            DataFolder = folder,
+            Machine = new Data(startup),
+            Directories = disk,
+            Content = disk,
+            KnownFolders = new Dictionary<string, string> { ["LocalAppData"] = DemoDisk.LocalAppData, ["UserProfile"] = DemoDisk.Profile, ["Windows"] = @"C:\Windows", ["SystemDrive"] = "C:" },
+            History = history,
+            Executor = new ActionExecutor(handlers, history),
+            Plans = new PlanFactory(handlers),
+            Monitor = monitor,
+        };
+    }
+
+    private static void FillHistory(HistoryStore history)
+    {
+        var random = new Random(11);
+        DateTimeOffset now = DateTimeOffset.Now;
+        long free = 461 * GB;
+        for (int day = 45; day >= 0; day--)
+        {
+            free += (long)((random.NextDouble() - 0.62) * 3 * GB) - (day == 20 ? 41 * GB : 0);
+            history.AddVolume(new VolumeRecord(DateOnly.FromDateTime(now.LocalDateTime.AddDays(-day)), @"C:\", 930 * GB, day == 0 ? Data.FreeBytes : free));
+        }
+
+        for (int minute = 1439; minute > 0; minute--)
+        {
+            DateTimeOffset at = now.AddMinutes(-minute);
+            if (at.Hour is >= 1 and < 8)
+            {
+                continue;
+            }
+
+            double wave = Math.Sin(minute / 47.0) + Math.Sin(minute / 13.0);
+            history.AddMinute(new MinuteRecord(at, Math.Clamp(14 + (8 * wave) + (random.NextDouble() * 9), 1, 100), 47 + (6 * Math.Sin(minute / 160.0)), Math.Clamp((5 * wave) + (random.NextDouble() * 8), 0, 100), Math.Clamp(at.Hour is 20 or 21 ? 88 + (random.NextDouble() * 9) : 4 + (random.NextDouble() * 6), 0, 100)));
+        }
+    }
+
+    private sealed class Data(DemoStartup startup) : IMachineData
+    {
+        public const long FreeBytes = 368 * GB;
+
+        public MachineProfile ReadProfile() => new()
+        {
+            OperatingSystem = new OperatingSystemInfo("Windows 11 Home", "25H2", 26200, 7462, "x64", DateTimeOffset.Now.AddDays(-412), DateTimeOffset.Now.AddDays(-3).AddHours(-5)),
+            Processor = new ProcessorInfo("Example 8-Core Processor", 8, 16, 3800),
+            MemoryModules = [new MemoryModule("DIMM A2", 16 * GB, 6000, 6000, null), new MemoryModule("DIMM B2", 16 * GB, 6000, 6000, null)],
+            MemorySlots = 4,
+            TotalMemoryBytes = 32 * GB,
+            Graphics = [new GraphicsAdapter("Example Graphics 12 GB", 12 * GB, "32.0.15.9144", DateTimeOffset.Now.AddDays(-38))],
+            Displays = [new DisplayInfo("Main display", 2560, 1440, 60, 165, true), new DisplayInfo("Display 2", 1920, 1080, 60, 60, false)],
+            Drives = [new PhysicalDrive("Example NVMe 1TB", DriveMedia.SolidState, "NVMe", 1000204886016, DriveHealth.Healthy), new PhysicalDrive("Example HDD 2TB", DriveMedia.HardDisk, "SATA", 2000398934016, DriveHealth.Healthy)],
+            Volumes = ReadVolumes(),
+            Motherboard = "Example B650 Board",
+            Firmware = "Example 2.10",
+            SystemModel = "Example Desktop",
+        };
+
+        public IReadOnlyList<VolumeInfo> ReadVolumes() =>
+        [
+            new VolumeInfo(@"C:\", "", "NTFS", 930 * GB, FreeBytes, true),
+            new VolumeInfo(@"D:\", "Archive", "NTFS", 1863 * GB, 1204 * GB, false),
+        ];
+
+        public IReadOnlyList<StabilityEvent> ReadStability()
+        {
+            DateTimeOffset now = DateTimeOffset.Now;
+            return
+            [
+                new StabilityEvent(now.AddHours(-7), StabilityKind.AppCrash, "PhotoStudio.exe", "Failed in rawcodec.dll"),
+                new StabilityEvent(now.AddDays(-2).AddHours(-3), StabilityKind.AppCrash, "PhotoStudio.exe", "Failed in rawcodec.dll"),
+                new StabilityEvent(now.AddDays(-3).AddHours(-6), StabilityKind.UnexpectedShutdown, null, null),
+                new StabilityEvent(now.AddDays(-5), StabilityKind.AppHang, "Launcher.exe", null),
+                new StabilityEvent(now.AddDays(-6).AddHours(-1), StabilityKind.AppCrash, "PhotoStudio.exe", "Failed in rawcodec.dll"),
+                new StabilityEvent(now.AddDays(-9).AddHours(-4), StabilityKind.AppCrash, "PhotoStudio.exe", "Failed in rawcodec.dll"),
+            ];
+        }
+
+        public IReadOnlyList<StartupEntry> ReadStartup() => startup.Entries();
+
+        public IReadOnlyList<InstalledApp> ReadApps()
+        {
+            DateOnly today = DateOnly.FromDateTime(DateTime.Now);
+            InstalledApp App(string name, string publisher, string version, long? megabytes, int days, AppKind kind = AppKind.Desktop, bool system = false) =>
+                new(name, name, publisher, version, megabytes * MB, today.AddDays(-days), kind, null, system);
+            return
+            [
+                App("Archive Tool", "Example Software", "24.9", 6, 310),
+                App("Calculator", "Microsoft Corporation", "11.2508.4.0", null, 412, AppKind.Store),
+                App("Chat", "Example Social", "1.0.9214", 412, 45),
+                App("Cloud Drive", "Example Cloud", "118.0.2", 356, 402),
+                App("Code Editor", "Example Dev Tools", "1.107.0", 398, 12),
+                App("Game Launcher", "Example Games", "3.42.1", 1240, 220),
+                App("Music", "Example Audio", "1.2.76", 310, 98, AppKind.Store),
+                App("Photo Studio", "Example Imaging", "15.1.0", 3890, 160),
+                App("Star Courier", "Example Games", "2.1.4", 88400, 20),
+                App("Visual C++ 2015-2022 Redistributable (x64)", "Microsoft Corporation", "14.44.35211", 21, 220),
+                App("Web Browser", "Example Web", "143.0", 610, 400),
+                App("Driver Helper Service", "Example Hardware", "4.1", 18, 400, system: true),
+            ];
+        }
+
+        public bool IsRestartPending() => true;
+    }
+}
+
+internal sealed class DemoStartup : Windows.Machine.IStartupApprovals
+{
+    private readonly Dictionary<string, byte[]?> _values = new()
+    {
+        ["Cloud Drive"] = null,
+        ["Chat"] = [2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        ["Game Launcher"] = null,
+        ["Music"] = StartupApproval.Disabled(DateTimeOffset.Now.AddDays(-40)),
+        ["Audio Console"] = null,
+        ["Old Scanner Tool"] = null,
+    };
+
+    public byte[]? Read(StartupSource source, string name) => _values.GetValueOrDefault(name);
+
+    public void Write(StartupSource source, string name, byte[]? value) => _values[name] = value;
+
+    public bool EntryExists(StartupSource source, string name) => _values.ContainsKey(name);
+
+    public IReadOnlyList<StartupEntry> Entries()
+    {
+        StartupEntry Entry(string name, string? publisher, StartupSource source, bool exists = true)
+        {
+            string path = $@"C:\Program Files\{name}\{name.Replace(" ", "", StringComparison.Ordinal)}.exe";
+            return new StartupEntry(name, "\"" + path + "\" --background", path, publisher, source, _values[name]) { TargetExists = exists };
+        }
+
+        return
+        [
+            Entry("Audio Console", "Example Hardware", StartupSource.MachineRegistry),
+            Entry("Chat", "Example Social", StartupSource.UserRegistry),
+            Entry("Cloud Drive", "Example Cloud", StartupSource.UserRegistry),
+            Entry("Game Launcher", "Example Games", StartupSource.UserRegistry),
+            Entry("Music", "Example Audio", StartupSource.UserRegistry),
+            Entry("Old Scanner Tool", null, StartupSource.UserRegistry, exists: false),
+        ];
+    }
+}
+
+internal sealed class DemoTelemetry : ITelemetrySource
+{
+    private const long GB = 1L << 30;
+    private const long MB = 1L << 20;
+    private readonly Random _random = new(5);
+    private double _t;
+
+    public SystemSample Read(bool includeProcesses) => At(DateTimeOffset.UtcNow, includeProcesses);
+
+    public IEnumerable<SystemSample> Past(int seconds)
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        for (int i = seconds; i > 0; i--)
+        {
+            yield return At(now.AddSeconds(-i), i == 1);
+        }
+    }
+
+    public void Dispose()
+    {
+    }
+
+    private SystemSample At(DateTimeOffset at, bool processes)
+    {
+        _t++;
+        double noise = _random.NextDouble();
+        double cpu = Math.Clamp(16 + (7 * Math.Sin(_t / 9)) + (5 * Math.Sin(_t / 3.1)) + (noise * 6) + (_t % 53 < 4 ? 34 : 0), 2, 100);
+        double disk = Math.Clamp((_t % 37 < 6 ? 46 : 3) + (noise * 9), 0, 100);
+        double down = (_t % 41 < 14 ? 5.8 * MB : 0.12 * MB) * (0.8 + (noise * 0.4));
+        return new SystemSample
+        {
+            At = at,
+            CpuPercent = cpu,
+            Memory = new MemoryReading(32 * GB, (long)((16.8 - (0.4 * Math.Sin(_t / 30))) * GB), (long)(21.4 * GB), 38 * GB, (long)(13.1 * GB)),
+            DiskActivePercent = disk,
+            DiskReadBytesPerSecond = disk * 1.9 * MB,
+            DiskWriteBytesPerSecond = disk * 0.8 * MB,
+            NetworkReceiveBytesPerSecond = down,
+            NetworkSendBytesPerSecond = down * 0.07,
+            GpuPercent = Math.Clamp(9 + (4 * Math.Sin(_t / 7)) + (noise * 5), 0, 100),
+            Processes = processes ? Processes(cpu, disk) : [],
+        };
+    }
+
+    private List<ProcessReading> Processes(double cpu, double disk)
+    {
+        var list = new List<ProcessReading>();
+        int id = 1200;
+        void Add(string name, int count, double cpuShare, double megabytes, double diskShare = 0, double gpu = 0)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                double part = count == 1 ? 1 : i == 0 ? 0.4 : 0.6 / (count - 1);
+                list.Add(new ProcessReading(id += 44, 1000, name, DateTimeOffset.Now.AddHours(-3).AddMinutes(-i), cpu * cpuShare * part, (long)(megabytes * part * MB), (long)(megabytes * part * 1.3 * MB), disk * diskShare * 1.8 * MB * part, gpu * part, 24, 610));
+            }
+        }
+
+        Add("WebBrowser.exe", 14, 0.31, 3420, 0.12, 5);
+        Add("CodeEditor.exe", 9, 0.17, 2210, 0.2, 1);
+        Add("PhotoStudio.exe", 1, 0.11, 1870, 0.35, 3);
+        Add("Chat.exe", 6, 0.05, 780, 0.02, 1);
+        Add("svchost.exe", 78, 0.09, 940, 0.1);
+        Add("CloudDrive.exe", 2, 0.04, 312, 0.18);
+        Add("dwm.exe", 1, 0.05, 188, 0, 4);
+        Add("explorer.exe", 1, 0.03, 264, 0.01);
+        Add("MsMpEng.exe", 1, 0.06, 296, 0.02);
+        Add("GameLauncher.exe", 4, 0.02, 498);
+        Add("SearchIndexer.exe", 1, 0.01, 74);
+        Add("Registry", 1, 0, 148);
+        Add("System", 1, 0.03, 1);
+        Add("SystemLens.exe", 1, 0.01, 96);
+        return list;
+    }
+}
+
+internal sealed class DemoRecycleHandler(DemoDisk disk) : IStepHandler
+{
+    private readonly PathGuard _guard = new([@"C:\Windows", @"C:\Program Files", @"C:\Program Files (x86)", @"C:\ProgramData"], [DemoDisk.Profile, DemoDisk.LocalAppData, DemoDisk.LocalAppData + @"\Temp"]);
+
+    public Type StepType => typeof(RecycleStep);
+
+    public StepState Observe(PlanStep step) => disk.Exists(step.Target)
+        ? new StepState("there", Core.Formatting.Format.Bytes(((RecycleStep)step).Bytes))
+        : new StepState("missing", "Not there");
+
+    public bool IsSatisfied(PlanStep step, StepState state) => state.Token == "missing";
+    public string? Refuse(PlanStep step) => _guard.Check(step.Target);
+
+    public string? Execute(PlanStep step, CancellationToken cancellation)
+    {
+        Thread.Sleep(120);
+        disk.Hide(step.Target, true);
+        return "demo";
+    }
+
+    public void Restore(PlanStep step, string restoreData) => disk.Hide(step.Target, false);
+}

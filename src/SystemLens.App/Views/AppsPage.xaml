@@ -1,0 +1,29 @@
+<UserControl x:Class="SystemLens.App.Views.AppsPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="clr-namespace:SystemLens.App.ViewModels" xmlns:c="clr-namespace:SystemLens.App.Controls" xmlns:v="clr-namespace:SystemLens.App.Views">
+  <DockPanel Margin="28,24,24,0">
+    <DockPanel DockPanel.Dock="Top">
+      <Button DockPanel.Dock="Right" Content="Uninstall in Windows Settings" Command="{Binding OpenUninstallCommand}" VerticalAlignment="Top" />
+      <StackPanel>
+        <TextBlock Text="Installed apps" Style="{StaticResource PageTitle}" />
+        <TextBlock Text="{Binding Summary}" Style="{StaticResource Muted}" Margin="0,4,0,0" />
+      </StackPanel>
+    </DockPanel>
+    <DockPanel DockPanel.Dock="Top" Margin="0,16,0,8">
+      <TextBox Width="280" Tag="Filter by name or publisher" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=120}" AutomationProperties.Name="Filter apps" />
+      <CheckBox Content="Show system components" IsChecked="{Binding ShowSystem}" Margin="20,0,0,0" VerticalAlignment="Center" />
+      <Button Content="About app sizes" Style="{StaticResource Term}" CommandParameter="installed-apps" HorizontalAlignment="Right" VerticalAlignment="Center" />
+    </DockPanel>
+    <Grid>
+      <DataGrid ItemsSource="{Binding Rows}" AutomationProperties.Name="Installed apps">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="3*" MinWidth="160" ElementStyle="{StaticResource CellText}" />
+          <DataGridTextColumn Header="Publisher" Binding="{Binding Publisher}" Width="2*" MinWidth="110" ElementStyle="{StaticResource CellMuted}" />
+          <DataGridTextColumn Header="Version" Binding="{Binding Version}" Width="120" ElementStyle="{StaticResource CellMuted}" CanUserSort="False" />
+          <DataGridTextColumn Header="Type" Binding="{Binding Kind}" Width="76" ElementStyle="{StaticResource CellMuted}" />
+          <DataGridTextColumn Header="Installed" Binding="{Binding Installed}" SortMemberPath="InstalledOn" Width="100" ElementStyle="{StaticResource CellMuted}" />
+          <DataGridTextColumn Header="Stated size" Binding="{Binding Size}" SortMemberPath="SizeBytes" Width="104" ElementStyle="{StaticResource CellNumber}" HeaderStyle="{StaticResource NumberHeader}" />
+        </DataGrid.Columns>
+      </DataGrid>
+      <TextBlock Text="No app matches that filter." Style="{StaticResource Muted}" Margin="0,48,0,0" Visibility="{Binding IsEmpty, Converter={StaticResource Visible}}" />
+    </Grid>
+  </DockPanel>
+</UserControl>

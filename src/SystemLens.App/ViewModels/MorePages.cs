@@ -1,0 +1,435 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Text;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using SystemLens.App.Controls;
+using SystemLens.App.Services;
+using SystemLens.Core.Actions;
+using SystemLens.Core.Formatting;
+using SystemLens.Core.History;
+using SystemLens.Core.Machine;
+
+namespace SystemLens.App.ViewModels;
+
+public sealed record StartupRow(StartupEntry Entry)
+{
+    public string Name => Entry.Source is StartupSource.UserFolder or StartupSource.MachineFolder ? System.IO.Path.GetFileNameWithoutExtension(Entry.Name) : Entry.Name;
+    public string Publisher => Entry.Publisher ?? (Entry.TargetExists == false ? "Program not found" : "Publisher not stated");
+    public bool IsEnabled => Entry.IsEnabled;
+    public string State => Entry.IsEnabled ? "On" : "Off";
+    public bool CanChange => !Entry.RequiresAdmin;
+    public string Scope => Entry.RequiresAdmin ? "All users" : "Only you";
+    public string Action => Entry.IsEnabled ? "Turn off" : "Turn on";
+}
+
+public sealed partial class StartupViewModel : PageViewModel
+{
+    private readonly AppServices _services;
+    private readonly SystemState _state;
+    private readonly ShellViewModel _shell;
+
+    public StartupViewModel(AppServices services, SystemState state, ShellViewModel shell)
+        : base("startup", "Startup apps", "\uE7E8")
+    {
+        _services = services;
+        _state = state;
+        _shell = shell;
+        state.Changed += (_, _) => Load();
+    }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<StartupRow> Rows { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial string Summary { get; private set; } = "Reading startup entries";
+
+    [RelayCommand]
+    public void Change(StartupRow row)
+    {
+        ProposedPlan plan = _services.Plans.Startup(row.Entry, !row.IsEnabled);
+        _shell.Dialog = new PlanDialogViewModel(_services, plan, row.Action, run =>
+        {
+            _shell.Dialog = null;
+            if (run is not null)
+            {
+                _ = _state.RefreshStartupAsync();
+            }
+        });
+    }
+
+    [RelayCommand]
+    public void OpenWindowsSettings() => _shell.Navigate("ms-settings:startupapps");
+
+    private void Load()
+    {
+        Rows = [.. _state.Startup.Select(e => new StartupRow(e)).OrderByDescending(r => r.IsEnabled).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)];
+        int on = Rows.Count(r => r.IsEnabled);
+        Summary = Rows.Count == 0 ? "No apps are set to start when you sign in." : $"{on} of {Rows.Count} start when you sign in";
+    }
+}
+
+public sealed record AppRow(InstalledApp App)
+{
+    public string Name => App.Name;
+    public string Publisher => App.Publisher ?? "";
+    public string Version => App.Version ?? "";
+    public string Size => App.SizeBytes is { } bytes ? Format.Bytes(bytes) : "";
+    public long SizeBytes => App.SizeBytes ?? -1;
+    public string Installed => App.InstalledOn?.ToString("d MMM yyyy", CultureInfo.CurrentCulture) ?? "";
+    public DateOnly InstalledOn => App.InstalledOn ?? DateOnly.MinValue;
+    public string Kind => App.Kind == AppKind.Store ? "Store" : "Desktop";
+}
+
+public sealed partial class AppsViewModel(AppServices services) : PageViewModel("apps", "Installed apps", "\uE71D")
+{
+    private IReadOnlyList<InstalledApp>? _all;
+
+    [ObservableProperty]
+    public partial IReadOnlyList<AppRow> Rows { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial string Filter { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool ShowSystem { get; set; }
+
+    [ObservableProperty]
+    public partial string Summary { get; private set; } = "Reading installed apps";
+
+    [ObservableProperty]
+    public partial bool IsEmpty { get; private set; }
+
+    [RelayCommand]
+    public async Task ReloadAsync()
+    {
+        _all = await Task.Run(services.Machine.ReadApps);
+        Load();
+    }
+
+    [RelayCommand]
+    public void OpenUninstall()
+    {
+        if (!services.IsDemo)
+        {
+            WindowsLinks.OpenSettings("ms-settings:appsfeatures");
+        }
+    }
+
+    protected override void OnShown()
+    {
+        if (_all is null)
+        {
+            _ = ReloadAsync();
+        }
+    }
+
+    partial void OnFilterChanged(string value) => Load();
+
+    partial void OnShowSystemChanged(bool value) => Load();
+
+    private void Load()
+    {
+        if (_all is null)
+        {
+            return;
+        }
+
+        string[] words = Filter.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        InstalledApp[] visible = [.. _all.Where(a => ShowSystem || !a.IsSystemComponent)];
+        Rows = [.. visible.Where(a => words.All(w => a.Name.Contains(w, StringComparison.CurrentCultureIgnoreCase) || (a.Publisher?.Contains(w, StringComparison.CurrentCultureIgnoreCase) ?? false))).Select(a => new AppRow(a))];
+        int hidden = _all.Count - visible.Length;
+        Summary = Filter.Trim().Length > 0
+            ? $"{Format.Plural(Rows.Count, "match", "matches")} in {Format.Plural(visible.Length, "app", "apps")}"
+            : Format.Plural(visible.Length, "app", "apps") + (hidden > 0 ? $", and {Format.Plural(hidden, "system component", "system components")} hidden" : "");
+        IsEmpty = Rows.Count == 0;
+    }
+}
+
+public sealed record Fact(string Label, string Value, string? TopicId = null)
+{
+    public bool HasTopic => TopicId is not null;
+}
+
+public sealed record FactGroup(string Title, IReadOnlyList<Fact> Facts);
+
+public sealed partial class MachineViewModel : PageViewModel
+{
+    private readonly SystemState _state;
+
+    public MachineViewModel(SystemState state)
+        : base("machine", "This PC", "\uE977")
+    {
+        _state = state;
+        state.Changed += (_, _) => Load();
+    }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<FactGroup> Groups { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<string> Unavailable { get; private set; } = [];
+
+    /// <summary>Plain text for a support request. It holds no serial numbers, names or addresses.</summary>
+    public string AsText()
+    {
+        var text = new StringBuilder();
+        foreach (FactGroup group in Groups)
+        {
+            text.AppendLine(group.Title);
+            foreach (Fact fact in group.Facts)
+            {
+                text.Append("  ").Append(fact.Label).Append(": ").AppendLine(fact.Value);
+            }
+        }
+
+        return text.ToString();
+    }
+
+    private void Load()
+    {
+        if (_state.Profile is not { } p)
+        {
+            return;
+        }
+
+        var groups = new List<FactGroup>();
+        void Add(string title, params Fact?[] facts)
+        {
+            Fact[] known = [.. facts.OfType<Fact>().Where(f => f.Value.Length > 0)];
+            if (known.Length > 0)
+            {
+                groups.Add(new FactGroup(title, known));
+            }
+        }
+
+        static Fact? Optional(string label, string? value, string? topic = null) => string.IsNullOrWhiteSpace(value) ? null : new Fact(label, value, topic);
+
+        OperatingSystemInfo os = p.OperatingSystem;
+        Add("Windows",
+            new Fact("Version", SystemState.Describe(os), "windows-version"),
+            new Fact("Type", os.Architecture == "arm64" ? "64-bit, Arm processor" : "64-bit"),
+            Optional("Installed", os.InstalledAt?.LocalDateTime.ToString("d MMMM yyyy", CultureInfo.CurrentCulture)),
+            new Fact("Last full start", When.Text(os.BootedAt), "restart"));
+        if (p.Processor is { } cpu)
+        {
+            Add("Processor",
+                new Fact("Model", cpu.Name),
+                new Fact("Cores", $"{cpu.Cores} cores, {cpu.LogicalProcessors} threads", "cpu"),
+                Optional("Base speed", cpu.BaseMegahertz is { } mhz ? (mhz / 1000.0).ToString("0.0", CultureInfo.CurrentCulture) + " GHz" : null));
+        }
+
+        Add("Memory",
+        [
+            new Fact("Installed", Format.Bytes(p.MemoryModules.Count > 0 ? p.MemoryModules.Sum(m => m.CapacityBytes) : p.TotalMemoryBytes), "memory"),
+            Optional("Slots", p.MemorySlots is { } slots && p.MemoryModules.Count > 0 ? $"{p.MemoryModules.Count} of {slots} in use" : null),
+            .. p.MemoryModules.Select(m => new Fact(m.Slot, Format.Bytes(m.CapacityBytes) + (m.ConfiguredMegatransfers is { } speed ? $" at {speed} MT/s" : ""), "memory-speed")),
+        ]);
+        foreach (GraphicsAdapter gpu in p.Graphics)
+        {
+            Add(p.Graphics.Count == 1 ? "Graphics" : "Graphics, " + gpu.Name,
+                new Fact("Model", gpu.Name, "gpu"),
+                Optional("Own memory", gpu.DedicatedMemoryBytes is { } bytes ? Format.Bytes(bytes) : null),
+                Optional("Driver", gpu.DriverVersion is null ? null : gpu.DriverVersion + (gpu.DriverDate is { } date ? $", dated {date:d MMM yyyy}" : "")));
+        }
+
+        Add("Displays", [.. p.Displays.Select(d => new Fact(d.Name, $"{d.Width} × {d.Height} at {d.RefreshHertz} Hz" + (d.HighestRefreshHertzAtResolution > d.RefreshHertz + 9 ? $", up to {d.HighestRefreshHertzAtResolution} Hz" : ""), "refresh-rate"))]);
+        Add("Drives", [.. p.Drives.Select(d => new Fact(d.Model,
+            string.Join(", ", new[]
+            {
+                Format.Bytes(d.SizeBytes),
+                (d.Bus + " " + (d.Media switch { DriveMedia.SolidState => "solid-state drive", DriveMedia.HardDisk => "hard disk", _ => "drive" })).Trim(),
+                d.Health switch { DriveHealth.Healthy => "reports healthy", DriveHealth.Unknown => "health not reported", _ => "reports a problem" },
+            }), "drive-health"))]);
+        if (p.Battery is { } battery)
+        {
+            Add("Battery",
+                new Fact("Charge", battery.ChargePercent + "%" + (battery.OnMains ? ", plugged in" : "")),
+                Optional("Capacity", battery.HealthPercent is { } health ? Format.Percent(health) + " of the original" : null, "battery"));
+        }
+
+        Add("System", Optional("Model", p.SystemModel), Optional("Motherboard", p.Motherboard), Optional("Firmware", p.Firmware));
+        Groups = groups;
+        Unavailable = p.Unavailable;
+    }
+}
+
+public sealed partial class RunViewModel(ActionRun run) : ObservableObject
+{
+    public ActionRun Run { get; } = run;
+    public string Title { get; } = run.Plan.Title;
+    public string StartedAt { get; } = ViewModels.When.Text(run.StartedAt);
+    public IReadOnlyList<PlanStepViewModel> Steps { get; } = [.. run.Steps.Select(s => new PlanStepViewModel(s.Index, s.Step, s.Step.Before.Description, s.Step.ProposedState) { Result = s.Result })];
+    public bool CanRestore { get; } = run.CanRestore;
+    public string Status { get; } = run.Steps.Any(s => s.Result.Status == StepStatus.Restored)
+        ? run.CanRestore ? "Partly put back" : "Put back"
+        : run.Status switch
+        {
+            RunStatus.Completed => "Done",
+            RunStatus.Partial => "Partly done",
+            RunStatus.Failed => "Nothing changed",
+            RunStatus.Cancelled => "Stopped",
+            RunStatus.Interrupted => "SystemLens closed before this finished",
+            _ => "Running",
+        };
+
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+}
+
+public sealed record StabilityRow(string When, string What, string Detail);
+
+public enum HistoryTab { Changes, Problems, Space }
+
+public sealed partial class HistoryViewModel : PageViewModel
+{
+    private readonly AppServices _services;
+    private readonly SystemState _state;
+    private readonly ShellViewModel _shell;
+
+    public HistoryViewModel(AppServices services, SystemState state, ShellViewModel shell)
+        : base("history", "History", "\uE81C")
+    {
+        _services = services;
+        _state = state;
+        _shell = shell;
+        state.Changed += (_, _) =>
+        {
+            if (IsShown)
+            {
+                Load();
+            }
+        };
+    }
+
+    [ObservableProperty]
+    public partial HistoryTab Tab { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<RunViewModel> Runs { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<StabilityRow> Problems { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial string ProblemNote { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial ChartData? FreeSpace { get; private set; }
+
+    [ObservableProperty]
+    public partial string FreeSpaceStart { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string FreeSpaceNote { get; private set; } = "";
+
+    [RelayCommand]
+    public void Restore(RunViewModel run) => _shell.Dialog = new PlanDialogViewModel(_services, run.Run, finished =>
+    {
+        _shell.Dialog = null;
+        Load();
+        _ = _state.RefreshStartupAsync();
+    });
+
+    protected override void OnShown() => Load();
+
+    private void Load()
+    {
+        Runs = [.. _services.History.Recent(100).Select(r => new RunViewModel(r))];
+        Problems = [.. (_state.Stability ?? []).Take(300).Select(e => new StabilityRow(
+            When.Text(e.At),
+            e.Kind switch
+            {
+                StabilityKind.UnexpectedShutdown => "Windows did not shut down cleanly",
+                StabilityKind.SystemCrash => "Windows crashed",
+                StabilityKind.AppCrash => (e.AppName ?? "An app") + " crashed",
+                _ => (e.AppName ?? "An app") + " stopped responding",
+            },
+            e.Detail ?? ""))];
+        ProblemNote = _state.Stability is null && _state.LoadedAt is not null ? "Windows did not let SystemLens read the event log."
+            : Problems.Count == 0 ? "Windows recorded no crashes, hangs or unclean shutdowns in the last 30 days."
+            : "From the Windows event log, last 30 days";
+
+        VolumeInfo? system = _state.Profile?.Volumes.FirstOrDefault(v => v.IsSystem);
+        IReadOnlyList<VolumeRecord> days = system is null ? [] : _services.History.Volumes(system.Root);
+        if (days.Count < 2)
+        {
+            FreeSpace = null;
+            FreeSpaceNote = "SystemLens saves one reading for each day you open it. The chart starts on the second day.";
+            return;
+        }
+
+        static DateTimeOffset At(DateOnly day) => new(day.ToDateTime(TimeOnly.MinValue));
+        FreeSpace = new ChartData([.. days.Select(d => new ChartPoint(At(d.Day), d.FreeBytes))], At(days[0].Day), At(days[^1].Day), TimeSpan.FromDays(14), null, ValueKind.Bytes);
+        FreeSpaceStart = days[0].Day.ToString("d MMM yyyy", CultureInfo.CurrentCulture);
+        long change = days[^1].FreeBytes - days[0].FreeBytes;
+        FreeSpaceNote = $"{Format.Bytes(days[^1].FreeBytes)} free on the Windows drive, {Format.Bytes(Math.Abs(change))} {(change >= 0 ? "more" : "less")} than on {days[0].Day:d MMM yyyy}. {Format.Plural(days.Count, "daily reading", "daily readings")}.";
+    }
+}
+
+public enum ThemeChoice { System, Light, Dark }
+
+public sealed partial class SettingsViewModel : PageViewModel
+{
+    public const string ThemeSetting = "theme";
+    private readonly AppServices _services;
+
+    public SettingsViewModel(AppServices services)
+        : base("settings", "Settings", "\uE713")
+    {
+        _services = services;
+        Theme = Enum.TryParse(services.History.GetSetting(ThemeSetting), out ThemeChoice theme) ? theme : ThemeChoice.System;
+        IsRecording = services.Monitor.IsRecording;
+    }
+
+    public string DataFolder => _services.IsDemo ? "The demo keeps nothing" : _services.DataFolder;
+
+    public string Version { get; } = typeof(SettingsViewModel).Assembly.GetName().Version?.ToString(3) ?? "";
+
+    [ObservableProperty]
+    public partial ThemeChoice Theme { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsRecording { get; set; }
+
+    [ObservableProperty]
+    public partial string? ClearNote { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsConfirmingClear { get; set; }
+
+    [RelayCommand]
+    public void Clear()
+    {
+        if (!IsConfirmingClear)
+        {
+            IsConfirmingClear = true;
+            return;
+        }
+
+        _services.History.ClearMeasurements();
+        IsConfirmingClear = false;
+        ClearNote = "Recorded measurements were erased. The list of changes made by SystemLens is kept, because it holds what is needed to undo them.";
+    }
+
+    [RelayCommand]
+    public void OpenProject()
+    {
+        if (!_services.IsDemo)
+        {
+            WindowsLinks.OpenWeb("https://github.com/Itskorrah/system-lens");
+        }
+    }
+
+    partial void OnThemeChanged(ThemeChoice value)
+    {
+        _services.History.SetSetting(ThemeSetting, value.ToString());
+        (System.Windows.Application.Current as App)?.ApplyTheme(value);
+    }
+
+    partial void OnIsRecordingChanged(bool value)
+    {
+        _services.Monitor.IsRecording = value;
+        _services.History.SetSetting(MonitorService.RecordSetting, value ? "on" : "off");
+    }
+}

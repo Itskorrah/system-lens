@@ -1,0 +1,85 @@
+<UserControl x:Class="SystemLens.App.Views.PlanDialog" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="clr-namespace:SystemLens.App.ViewModels" xmlns:c="clr-namespace:SystemLens.App.Controls" xmlns:v="clr-namespace:SystemLens.App.Views">
+  <Border MaxWidth="720" MaxHeight="680" Margin="24" VerticalAlignment="Center" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8">
+    <DockPanel>
+      <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="24,14">
+        <Grid>
+          <DockPanel Visibility="{Binding Phase, Converter={StaticResource Matches}, ConverterParameter=Review}">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+              <Button x:Name="CancelButton" Content="Cancel" Command="{Binding CancelCommand}" Margin="0,0,8,0" MinWidth="84" />
+              <Button Content="{Binding ConfirmLabel}" Style="{StaticResource PrimaryButton}" Command="{Binding ConfirmCommand}" IsEnabled="{Binding CanConfirm}" MinWidth="84" />
+            </StackPanel>
+            <TextBlock Text="Nothing has changed yet." Style="{StaticResource Muted}" VerticalAlignment="Center" />
+          </DockPanel>
+          <DockPanel Visibility="{Binding Phase, Converter={StaticResource Matches}, ConverterParameter=Running}">
+            <Button DockPanel.Dock="Right" Content="Stop after this item" Command="{Binding CancelCommand}" Margin="16,0,0,0" />
+            <ProgressBar Maximum="{Binding Steps.Count, Mode=OneWay}" Value="{Binding Completed, Mode=OneWay}" VerticalAlignment="Center" AutomationProperties.Name="Progress" />
+          </DockPanel>
+          <DockPanel Visibility="{Binding Phase, Converter={StaticResource Matches}, ConverterParameter=Done}">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+              <Button Content="Open Recycle Bin" Command="{Binding OpenRecycleBinCommand}" Margin="0,0,8,0" Visibility="{Binding OfferRecycleBin, Converter={StaticResource Visible}}" />
+              <Button x:Name="CloseButton" Content="Close" Style="{StaticResource PrimaryButton}" Command="{Binding CancelCommand}" MinWidth="84" />
+            </StackPanel>
+            <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0" AutomationProperties.LiveSetting="Assertive" />
+          </DockPanel>
+        </Grid>
+      </Border>
+
+      <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Padding="24,20,20,20">
+        <StackPanel>
+          <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}" FontSize="20" />
+          <TextBlock Text="{Binding Why}" Style="{StaticResource Muted}" Margin="0,6,0,16" />
+
+          <TextBlock Text="{Binding StepCount}" Style="{StaticResource SectionTitle}" FontSize="13" Margin="0,0,0,4" />
+          <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1">
+            <ListBox ItemsSource="{Binding Steps}" MaxHeight="230" ItemContainerStyle="{StaticResource RowItem}" VirtualizingPanel.VirtualizationMode="Recycling" AutomationProperties.Name="Changes">
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel>
+                      <TextBlock Text="{Binding Target}" TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding KeptCopy}" Style="{StaticResource Small}" Visibility="{Binding KeptCopy, Converter={StaticResource NotEmpty}}" />
+                      <TextBlock Text="{Binding Outcome}" Style="{StaticResource Small}" Foreground="{DynamicResource Attention}" Visibility="{Binding IsProblem, Converter={StaticResource Visible}}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Top">
+                      <TextBlock Text="{Binding Before}" Style="{StaticResource Small}" VerticalAlignment="Center" />
+                      <TextBlock Text="&#xE72A;" Style="{StaticResource Icon}" FontSize="10" Margin="8,1" AutomationProperties.Name="becomes" />
+                      <TextBlock Text="{Binding After}" FontSize="12" VerticalAlignment="Center" />
+                      <TextBlock Text="&#xE73E;" Style="{StaticResource Icon}" FontSize="12" Foreground="{DynamicResource Accent}" Margin="8,1,0,0" AutomationProperties.Name="{Binding Outcome}">
+                        <TextBlock.Visibility>
+                          <MultiBinding Converter="{x:Static v:StepSucceeded.Instance}"><Binding Path="Result" /><Binding Path="IsProblem" /></MultiBinding>
+                        </TextBlock.Visibility>
+                      </TextBlock>
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </Border>
+
+          <StackPanel Visibility="{Binding LeftOut, Converter={StaticResource NotEmpty}}" Margin="0,12,0,0">
+            <TextBlock Text="Left out" Style="{StaticResource SectionTitle}" FontSize="13" />
+            <ItemsControl ItemsSource="{Binding LeftOut}" Focusable="False">
+              <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource Muted}" Margin="0,3,0,0" /></DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <Grid Margin="0,18,0,0" Visibility="{Binding IsRestore, Converter={StaticResource Hidden}}">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="130" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+            <TextBlock Text="What you gain" FontWeight="SemiBold" />
+            <TextBlock Grid.Column="1" Text="{Binding Plan.ExpectedBenefit}" Style="{StaticResource Muted}" />
+            <TextBlock Grid.Row="1" Text="What to expect" FontWeight="SemiBold" Margin="0,10,0,0" />
+            <ItemsControl Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Plan.SideEffects}" Focusable="False" Margin="0,10,0,0">
+              <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource Muted}" Margin="0,0,0,4" /></DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Grid.Row="2" Text="How to undo it" FontWeight="SemiBold" Margin="0,6,0,0" />
+            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Plan.HowToReverse}" Style="{StaticResource Muted}" Margin="0,6,0,0" />
+            <TextBlock Grid.Row="3" Text="Requirements" FontWeight="SemiBold" Margin="0,10,0,0" />
+            <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource Muted}" Margin="0,10,0,0"><Run Text="{Binding Privileges, Mode=OneWay}" /><Run Text=" " /><Run Text="{Binding Restart, Mode=OneWay}" /></TextBlock>
+          </Grid>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+</UserControl>

@@ -1,0 +1,68 @@
+<Window x:Class="SystemLens.App.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="clr-namespace:SystemLens.App.ViewModels" xmlns:c="clr-namespace:SystemLens.App.Controls" xmlns:v="clr-namespace:SystemLens.App.Views"
+        Title="SystemLens" Width="1280" Height="820" MinWidth="820" MinHeight="560" Icon="Assets/SystemLens.ico"
+        Background="{DynamicResource Window}" Foreground="{DynamicResource Ink}" FontFamily="{StaticResource TextFont}" FontSize="13"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal" WindowStartupLocation="CenterScreen">
+  <Window.InputBindings>
+    <KeyBinding Key="K" Modifiers="Ctrl" Command="{Binding Search.OpenCommand}" />
+    <KeyBinding Key="F" Modifiers="Ctrl" Command="{Binding Search.OpenCommand}" />
+    <KeyBinding Key="OemComma" Modifiers="Ctrl" Command="{Binding OpenSettingsCommand}" />
+  </Window.InputBindings>
+  <Window.Resources>
+    <DataTemplate x:Key="PageLabel">
+      <StackPanel Orientation="Horizontal">
+        <TextBlock Text="{Binding Icon}" Style="{StaticResource Icon}" />
+        <TextBlock Text="{Binding Title}" Margin="12,0,0,0" VerticalAlignment="Center" />
+      </StackPanel>
+    </DataTemplate>
+  </Window.Resources>
+  <Grid x:Name="Root" Background="{DynamicResource Window}">
+    <Grid x:Name="Shell">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="200" />
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+
+      <DockPanel Margin="10,12,10,12">
+        <Button DockPanel.Dock="Top" Command="{Binding Search.OpenCommand}" HorizontalContentAlignment="Stretch" Padding="10,5" Margin="0,0,0,12" AutomationProperties.Name="Search">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Right" Text="Ctrl K" Style="{StaticResource Small}" VerticalAlignment="Center" />
+            <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" FontSize="13" Margin="0,0,8,0" />
+            <TextBlock Text="Search" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
+          </DockPanel>
+        </Button>
+        <StackPanel DockPanel.Dock="Bottom">
+          <Border Visibility="{Binding IsDemo, Converter={StaticResource Visible}}" Background="{DynamicResource AccentSoft}" CornerRadius="4" Padding="10,8" Margin="0,0,0,8">
+            <TextBlock TextWrapping="Wrap" FontSize="12" Text="Demo. This PC is made up, and nothing you do here changes your computer." />
+          </Border>
+          <ListBox ItemsSource="{Binding FooterPages}" SelectedItem="{Binding SelectedFooter}" ItemContainerStyle="{StaticResource NavItem}" ItemTemplate="{StaticResource PageLabel}" AutomationProperties.Name="Settings" />
+        </StackPanel>
+        <ListBox x:Name="Navigation" ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedMain}" ItemContainerStyle="{StaticResource NavItem}" ItemTemplate="{StaticResource PageLabel}" AutomationProperties.Name="Pages" />
+      </DockPanel>
+
+      <Border Grid.Column="1" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1,1,0,0" CornerRadius="8,0,0,0">
+        <DockPanel>
+          <Border DockPanel.Dock="Top" Visibility="{Binding Notice, Converter={StaticResource NotEmpty}}" Background="{DynamicResource AccentSoft}" CornerRadius="7,0,0,0" Padding="28,6,12,6">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Content="&#xE711;" Style="{StaticResource IconButton}" Command="{Binding DismissNoticeCommand}" AutomationProperties.Name="Dismiss" />
+              <TextBlock Text="{Binding Notice}" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            </DockPanel>
+          </Border>
+          <ContentControl Content="{Binding SelectedPage}" Focusable="False" />
+        </DockPanel>
+      </Border>
+
+      <Border x:Name="ExplainHost" Grid.Column="2" Width="326" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1,1,0,0" Visibility="{Binding Explain.IsOpen, Converter={StaticResource Visible}}">
+        <v:ExplainPanel DataContext="{Binding Explain}" />
+      </Border>
+    </Grid>
+
+    <Grid x:Name="DialogLayer" Visibility="{Binding Dialog, Converter={StaticResource NotEmpty}}" Background="{DynamicResource Scrim}" KeyboardNavigation.TabNavigation="Cycle" FocusManager.IsFocusScope="True">
+      <v:PlanDialog DataContext="{Binding Dialog}" />
+    </Grid>
+
+    <Grid x:Name="SearchLayer" Visibility="{Binding Search.IsOpen, Converter={StaticResource Visible}}" Background="{DynamicResource Scrim}" KeyboardNavigation.TabNavigation="Cycle">
+      <v:SearchPanel DataContext="{Binding Search}" />
+    </Grid>
+  </Grid>
+</Window>

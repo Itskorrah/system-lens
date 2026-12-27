@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>SystemLens</AssemblyName>
+    <RootNamespace>SystemLens.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\SystemLens.ico</ApplicationIcon>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <TieredPGO>true</TieredPGO>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <!-- CA1305: text on screen follows the regional format the user chose, which is what the default does. -->
+    <NoWarn>$(NoWarn);CA1001;CA1305;CA1515</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SystemLens.Core\SystemLens.Core.csproj" />
+    <ProjectReference Include="..\SystemLens.Windows\SystemLens.Windows.csproj" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <Resource Include="Assets\SystemLens.ico" />
+    <InternalsVisibleTo Include="SystemLens.App.Tests" />
+  </ItemGroup>
+</Project>

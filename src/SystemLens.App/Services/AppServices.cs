@@ -1,0 +1,199 @@
+using System.IO;
+using System.Windows.Threading;
+using SystemLens.Core.Actions;
+using SystemLens.Core.Diagnostics;
+using SystemLens.Core.History;
+using SystemLens.Core.Knowledge;
+using SystemLens.Core.Machine;
+using SystemLens.Core.Storage;
+using SystemLens.Core.Telemetry;
+using SystemLens.Windows.Actions;
+using SystemLens.Windows.Machine;
+using SystemLens.Windows.Storage;
+using SystemLens.Windows.Telemetry;
+
+namespace SystemLens.App.Services;
+
+/// <summary>Slow, read-only questions about the PC. The demo supplies its own answers.</summary>
+public interface IMachineData
+{
+    MachineProfile ReadProfile();
+    IReadOnlyList<VolumeInfo> ReadVolumes();
+    IReadOnlyList<StabilityEvent>? ReadStability();
+    IReadOnlyList<StartupEntry> ReadStartup();
+    IReadOnlyList<InstalledApp> ReadApps();
+    bool IsRestartPending();
+}
+
+internal sealed class WindowsMachineData(IStartupApprovals approvals) : IMachineData
+{
+    public MachineProfile ReadProfile() => MachineProfileReader.Read();
+    public IReadOnlyList<VolumeInfo> ReadVolumes() => MachineProfileReader.ReadVolumes();
+    public IReadOnlyList<StabilityEvent>? ReadStability() => StabilityReader.Read(TimeSpan.FromDays(30));
+    public IReadOnlyList<StartupEntry> ReadStartup() => StartupReader.Read(approvals);
+    public IReadOnlyList<InstalledApp> ReadApps() => InstalledAppsReader.Read();
+    public bool IsRestartPending() => MachineProfileReader.IsRestartPending();
+}
+
+/// <summary>Everything the interface needs, wired once at start-up.</summary>
+public sealed class AppServices : IDisposable
+{
+    public required bool IsDemo { get; init; }
+    public required string DataFolder { get; init; }
+    public required IMachineData Machine { get; init; }
+    public required IDirectoryReader Directories { get; init; }
+    public required IFileContent Content { get; init; }
+    public required IReadOnlyDictionary<string, string> KnownFolders { get; init; }
+    public required HistoryStore History { get; init; }
+    public required ActionExecutor Executor { get; init; }
+    public required PlanFactory Plans { get; init; }
+    public required MonitorService Monitor { get; init; }
+    public KnowledgeBase Knowledge { get; } = KnowledgeBase.Load();
+    public CleanupCatalog Cleanup { get; } = CleanupCatalog.Load();
+    public DiagnosticEngine Diagnostics { get; } = DiagnosticEngine.CreateDefault();
+
+    public StorageScanner CreateScanner() => new(Directories);
+
+    public static AppServices CreateReal(Dispatcher dispatcher)
+    {
+        string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SystemLens");
+        Directory.CreateDirectory(folder);
+        var history = new HistoryStore(Path.Combine(folder, "history.db"));
+        history.MarkInterruptedRuns();
+        history.Prune(DateTimeOffset.UtcNow);
+        var approvals = new RegistryStartupApprovals();
+        IStepHandler[] handlers = [new RecycleStepHandler(RecycleStepHandler.CreateGuard()), new StartupStepHandler(approvals)];
+        return new AppServices
+        {
+            IsDemo = false,
+            DataFolder = folder,
+            Machine = new WindowsMachineData(approvals),
+            Directories = new WindowsDirectoryReader(),
+            Content = new SharedFileContent(),
+            KnownFolders = Windows.Storage.KnownFolders.ForCatalog(),
+            History = history,
+            Executor = new ActionExecutor(handlers, history),
+            Plans = new PlanFactory(handlers),
+            Monitor = new MonitorService(new WindowsTelemetrySource(), history, dispatcher),
+        };
+    }
+
+    public void Dispose()
+    {
+        Monitor.Dispose();
+        Executor.Dispose();
+        History.Dispose();
+    }
+}
+
+/// <summary>Samples in the background and hands results to the interface. Slows down when the window is not in view.</summary>
+public sealed class MonitorService(ITelemetrySource source, HistoryStore history, Dispatcher dispatcher) : IDisposable
+{
+    public const string RecordSetting = "history.record";
+    public static readonly TimeSpan ActiveInterval = TimeSpan.FromSeconds(1);
+    public static readonly TimeSpan BackgroundInterval = TimeSpan.FromSeconds(5);
+    private readonly CancellationTokenSource _stop = new();
+    private readonly MinuteAggregator _minutes = new();
+    private readonly SemaphoreSlim _wake = new(0, 1);
+    private Task? _loop;
+    private volatile bool _inView = true;
+
+    /// <summary>Raised on the interface thread.</summary>
+    public event EventHandler? Sampled;
+
+    public SampleHistory Samples { get; } = new(300);
+
+    /// <summary>Refreshed every second sample while in view, because it is the most expensive reading.</summary>
+    public IReadOnlyList<ProcessReading> Processes { get; private set; } = [];
+
+    /// <summary>Set when readings stop, so the interface can say so instead of showing old numbers as live.</summary>
+    public string? Failure { get; private set; }
+
+    public bool IsRecording { get; set; } = history.GetSetting(RecordSetting) != "off";
+
+    public bool InView
+    {
+        get => _inView;
+        set
+        {
+            _inView = value;
+            if (value && _wake.CurrentCount == 0)
+            {
+                _wake.Release();
+            }
+        }
+    }
+
+    public void Start() => _loop ??= Task.Run(RunAsync);
+
+    /// <summary>For the demo, which fills the charts before the window opens.</summary>
+    public void Feed(SystemSample sample)
+    {
+        Samples.Add(sample);
+        if (sample.Processes.Count > 0)
+        {
+            Processes = sample.Processes;
+        }
+
+        Sampled?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void Dispose()
+    {
+        _stop.Cancel();
+        try
+        {
+            _loop?.Wait(TimeSpan.FromSeconds(2));
+        }
+        catch (AggregateException)
+        {
+            // Cancellation is the expected way for the loop to end.
+        }
+
+        source.Dispose();
+        _stop.Dispose();
+        _wake.Dispose();
+    }
+
+    private async Task RunAsync()
+    {
+        for (long tick = 0; !_stop.IsCancellationRequested; tick++)
+        {
+            try
+            {
+                SystemSample sample = source.Read(includeProcesses: _inView && tick % 2 == 0);
+                Samples.Add(sample);
+                if (_minutes.Add(sample) is { } minute && IsRecording)
+                {
+                    history.AddMinute(minute);
+                }
+
+                Failure = null;
+                _ = dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+                {
+                    if (sample.Processes.Count > 0)
+                    {
+                        Processes = sample.Processes;
+                    }
+
+                    Sampled?.Invoke(this, EventArgs.Empty);
+                });
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or Microsoft.Data.Sqlite.SqliteException)
+            {
+                Failure = ex.Message;
+                _ = dispatcher.BeginInvoke(DispatcherPriority.Background, () => Sampled?.Invoke(this, EventArgs.Empty));
+            }
+
+            try
+            {
+                // Coming back into view ends a long pause early.
+                await _wake.WaitAsync(_inView ? ActiveInterval : BackgroundInterval, _stop.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+        }
+    }
+}

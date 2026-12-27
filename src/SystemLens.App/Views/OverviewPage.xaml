@@ -1,0 +1,131 @@
+<UserControl x:Class="SystemLens.App.Views.OverviewPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="clr-namespace:SystemLens.App.ViewModels" xmlns:c="clr-namespace:SystemLens.App.Controls" xmlns:v="clr-namespace:SystemLens.App.Views">
+  <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+    <Grid Margin="28,24,24,32">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="1060" /></Grid.ColumnDefinitions>
+    <StackPanel>
+      <TextBlock Text="{Binding Headline}" Style="{StaticResource PageTitle}" />
+      <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Muted}" Margin="0,4,0,0" />
+
+      <ItemsControl ItemsSource="{Binding Findings}" Focusable="False" Margin="0,20,0,0">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+              <StackPanel>
+                <ToggleButton IsChecked="{Binding IsOpen}" FocusVisualStyle="{StaticResource FocusRing}" AutomationProperties.Name="{Binding Finding.Title}" AutomationProperties.HelpText="{Binding Level}">
+                  <ToggleButton.Template>
+                    <ControlTemplate TargetType="ToggleButton">
+                      <Border x:Name="Frame" Background="Transparent" Padding="0,11,8,11">
+                        <Grid>
+                          <Grid.ColumnDefinitions><ColumnDefinition Width="30" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="28" /></Grid.ColumnDefinitions>
+                          <TextBlock x:Name="LevelIcon" Text="{Binding Icon}" Style="{StaticResource Icon}" />
+                          <TextBlock Grid.Column="1" Text="{Binding Finding.Title}" FontSize="14" TextWrapping="Wrap" VerticalAlignment="Center" />
+                          <TextBlock x:Name="LevelText" Grid.Column="2" Text="{Binding Level}" Style="{StaticResource Small}" VerticalAlignment="Center" Margin="16,0,8,0" />
+                          <TextBlock x:Name="Arrow" Grid.Column="3" Text="&#xE70D;" Style="{StaticResource Icon}" FontSize="11" HorizontalAlignment="Right" />
+                        </Grid>
+                      </Border>
+                      <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Finding.Level}" Value="Attention"><Setter TargetName="LevelIcon" Property="Foreground" Value="{DynamicResource Attention}" /><Setter TargetName="LevelText" Property="Foreground" Value="{DynamicResource Attention}" /></DataTrigger>
+                        <DataTrigger Binding="{Binding Finding.Level}" Value="Opportunity"><Setter TargetName="LevelIcon" Property="Foreground" Value="{DynamicResource Opportunity}" /></DataTrigger>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="Background" Value="{DynamicResource Hover}" /></Trigger>
+                        <Trigger Property="IsChecked" Value="True"><Setter TargetName="Arrow" Property="Text" Value="&#xE70E;" /></Trigger>
+                      </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                  </ToggleButton.Template>
+                </ToggleButton>
+                <StackPanel Margin="30,0,40,18" Visibility="{Binding IsOpen, Converter={StaticResource Visible}}">
+                  <TextBlock Text="{Binding Finding.Meaning}" TextWrapping="Wrap" LineHeight="20" MaxWidth="720" HorizontalAlignment="Left" />
+                  <Grid Margin="0,12,0,0" MaxWidth="760" HorizontalAlignment="Left">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="118" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <TextBlock Text="What we saw" FontWeight="SemiBold" />
+                    <StackPanel Grid.Column="1">
+                      <ItemsControl ItemsSource="{Binding Finding.Evidence}" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource Muted}" /></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                      <TextBlock Text="{Binding Basis}" Style="{StaticResource Small}" Margin="0,3,0,0" />
+                    </StackPanel>
+                    <TextBlock Grid.Row="1" Text="Keep in mind" FontWeight="SemiBold" Margin="0,9,0,0" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Finding.Limits}" Style="{StaticResource Muted}" Margin="0,9,0,0" />
+                    <TextBlock Grid.Row="2" Text="How to check" FontWeight="SemiBold" Margin="0,9,0,0" />
+                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Finding.HowToCheck}" Style="{StaticResource Muted}" Margin="0,9,0,0" />
+                  </Grid>
+                  <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                    <ItemsControl ItemsSource="{Binding Finding.Actions}" Focusable="False">
+                      <ItemsControl.ItemTemplate><DataTemplate><Button Content="{Binding Label}" Margin="0,0,12,0" Command="{Binding DataContext.Shell.NavigateCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Destination}" /></DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Content="Learn more" Style="{StaticResource Term}" CommandParameter="{Binding Finding.TopicId}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <Border Height="1" Background="{DynamicResource Line}" />
+
+      <TextBlock Text="{Binding MonitorFailure}" Foreground="{DynamicResource Attention}" TextWrapping="Wrap" Margin="0,16,0,0" Visibility="{Binding MonitorFailure, Converter={StaticResource NotEmpty}}" />
+      <TextBlock Text="Right now" Style="{StaticResource SectionTitle}" Margin="0,28,0,12" />
+      <ItemsControl ItemsSource="{Binding Measures}" Focusable="False">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <StackPanel Margin="0,0,20,0">
+              <Button Content="{Binding Title}" Style="{StaticResource Term}" CommandParameter="{Binding TopicId}" />
+              <TextBlock Text="{Binding Value}" Style="{StaticResource Reading}" Margin="0,3,0,0" />
+              <TextBlock Text="{Binding Detail}" Style="{StaticResource Small}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}" />
+              <c:LineChart Data="{Binding Chart}" ShowScale="False" Height="34" Margin="0,8,0,0" AutomationProperties.Name="{Binding Title}" />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <Grid Margin="0,32,0,0">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="40" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+        <StackPanel>
+          <DockPanel Margin="0,0,0,8">
+            <Button DockPanel.Dock="Right" Content="See all" Style="{StaticResource QuietButton}" MinHeight="0" Padding="4,0" Command="{Binding Shell.NavigateCommand}" CommandParameter="activity" />
+            <Button Content="Busiest apps" Style="{StaticResource Term}" Foreground="{DynamicResource Ink}" FontSize="14" FontWeight="SemiBold" CommandParameter="processes" />
+          </DockPanel>
+          <Grid Margin="0,0,0,4">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="84" /><ColumnDefinition Width="84" /></Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="1" Text="Processor" Style="{StaticResource Small}" HorizontalAlignment="Right" />
+            <TextBlock Grid.Column="2" Text="Memory" Style="{StaticResource Small}" HorizontalAlignment="Right" />
+          </Grid>
+          <ItemsControl ItemsSource="{Binding TopApps}" Focusable="False">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Grid Height="27">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="84" /><ColumnDefinition Width="84" /></Grid.ColumnDefinitions>
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Text="{Binding Cpu}" Style="{StaticResource CellNumber}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Text="{Binding Memory}" Style="{StaticResource CellNumber}" VerticalAlignment="Center" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+        <StackPanel Grid.Column="2">
+          <DockPanel Margin="0,0,0,8">
+            <Button DockPanel.Dock="Right" Content="See what is using space" Style="{StaticResource QuietButton}" MinHeight="0" Padding="4,0" Command="{Binding Shell.NavigateCommand}" CommandParameter="storage" />
+            <Button Content="Drives" Style="{StaticResource Term}" Foreground="{DynamicResource Ink}" FontSize="14" FontWeight="SemiBold" CommandParameter="free-space" />
+          </DockPanel>
+          <ItemsControl ItemsSource="{Binding Volumes}" Focusable="False">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <StackPanel Margin="0,4,0,14">
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Free}" Typography.NumeralAlignment="Tabular" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                  </DockPanel>
+                  <c:ShareBar Share="{Binding UsedShare}" Margin="0,7,0,5">
+                    <c:ShareBar.Style><Style TargetType="c:ShareBar"><Style.Triggers><DataTrigger Binding="{Binding IsLow}" Value="True"><Setter Property="Fill" Value="{DynamicResource Attention}" /></DataTrigger></Style.Triggers></Style></c:ShareBar.Style>
+                  </c:ShareBar>
+                  <TextBlock Text="{Binding Detail}" Style="{StaticResource Small}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Grid>
+    </StackPanel>
+    </Grid>
+  </ScrollViewer>
+</UserControl>

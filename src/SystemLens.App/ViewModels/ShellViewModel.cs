@@ -1,0 +1,306 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using SystemLens.App.Services;
+using SystemLens.Core.Knowledge;
+
+namespace SystemLens.App.ViewModels;
+
+public abstract class PageViewModel(string id, string title, string icon) : ObservableObject
+{
+    public string Id { get; } = id;
+    public string Title { get; } = title;
+    public string Icon { get; } = icon;
+
+    /// <summary>True while this page is on screen. Pages skip live updates when it is not.</summary>
+    public bool IsShown { get; private set; }
+
+    public void Show()
+    {
+        IsShown = true;
+        OnShown();
+    }
+
+    public void Hide() => IsShown = false;
+
+    protected virtual void OnShown()
+    {
+    }
+}
+
+public sealed partial class ShellViewModel : ObservableObject
+{
+    private readonly AppServices _services;
+
+    public ShellViewModel(AppServices services)
+    {
+        _services = services;
+        State = new SystemState(services);
+        Explain = new ExplainViewModel(services, State);
+        Storage = new StorageViewModel(services, State, this);
+        Pages =
+        [
+            new OverviewViewModel(services, State, this),
+            new ActivityViewModel(services),
+            Storage,
+            new StartupViewModel(services, State, this),
+            new AppsViewModel(services),
+            new MachineViewModel(State),
+            new HistoryViewModel(services, State, this),
+        ];
+        Settings = new SettingsViewModel(services);
+        Search = new SearchViewModel(this, services.Knowledge);
+        SelectedPage = Pages[0];
+    }
+
+    public SystemState State { get; }
+    public ExplainViewModel Explain { get; }
+    public StorageViewModel Storage { get; }
+    public IReadOnlyList<PageViewModel> Pages { get; }
+    public SettingsViewModel Settings { get; }
+    public SearchViewModel Search { get; }
+    public bool IsDemo => _services.IsDemo;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedMain), nameof(SelectedFooter))]
+    public partial PageViewModel? SelectedPage { get; set; }
+
+    /// <summary>What the main list has selected. Null while Settings is open, because that is in the list below.</summary>
+    public PageViewModel? SelectedMain
+    {
+        get => Pages.Contains(SelectedPage) ? SelectedPage : null;
+        set => SelectedPage = value ?? SelectedPage;
+    }
+
+    public PageViewModel? SelectedFooter
+    {
+        get => SelectedPage == Settings ? Settings : null;
+        set => SelectedPage = value ?? SelectedPage;
+    }
+
+    public IReadOnlyList<PageViewModel> FooterPages => [Settings];
+
+    /// <summary>The review dialog, when open. It covers the window until the user decides.</summary>
+    [ObservableProperty]
+    public partial PlanDialogViewModel? Dialog { get; set; }
+
+    [ObservableProperty]
+    public partial string? Notice { get; set; }
+
+    [RelayCommand]
+    public void OpenSettings() => SelectedPage = Settings;
+
+    /// <summary>Goes to a page id, or opens a Windows Settings address.</summary>
+    [RelayCommand]
+    public void Navigate(string destination)
+    {
+        if (destination.StartsWith("ms-settings:", StringComparison.Ordinal))
+        {
+            Notice = _services.IsDemo ? "The demo does not open Windows Settings."
+                : WindowsLinks.OpenSettings(destination) ? null : "Windows could not open that settings page.";
+        }
+        else
+        {
+            SelectedPage = Pages.FirstOrDefault(p => p.Id == destination) ?? (destination == Settings.Id ? Settings : SelectedPage);
+        }
+    }
+
+    /// <summary>Tells monitoring whether anyone can see the window.</summary>
+    public void SetInView(bool inView) => _services.Monitor.InView = inView;
+
+    [RelayCommand]
+    public void DismissNotice() => Notice = null;
+
+    partial void OnSelectedPageChanged(PageViewModel? oldValue, PageViewModel? newValue)
+    {
+        oldValue?.Hide();
+        newValue?.Show();
+        Notice = null;
+    }
+}
+
+public sealed partial class ExplainViewModel(AppServices services, SystemState state) : ObservableObject
+{
+    private readonly Stack<Topic> _back = new();
+
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Related))]
+    public partial Topic? Topic { get; private set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<string> OnThisPc { get; private set; } = [];
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(BackCommand))]
+    public partial bool CanGoBack { get; private set; }
+
+    [ObservableProperty]
+    public partial bool ShowTechnical { get; set; }
+
+    public IReadOnlyList<Topic> Related => Topic is null ? [] : [.. Topic.Related.Select(services.Knowledge.Find).OfType<Topic>()];
+
+    [RelayCommand]
+    public void Open(string topicId)
+    {
+        if (services.Knowledge.Find(topicId) is not { } topic)
+        {
+            return;
+        }
+
+        if (IsOpen && Topic is not null && Topic != topic)
+        {
+            _back.Push(Topic);
+        }
+
+        Show(topic);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanGoBack))]
+    public void Back() => Show(_back.Pop());
+
+    [RelayCommand]
+    public void Close()
+    {
+        _back.Clear();
+        CanGoBack = false;
+        IsOpen = false;
+    }
+
+    [RelayCommand]
+    public void OpenSource(string url)
+    {
+        if (!services.IsDemo)
+        {
+            WindowsLinks.OpenWeb(url);
+        }
+    }
+
+    private void Show(Topic topic)
+    {
+        Topic = topic;
+        OnThisPc = KnowledgeBase.Personalise(topic, state.LiveValues());
+        CanGoBack = _back.Count > 0;
+        IsOpen = true;
+    }
+}
+
+public sealed record SearchResult(string Title, string Detail, string Icon, Action Open);
+
+/// <summary>Finds pages, explanations and Windows settings by name.</summary>
+public sealed partial class SearchViewModel : ObservableObject
+{
+    private readonly List<(SearchResult Result, string Text)> _index = [];
+
+    public SearchViewModel(ShellViewModel shell, KnowledgeBase knowledge)
+    {
+        void Add(string title, string detail, string icon, string keywords, Action open) =>
+            _index.Add((new SearchResult(title, detail, icon, open), (title + " " + keywords).ToLowerInvariant()));
+
+        foreach (PageViewModel page in shell.Pages.Append(shell.Settings))
+        {
+            Add(page.Title, "Page", page.Icon, Keywords(page.Id), () => shell.SelectedPage = page);
+        }
+
+        void StorageView(StorageTab tab, string title, string keywords) => Add(title, "Storage", "\uEDA2", keywords, () =>
+        {
+            shell.SelectedPage = shell.Storage;
+            shell.Storage.Tab = tab;
+        });
+        StorageView(StorageTab.Largest, "Largest files", "big space");
+        StorageView(StorageTab.Duplicates, "Duplicate files", "copies same");
+        StorageView(StorageTab.Cleanup, "Clean up", "temp temporary cache junk free space delete");
+
+        foreach ((string title, string uri, string keywords) in new[]
+        {
+            ("Windows Update", "ms-settings:windowsupdate", "patch restart"),
+            ("Display settings", "ms-settings:display", "screen resolution scale monitor"),
+            ("Refresh rate", "ms-settings:display-advanced", "hz screen monitor"),
+            ("Power and battery", "ms-settings:powersleep", "sleep energy"),
+            ("Uninstall apps", "ms-settings:appsfeatures", "remove programs"),
+            ("Startup settings", "ms-settings:startupapps", "boot sign in"),
+            ("Privacy settings", "ms-settings:privacy", "permissions advertising telemetry"),
+            ("Game Mode", "ms-settings:gaming-gamemode", "gaming"),
+            ("Default apps", "ms-settings:defaultapps", "browser"),
+            ("Storage Sense", "ms-settings:storagesense", "clean"),
+        })
+        {
+            Add(title, "Windows Settings", "\uE713", keywords, () => shell.Navigate(uri));
+        }
+
+        foreach (Topic topic in knowledge.Topics.OrderBy(t => t.Title))
+        {
+            Add(topic.Title, "Explanation", "\uE897", topic.Summary, () => shell.Explain.Open(topic.Id));
+        }
+    }
+
+    public ObservableCollection<SearchResult> Results { get; } = [];
+
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+
+    [ObservableProperty]
+    public partial string Query { get; set; } = "";
+
+    [ObservableProperty]
+    public partial SearchResult? Selected { get; set; }
+
+    [RelayCommand]
+    public void Open()
+    {
+        Query = "";
+        Update();
+        IsOpen = true;
+    }
+
+    [RelayCommand]
+    public void Close() => IsOpen = false;
+
+    [RelayCommand]
+    public void Accept()
+    {
+        IsOpen = false;
+        Selected?.Open();
+    }
+
+    public void Move(int by)
+    {
+        if (Results.Count > 0)
+        {
+            int index = Selected is null ? 0 : Results.IndexOf(Selected) + by;
+            Selected = Results[Math.Clamp(index, 0, Results.Count - 1)];
+        }
+    }
+
+    private static string Keywords(string page) => page switch
+    {
+        "overview" => "home health problems findings",
+        "activity" => "task manager processes cpu processor memory disk network gpu graphics performance",
+        "storage" => "disk space folders files",
+        "startup" => "boot sign in",
+        "apps" => "programs software installed",
+        "machine" => "hardware specs system information",
+        "history" => "changes undo crashes free space",
+        _ => "theme dark light privacy data",
+    };
+
+    partial void OnQueryChanged(string value) => Update();
+
+    private void Update()
+    {
+        string[] words = Query.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        Results.Clear();
+        IEnumerable<(SearchResult Result, string Text)> matches = _index
+            .Where(i => words.All(w => i.Text.Contains(w, StringComparison.Ordinal)))
+            .OrderByDescending(i => words.Length > 0 && i.Result.Title.StartsWith(words[0], StringComparison.CurrentCultureIgnoreCase))
+            .ThenByDescending(i => words.All(w => i.Result.Title.Contains(w, StringComparison.CurrentCultureIgnoreCase)));
+        foreach ((SearchResult result, _) in matches.Take(9))
+        {
+            Results.Add(result);
+        }
+
+        Selected = Results.FirstOrDefault();
+    }
+}

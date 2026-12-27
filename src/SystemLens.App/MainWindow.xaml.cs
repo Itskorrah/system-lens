@@ -1,0 +1,120 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using SystemLens.App.ViewModels;
+
+namespace SystemLens.App;
+
+public partial class MainWindow : Window
+{
+    private const int UseImmersiveDarkMode = 20;
+    private const int CaptionColor = 35;
+    private bool _dark;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        SourceInitialized += (_, _) => ApplyCaption(_dark);
+        StateChanged += (_, _) => UpdateInView();
+        IsVisibleChanged += (_, _) => UpdateInView();
+        SizeChanged += (_, _) => PlaceExplain();
+        DataContextChanged += (_, e) => ((ShellViewModel)e.NewValue).PropertyChanged += OnShellChanged;
+    }
+
+    /// <summary>Colours the native title bar to match, which keeps Windows' own snap layouts and window menu.</summary>
+    public void ApplyCaption(bool dark)
+    {
+        _dark = dark;
+        nint handle = new WindowInteropHelper(this).Handle;
+        if (handle == 0)
+        {
+            return;
+        }
+
+        int mode = dark ? 1 : 0;
+        _ = DwmSetWindowAttribute(handle, UseImmersiveDarkMode, ref mode, sizeof(int));
+        if (TryFindResource("Window") is SolidColorBrush { Color: var c })
+        {
+            int color = c.R | (c.G << 8) | (c.B << 16);
+            _ = DwmSetWindowAttribute(handle, CaptionColor, ref color, sizeof(int)); // Windows 10 ignores this.
+        }
+    }
+
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        base.OnPreviewKeyDown(e);
+        if (DataContext is not ShellViewModel shell)
+        {
+            return;
+        }
+
+        if (e.Key == Key.Escape)
+        {
+            // Escape closes the topmost layer. It never stops a change that is already running.
+            if (shell.Search.IsOpen)
+            {
+                shell.Search.Close();
+            }
+            else if (shell.Dialog is { Phase: not PlanPhase.Running } dialog)
+            {
+                dialog.Cancel();
+            }
+            else if (shell.Dialog is null && shell.Explain.IsOpen)
+            {
+                shell.Explain.Close();
+            }
+            else
+            {
+                return;
+            }
+
+            e.Handled = true;
+        }
+        else if (shell.Dialog is null && Keyboard.Modifiers == ModifierKeys.Control && e.Key is >= Key.D1 and <= Key.D9 && e.Key - Key.D1 < shell.Pages.Count)
+        {
+            shell.SelectedPage = shell.Pages[e.Key - Key.D1];
+            e.Handled = true;
+        }
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (DataContext is ShellViewModel { Dialog.Phase: PlanPhase.Running } shell)
+        {
+            e.Cancel = true;
+            shell.Notice = "A change is still running. Stop it or let it finish before closing.";
+        }
+    }
+
+    /// <summary>In a narrow window the explanation covers part of the page instead of squeezing it.</summary>
+    internal void PlaceExplain()
+    {
+        bool narrow = Root.ActualWidth < 1060;
+        System.Windows.Controls.Grid.SetColumn(ExplainHost, narrow ? 1 : 2);
+        ExplainHost.HorizontalAlignment = narrow ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
+    }
+
+    private void UpdateInView()
+    {
+        if (DataContext is ShellViewModel shell)
+        {
+            shell.SetInView(IsVisible && WindowState != WindowState.Minimized);
+        }
+    }
+
+    /// <summary>The page behind an open layer must not take keyboard input.</summary>
+    private void OnShellChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ShellViewModel.Dialog))
+        {
+            Shell.IsEnabled = ((ShellViewModel)sender!).Dialog is null;
+        }
+    }
+
+    [LibraryImport("dwmapi")]
+    private static partial int DwmSetWindowAttribute(nint window, int attribute, ref int value, int size);
+}

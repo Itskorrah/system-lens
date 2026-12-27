@@ -1,0 +1,151 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using SystemLens.App.Services;
+using SystemLens.App.ViewModels;
+
+namespace SystemLens.App.Views;
+
+/// <summary>
+/// Draws each screen to a PNG for design review and documentation. Only the --capture argument starts it.
+/// The window is placed off screen, so what is captured never includes anything else on the desktop.
+/// </summary>
+internal static class Capture
+{
+    public static async Task RunAsync(MainWindow window, ShellViewModel shell, AppServices services, string folder)
+    {
+        Directory.CreateDirectory(folder);
+        window.ShowInTaskbar = false;
+        window.ShowActivated = false;
+        window.WindowStartupLocation = WindowStartupLocation.Manual;
+        window.Left = -4000;
+        window.Show();
+        if (!services.IsDemo)
+        {
+            services.Monitor.Start();
+        }
+
+        await shell.State.RefreshAsync();
+        await Task.Delay(services.IsDemo ? 200 : 6000);
+
+        StorageViewModel storage = shell.Storage;
+        string root = services.IsDemo ? @"C:\" : Path.GetDirectoryName(Environment.ProcessPath)!;
+        async Task Shoot(string name, double width, double height, double scale = 1)
+        {
+            await Settle(window);
+            Save(window.Root, Path.Combine(folder, name + ".png"), width, height, scale);
+        }
+
+        foreach (ThemeChoice theme in new[] { ThemeChoice.Light, ThemeChoice.Dark })
+        {
+            string suffix = theme == ThemeChoice.Light ? "-light" : "-dark";
+            ((App)Application.Current).ApplyTheme(theme);
+            foreach (PageViewModel page in shell.Pages.Append(shell.Settings))
+            {
+                shell.SelectedPage = page;
+                await Task.Delay(120);
+                await Shoot(page.Id + suffix, 1280, 820);
+            }
+
+            if (storage.Phase == StoragePhase.Choose)
+            {
+                await storage.StartScanAsync(root);
+            }
+
+            shell.SelectedPage = storage;
+            foreach (StorageTab tab in Enum.GetValues<StorageTab>())
+            {
+                storage.Tab = tab;
+                if (tab == StorageTab.Duplicates && storage.Duplicates.Count == 0)
+                {
+                    await storage.FindDuplicatesAsync();
+                }
+
+                while (storage.IsMeasuringCleanup)
+                {
+                    await Task.Delay(50);
+                }
+
+                await Shoot("storage-" + tab.ToString().ToLowerInvariant() + suffix, 1280, 820);
+            }
+
+            storage.Tab = StorageTab.Map;
+            shell.SelectedPage = shell.Pages[0];
+            shell.Explain.Open("memory");
+            await Shoot("explain" + suffix, 1280, 820);
+            if (shell.Pages[0] is OverviewViewModel { Findings: [var first, ..] })
+            {
+                first.IsOpen = true;
+                await Shoot("finding" + suffix, 1280, 820);
+                first.IsOpen = false;
+            }
+
+            shell.Explain.Close();
+            shell.Search.Open();
+            shell.Search.Query = "mem";
+            await Shoot("search" + suffix, 1280, 820);
+            shell.Search.Close();
+            foreach (HistoryTab tab in Enum.GetValues<HistoryTab>())
+            {
+                var history = shell.Pages.OfType<HistoryViewModel>().Single();
+                shell.SelectedPage = history;
+                history.Tab = tab;
+                await Shoot("history-" + tab.ToString().ToLowerInvariant() + suffix, 1280, 820);
+            }
+
+            if (services.IsDemo)
+            {
+                shell.SelectedPage = storage;
+                storage.Tab = StorageTab.Cleanup;
+                foreach (CleanupRow row in storage.CleanupRows.Where(r => r.CanRecycle))
+                {
+                    row.IsSelected = true;
+                }
+
+                await storage.ReviewCleanupAsync();
+                await Shoot("review" + suffix, 1280, 820);
+                shell.Dialog!.Cancel();
+                storage.Tab = StorageTab.Map;
+            }
+        }
+
+        ((App)Application.Current).ApplyTheme(ThemeChoice.Light);
+        foreach ((string label, double width, double height, double scale) in new[] { ("small", 820.0, 560.0, 1.0), ("large", 1900.0, 1000.0, 1.0), ("highdpi", 1100.0, 720.0, 2.0) })
+        {
+            foreach (PageViewModel page in shell.Pages)
+            {
+                shell.SelectedPage = page;
+                await Shoot(label + "-" + page.Id, width, height, scale);
+            }
+        }
+    }
+
+    private static async Task Settle(Window window)
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        }
+    }
+
+    private static void Save(FrameworkElement element, string path, double width, double height, double scale)
+    {
+        element.Width = width;
+        element.Height = height;
+        Window.GetWindow(element)!.SizeToContent = SizeToContent.WidthAndHeight;
+        element.UpdateLayout();
+        ((MainWindow)Window.GetWindow(element)!).PlaceExplain();
+        element.UpdateLayout();
+        element.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        var bitmap = new RenderTargetBitmap((int)(width * scale), (int)(height * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+        bitmap.Render(element);
+        element.Width = double.NaN;
+        element.Height = double.NaN;
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using FileStream file = File.Create(path);
+        encoder.Save(file);
+    }
+}

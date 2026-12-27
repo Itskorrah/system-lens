@@ -1,0 +1,28 @@
+<Application x:Class="SystemLens.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:SystemLens.App.ViewModels"
+             xmlns:v="clr-namespace:SystemLens.App.Views"
+             ShutdownMode="OnMainWindowClose">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Theme/Light.xaml" />
+        <ResourceDictionary Source="Theme/Styles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <BooleanToVisibilityConverter x:Key="Visible" />
+      <v:Hidden x:Key="Hidden" />
+      <v:NotEmpty x:Key="NotEmpty" />
+      <v:Matches x:Key="Matches" />
+      <v:BrushFromKey x:Key="BrushFromKey" />
+      <DataTemplate DataType="{x:Type vm:OverviewViewModel}"><v:OverviewPage /></DataTemplate>
+      <DataTemplate DataType="{x:Type vm:ActivityViewModel}"><v:ActivityPage /></DataTemplate>
+      <DataTemplate DataType="{x:Type vm:StorageViewModel}"><v:StoragePage /></DataTemplate>
+      <DataTemplate DataType="{x:Type vm:StartupViewModel}"><v:StartupPage /></DataTemplate>
+      <DataTemplate DataType="{x:Type vm:AppsViewModel}"><v:AppsPage /></DataTemplate>
+      <DataTemplate DataType="{x:Type vm:MachineViewModel}"><v:MachinePage /></DataTemplate>
+      <DataTemplate DataType="{x:Type vm:HistoryViewModel}"><v:HistoryPage /></DataTemplate>
+      <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><v:SettingsPage /></DataTemplate>
+    </ResourceDictionary>
+  </Application.Resources>
+</Application>
