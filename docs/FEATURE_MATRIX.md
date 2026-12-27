@@ -37,11 +37,13 @@ What each word means:
 | Installing new apps | Partly verified | CI finds and installs one small tool for real and reads its version back. Large installers, ones that ask for approval and ones that need other packages have not been tried. Not run on a personal PC by the developers. |
 | Saving a list of apps | Verified | Real WinGet catalogue on one PC, read-only. `winget export` found the same apps. Apps that WinGet does not know are shown with the reason. |
 | Installing the apps of a list | Partly verified | CI saves a list, opens it, installs one small missing tool for real, and has WinGet import and export the same format. Comparing 40 apps took 6 seconds on one PC. A long list of large apps has not been installed. |
-| Uninstalling apps | Planned | Opens Windows Settings. |
+| Listing preinstalled apps, with what each does and why others are left out | Verified | Read on one real PC, read-only, in 0.6 seconds for 130 packages. The list knows 83 apps and offers 30 of them. Each Store page was checked in December 2026. |
+| Removing preinstalled apps and putting them back | Verified in CI | Real apps on a temporary Windows 11 machine, including an app of which Windows kept no copy. Windows adding an app again by itself, and opening the Microsoft Store, have not been tried. Not run on a personal PC by the developers. |
+| Uninstalling other apps | Planned | Opens Windows Settings. |
 | Crash and shutdown history | Verified | Last 30 days of the Windows event log. |
 | Free space over time | Verified | One reading for each day the app is opened. |
-| Explanations | Verified | 37 topics, checked for sources and valid links between topics. |
+| Explanations | Verified | 38 topics, checked for sources and valid links between topics. |
 | Light and dark themes, scaling, keyboard | Partly verified | Contrast, names and table keys are tested. A screen reader has not been tried. |
-| Debloating, Windows settings, gaming, profiles | Planned | See the [roadmap](ROADMAP.md). |
+| Windows settings, gaming, profiles | Planned | See the [roadmap](ROADMAP.md). |
 
 Supported systems: 64-bit Windows 11, and Windows 10 version 2004 or later. Development and checks so far used Windows 11. Windows 10 and Arm are untested.

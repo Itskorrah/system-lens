@@ -108,8 +108,7 @@ public sealed class StorePackages : IStorePackages
                     : StorePackageKind.App,
                 NeededBy = [.. dependents[id.FamilyName].Order(StringComparer.CurrentCultureIgnoreCase)],
                 Problem = package.IsDevelopmentMode ? "A developer set it up on this PC from a folder, so it could not be put back."
-                    : !package.Status.VerifyIsOK() ? "Windows is updating it or reports a problem with it. Try again later."
-                    : null,
+                    : ProblemOf(package.Status),
             };
         }
         catch (Exception ex) when (IsUnreadable(ex))
@@ -117,6 +116,16 @@ public sealed class StorePackages : IStorePackages
             return described with { Problem = "Windows could not say what state it is in." };
         }
     }
+
+    /// <summary>
+    /// Looks at the named states only. On a new PC, VerifyIsOK also says no for nearly every app without giving a reason,
+    /// although those apps can be removed and put back.
+    /// </summary>
+    private static string? ProblemOf(PackageStatus status) =>
+        status.DeploymentInProgress || status.Servicing || status.IsPartiallyStaged ? "Windows is installing or updating it. Try again later."
+        : status.Modified || status.Tampered || status.NeedsRemediation || status.DependencyIssue || status.LicenseIssue || status.Disabled
+            || status.NotAvailable || status.PackageOffline || status.DataOffline ? "Windows reports a problem with it, so it might not come back."
+        : null;
 
     private static string Text(PackageVersion v) => $"{v.Major}.{v.Minor}.{v.Build}.{v.Revision}";
 

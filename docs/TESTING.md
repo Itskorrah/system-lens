@@ -14,12 +14,14 @@ The repository tests need Git, version 2.45 or later, on the `PATH`. They make t
 
 ## Tests that change a real system
 
-Some behaviour can only be proven by doing it: moving a file to the real Recycle Bin and back, meeting a locked file, and switching a real registry value. Those tests use `[DisposableMachineFact]`. They are skipped unless `SYSTEMLENS_DISPOSABLE_MACHINE=1` is set, and the CI workflow sets it on GitHub's temporary machines.
+Some behaviour can only be proven by doing it: moving a file to the real Recycle Bin and back, meeting a locked file, switching a real registry value, and removing a real app. Those tests use `[DisposableMachineFact]`. They are skipped unless `SYSTEMLENS_DISPOSABLE_MACHINE=1` is set, and the CI workflow sets it on GitHub's temporary machines.
+
+Most of them run on Windows Server, which comes with almost no apps. The tests that remove preinstalled apps and put them back also run on a Windows 11 machine with an Arm processor.
 
 Do not set that variable on a PC you care about.
 
 ## What tests do not cover
 
-- Windows on Arm, Windows 10, laptops with batteries, several graphics cards, and drives that report problems. The code handles them, but nobody has checked it on real hardware.
+- Windows on Arm beyond the removal of apps, Windows 10, laptops with batteries, several graphics cards, and drives that report problems. The code handles them, but nobody has checked it on real hardware.
 - A real screen reader. Tests check names and roles only.
 - Full disks and power loss during a change. The journal is designed for the second, and tests imitate it by reopening the database.

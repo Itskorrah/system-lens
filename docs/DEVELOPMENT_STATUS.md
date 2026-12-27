@@ -2,7 +2,7 @@
 
 For whoever picks this up next. Update it when you stop.
 
-**Version:** 0.1.0-alpha.6, with Git repositories and package caches. Nothing is half finished.
+**Version:** 0.1.0-alpha.7, which removes preinstalled apps and puts them back. Nothing is half finished.
 
 ## Done
 
@@ -12,13 +12,12 @@ The app, action pipeline, storage tools, findings, explanations, history, demo, 
 
 Do these one at a time and in this order. A feature is finished when it is merged with green checks, this file is up to date, and a small alpha release is out. The [roadmap](ROADMAP.md) says more about each.
 
-1. Debloating: remove unwanted preinstalled apps, with explanations and a way to get them back.
-2. Windows settings: taskbar, File Explorer, privacy, notifications and power, with undo.
-3. "What changed?": a timeline that links new apps, updates and settings to slowdowns or crashes.
-4. Gaming: frame rates, stutter and what limits performance, measured before and after.
-5. Profiles: gaming, work, battery and quiet modes that switch back cleanly.
-6. Networking and maintenance: connection troubleshooting, drivers and system file checks.
-7. Version 1.0: fix what testers find, and add a signed installer if a certificate is paid for.
+1. Windows settings: taskbar, File Explorer, privacy, notifications and power, with undo.
+2. "What changed?": a timeline that links new apps, updates and settings to slowdowns or crashes.
+3. Gaming: frame rates, stutter and what limits performance, measured before and after.
+4. Profiles: gaming, work, battery and quiet modes that switch back cleanly.
+5. Networking and maintenance: connection troubleshooting, drivers and system file checks.
+6. Version 1.0: fix what testers find, and add a signed installer if a certificate is paid for.
 
 ## Good to know
 
@@ -34,7 +33,11 @@ Do these one at a time and in this order. A feature is finished when it is merge
 - `SystemLens.Bench -- --lists [file]` makes a list of the real PC in memory, compares it and prints counts only.
 - Repositories are read without Git, as [ADR 6](adr/0006-read-git-repositories-as-files.md) explains. Reach every file through `PlainFiles`, and return an unknown `Tally` with a reason where something cannot be read. Git 3.0 plans to use "reftable" for new repositories, which is unknown today, so reading it will become useful.
 - After changing the reader, run its tests with a few values of `SYSTEMLENS_TEST_SEED`. `SystemLens.Bench -- --repositories [folder]` reads the real repositories and caches of a PC and prints counts only.
+- `preinstalled-apps.json` decides which apps may be removed. [ADR 7](adr/0007-remove-apps-for-one-user.md) gives the rule for adding one. Check its Store page first, because Microsoft withdraws apps. `SystemLens.Bench -- --preinstalled` reads the real packages of a PC and prints counts only.
+- `PackageStatus.VerifyIsOK` says no for nearly every app on a new Windows 11, without a reason. `StorePackages` looks at the named states instead.
+- Asking every package what it depends on takes about 0.3 seconds for 130 packages. `IStorePackages.Installed` avoids it, so use that where only the version matters.
+- GitHub's `windows-latest` is Windows Server and comes with almost no apps. The `windows-11-arm` machine has the usual ones, so the CI job for removing apps runs there.
 - `MoveStep` covers both moving and renaming. `MoveStepHandler` moves within a drive, and `DriveCopy` does the copy, compare and remove for another one. Tests on a PC with one drive pass `isOtherDrive` to take that path.
 - `DriveCopy` flushes every file before its original may go. That costs about 3 milliseconds a file and is why many small files are slow.
-- A new kind of step makes history unreadable for older versions, as "move" did for alpha.3. Say so in the release notes.
+- A new kind of step makes history unreadable for older versions, as "move" did for alpha.3 and "remove-app" for alpha.6. Say so in the release notes.
 - Reading a Recycle Bin item back means moving its `$R` file and deleting the matching `$I` file.
