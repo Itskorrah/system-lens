@@ -223,6 +223,24 @@ public sealed class MoveTests : FixtureFolder
     }
 
     [Fact]
+    public void A_short_name_does_not_hide_a_protected_folder()
+    {
+        string secret = Path.GetDirectoryName(Write(@"A long protected folder\x", 1))!;
+        string from = Write("a", 1);
+        string real = SystemLens.Windows.Native.Kernel32.RealPath(secret);
+        Assert.EndsWith("A long protected folder", real);
+        string shortName = Path.Combine(Root, "ALONGP~1");
+        if (!Directory.Exists(shortName))
+        {
+            return; // Short names are switched off on this drive.
+        }
+
+        var handler = new MoveStepHandler(new PathGuard([real], []), () => [], (_, _) => false);
+        Assert.Contains("belongs to Windows", handler.Refuse(Step(handler, from, Path.Combine(shortName, "a"), false)));
+        Assert.Null(handler.Refuse(Step(handler, from, Path.Combine(Root, "b"), false)));
+    }
+
+    [Fact]
     public void Real_guard_protects_app_data_and_reads_real_app_folders()
     {
         PathGuard guard = MoveStepHandler.CreateGuard();

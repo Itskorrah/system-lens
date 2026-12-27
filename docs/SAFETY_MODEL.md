@@ -37,6 +37,7 @@ SystemLens reads names, sizes and states. It opens files in three cases: when yo
 - Undo from the Recycle Bin works until the bin is emptied, by you or by Windows.
 - Files in a synced folder are also removed from your other devices.
 - If the PC loses power during a move to another drive, a folder or file named "SystemLens unfinished copy" can stay behind there. The original is then still complete, and SystemLens does not delete the leftover by itself.
+- A move to another drive copies files with their alternate streams, but not alternate streams attached to a folder itself. Those are very rare.
 - An app that does not tell Windows where it is installed cannot be recognised, so moving its folder is not refused.
 - Between the last check and the move there is a very short time in which another program could swap the target. The move uses the reviewed path, not a locked file.
 - Software running as the same user can edit the history database. SystemLens does not defend against that. When restoring, it still checks paths and refuses to overwrite.

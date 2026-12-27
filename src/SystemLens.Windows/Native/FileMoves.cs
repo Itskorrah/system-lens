@@ -42,6 +42,9 @@ internal static partial class Kernel32
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetDiskFreeSpace(string root, out uint sectorsPerCluster, out uint bytesPerSector, out uint freeClusters, out uint totalClusters);
 
+    [LibraryImport("kernel32", EntryPoint = "GetFinalPathNameByHandleW", SetLastError = true)]
+    private static unsafe partial uint GetFinalPathName(SafeFileHandle file, char* path, uint length, uint flags);
+
     [LibraryImport("kernel32", EntryPoint = "GetDriveTypeW", StringMarshalling = StringMarshalling.Utf16)]
     private static partial uint GetDriveType(string root);
 
@@ -90,6 +93,20 @@ internal static partial class Kernel32
     {
         char* name = stackalloc char[64];
         return GetVolumeInformation(VolumeOf(path), null, 0, null, null, null, name, 64) ? new string(name) : throw Failure(Marshal.GetLastPInvokeError());
+    }
+
+    /// <summary>Where a folder really is, with its long names and without links or stand-in drive letters.</summary>
+    public static unsafe string RealPath(string folder)
+    {
+        const int length = 32_768;
+        using SafeFileHandle handle = CreateFile(LongPath(folder), 0, ShareAll, 0, OpenExisting, BackupSemantics, 0);
+        char[] text = new char[length];
+        fixed (char* path = text)
+        {
+            uint written = handle.IsInvalid ? 0 : GetFinalPathName(handle, path, length, 0);
+            string real = written is > 0 and < length ? new string(path, 0, (int)written) : throw Failure(Marshal.GetLastPInvokeError());
+            return real.StartsWith(@"\\?\UNC\", StringComparison.Ordinal) ? @"\\" + real[8..] : real.StartsWith(@"\\?\", StringComparison.Ordinal) ? real[4..] : real;
+        }
     }
 
     /// <summary>What this user may still write, which a quota can make smaller than the free space.</summary>

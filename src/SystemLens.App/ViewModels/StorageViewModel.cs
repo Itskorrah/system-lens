@@ -241,6 +241,11 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
 
         MoveRequest[] items = [.. Selection.Select(s => new MoveRequest(s.Path, s.IsFolder, s.Bytes))];
         await LoadVolumesAsync(); // Free space may have changed since the scan.
+        if (Shell.HasLayer)
+        {
+            return;
+        }
+
         string source = Path.GetPathRoot(items[0].Path)!;
         Shell.Prompt = new PlacePromptViewModel(
             items.Length == 1 ? "Move " + Path.GetFileName(items[0].Path) : $"Move {Format.Count(items.Length)} items",
