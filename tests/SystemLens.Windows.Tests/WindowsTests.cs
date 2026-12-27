@@ -237,6 +237,17 @@ public sealed class RecycleTests : FixtureFolder
         Assert.True(File.Exists(file));
     }
 
+    [Fact]
+    public void Undo_refuses_when_the_item_at_the_old_place_is_a_different_one()
+    {
+        string file = Write("other", 5);
+        RecycleStep step = Step(file);
+        File.WriteAllText(file, "written since");
+        string data = System.Text.Json.JsonSerializer.Serialize(new RecycleStepHandler.RestoreInfo(file, @"C:\$Recycle.Bin\S-1-5-0\$Rgone"));
+        Assert.Throws<IOException>(() => _handler.Restore(step, data));
+        Assert.Equal("written since", File.ReadAllText(file));
+    }
+
     [Theory]
     [InlineData(0x80270027, "using")]
     [InlineData(0x80270021, "not allow")]
@@ -313,8 +324,27 @@ public sealed class RecycleTests : FixtureFolder
 
             _handler.Restore(step, data);
             Assert.Equal(step.Before, RecycleStepHandler.Observe(path));
-            Assert.Throws<IOException>(() => _handler.Restore(step, data));
+
+            // A second undo finds the item already back and changes nothing.
+            _handler.Restore(step, data);
+            Assert.Equal(step.Before, RecycleStepHandler.Observe(path));
         }
+    }
+
+    [DisposableMachineFact]
+    public void Undo_never_replaces_something_new_at_the_old_place()
+    {
+        string file = Write("report", 10);
+        RecycleStep step = Step(file);
+        string data = _handler.Execute(step, Silent, default).RestoreData!;
+        File.WriteAllText(file, "written since");
+        Assert.Throws<IOException>(() => _handler.Restore(step, data));
+        Assert.Equal("written since", File.ReadAllText(file));
+
+        // The recycled item is still there, so undo works once the place is free.
+        File.Delete(file);
+        _handler.Restore(step, data);
+        Assert.Equal(step.Before, RecycleStepHandler.Observe(file));
     }
 
     [DisposableMachineFact]

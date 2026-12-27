@@ -17,6 +17,7 @@ The app, action pipeline, storage tools, findings, explanations, history, demo, 
 ## Good to know
 
 - `--demo` and `--capture` are the quickest way to see a change. Never commit a capture made without `--demo`.
+- Tests marked `DisposableMachineFact` are skipped on your PC, so a local pass says nothing about them. After changing a step handler, read the CI result before you build on it.
 - WPF allows one `Application` per process, so app tests share one interface thread. See `Ui.cs`.
 - A stock WPF `ListBox` or `TextBox` template brings its own disabled colours and padding. The theme replaces them.
 - `StartupApproved` values are 12 bytes. The lowest bit of the first byte means "off". Undo writes back the exact earlier bytes.
