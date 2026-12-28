@@ -4,6 +4,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.0-alpha.10] - 2026-12-28
+
+### Added
+
+- Gaming, a new page. It records a game or any other app that you choose: average frame rate, the slowest 1% of frames, frame times over time and stutter. Only time with the app in front counts.
+- What probably limited the game: the graphics card, the processor, memory, a frame rate limit or the display. It shows the evidence, how sure it is, what it does not prove and how to check it yourself. If the data does not show it, it says so.
+- Comparing two sessions of the same app. A difference that is not larger than the normal variation between runs is called "No real difference". Drivers, updates and settings that changed in between are listed, but not as the reason.
+- Settings can erase the recorded sessions, which stay on your PC.
+- Five explanations: frame rate, the slowest frames, stutter, what limits performance, and how frames are recorded.
+
+Windows shows frames only to administrators and members of its group Performance Log Users. SystemLens does not ask for these rights. Without them a session still shows how busy the processor, graphics card and memory were, and frame rates are shown as missing.
+
 ## [0.1.0-alpha.9] - 2026-12-28
 
 ### Added

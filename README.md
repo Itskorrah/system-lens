@@ -23,6 +23,7 @@ It runs entirely on your PC. There is no account and no telemetry. It uses the i
 - **Windows settings.** Settings of the taskbar, File Explorer, privacy, notifications and power, each with what it does, how it is set now and what Windows uses by default. You change the ones you choose for your account only, and undo brings back exactly what was there. There is no "recommended" set. What an employer or school manages is left alone.
 - **This PC.** The hardware as Windows reports it.
 - **What changed?** One timeline of apps, updates, drivers, startup entries and settings that changed, beside crashes, unexpected shutdowns and slow periods. For a problem it shows what happened shortly before, how well that fits and how to check it yourself. It says "before", not "because", and names what cannot be known.
+- **Gaming.** Records a game or any other app from the outside: average frame rate, the slowest 1% of frames, frame times and stutter. It says what probably limited the game, why it thinks so and how to check it. It compares two sessions and calls a difference an improvement only if it is larger than runs normally differ by. Nothing is loaded into the game. Frame rates need administrator rights or the Windows group Performance Log Users.
 - **History.** Every change SystemLens made, with undo. Also crashes from the Windows event log, and free space over time.
 
 Any term with a dotted underline opens an explanation that uses the readings from your own PC.

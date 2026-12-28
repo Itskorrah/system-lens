@@ -2,7 +2,9 @@
 
 For whoever picks this up next. Update it when you stop.
 
-**Version:** 0.1.0-alpha.9, which shows what changed before a problem. Nothing is half finished.
+**Version:** 0.1.0-alpha.10, which records gaming sessions and compares them. Nothing is half finished.
+
+**Waiting for a person:** no real game has been recorded yet. Record one with Direct3D 11 or 12 and one with Vulkan, and compare the average with the game's own counter. Look for frames shown as missing, a rate that is exactly half or double, and a limit that does not fit.
 
 ## Done
 
@@ -12,10 +14,9 @@ The app, action pipeline, storage tools, findings, explanations, history, demo, 
 
 Do these one at a time and in this order. A feature is finished when it is merged with green checks, this file is up to date, and a small alpha release is out. The [roadmap](ROADMAP.md) says more about each.
 
-1. Gaming: frame rates, stutter and what limits performance, measured before and after.
-2. Profiles: gaming, work, battery and quiet modes that switch back cleanly.
-3. Networking and maintenance: connection troubleshooting, drivers and system file checks.
-4. Version 1.0: fix what testers find, and add a signed installer if a certificate is paid for.
+1. Profiles: gaming, work, battery and quiet modes that switch back cleanly.
+2. Networking and maintenance: connection troubleshooting, drivers and system file checks.
+3. Version 1.0: fix what testers find, and add a signed installer if a certificate is paid for.
 
 ## Good to know
 
@@ -44,8 +45,12 @@ Do these one at a time and in this order. A feature is finished when it is merge
 - "What changed?" reads the sources named in [ADR 9](adr/0009-what-changed-from-what-windows-records.md). `SystemLens.Bench -- --changes` reads the real records of a PC, looks twice and prints counts only. The second look must notice nothing. Run it after touching a reader, because the demo hides faults there.
 - Never write "caused by" on that page. `HappenedBefore` decides how well a change fits, and `Standout` when the headline may name one.
 - Kernel-General event 1 with reason 2 is the hardware clock after sleep, not a change by a person or program. There are dozens a month.
-- The tables `seen` and `noticed` came without a new database version, so that older versions can still open the file. Try the previous release against the new file whenever a table is added.
-- `--capture <folder> light` or `dark` draws one theme, so two processes can draw at the same time.
+- The tables `seen`, `noticed` and `session` came without a new database version, so that older versions can still open the file. Try the previous release against the new file whenever a table is added.
+- `--capture <folder>` takes `light`, `dark`, `small`, `large` or `highdpi` and then draws only that part, so several processes can draw at the same time.
+- Frames come from the providers named in [ADR 10](adr/0010-frame-rates-from-windows-event-tracing.md). `SystemLens.Bench -- --frames` listens on a real PC and prints counts and costs, without names. Run it after touching `FrameTrace`, because the demo hides faults there.
+- Turning on a provider takes effect a moment later, so the first frames of a program can be missed. Tests wait until frames arrive and count from there.
+- The numbers that decide what limited a game are constants in `LimitReport`, and those for a fair comparison are in `SessionComparison`. Both work on kept sessions, so a change also applies to old ones.
+- The storage scanner runs its threads below normal priority. On a machine where every core is busy, a tiny scan can take many seconds. Do not give a test a short time limit for it.
 - `MoveStep` covers both moving and renaming. `MoveStepHandler` moves within a drive, and `DriveCopy` does the copy, compare and remove for another one. Tests on a PC with one drive pass `isOtherDrive` to take that path.
 - `DriveCopy` flushes every file before its original may go. That costs about 3 milliseconds a file and is why many small files are slow.
 - A new kind of step makes history unreadable for older versions, as "move" did for alpha.3 "remove-app" for alpha.6 and "setting" for alpha.7. Say so in the release notes.

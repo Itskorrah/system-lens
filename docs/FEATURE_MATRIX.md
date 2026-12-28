@@ -46,9 +46,12 @@ What each word means:
 | What changed? Timeline of apps, updates, drivers, startup entries and settings | Verified | Read on one real PC, read-only, in 0.5 seconds. The counts agreed with the event logs. Two looks in a row noticed nothing. Reading Windows Installer entries is also tested in CI with written entries. Apps with a setup program of their own show only the date of their latest change. |
 | What happened before a problem | Partly verified | Tested with made-up records, including entries with only a date, a changed clock and daylight saving. On the one real PC nothing stood out. It shows the order in time, not the cause. |
 | Slow periods | Partly verified | Processor, memory and disk against this PC's own usual values, only while SystemLens was open. Tested with made-up series. A short measurement on one real PC stayed quiet, also during a full build. No real slowdown has been caught yet. |
+| Gaming: recording frame rate, slowest 1%, frame times and stutter | Partly verified | Real event tracing was tested with a small Direct3D 11 program in CI and on one PC, there also at 500 frames a second. **No real game has been recorded yet.** Direct3D 9 and 12, Vulkan, OpenGL and frame generation have not been tried. Frame rates need administrator rights or the group Performance Log Users. Without them they are shown as missing. |
+| Gaming: what limited it | Partly verified | Tested with made-up series: steady, uneven, a pause, alt-tab, a frame rate limit, variable refresh rate, frame generation and several windows. The limits have not been checked against a real game or a real graphics card under load. |
+| Gaming: comparing two sessions | Partly verified | Tested with made-up sessions. A difference within the normal variation is never called better or worse. |
 | Free space over time | Verified | One reading for each day the app is opened. |
-| Explanations | Verified | 40 topics, checked for sources and valid links between topics. |
+| Explanations | Verified | 45 topics, checked for sources and valid links between topics. |
 | Light and dark themes, scaling, keyboard | Partly verified | Contrast, names and table keys are tested. A screen reader has not been tried. |
-| Gaming, profiles | Planned | See the [roadmap](ROADMAP.md). |
+| Profiles | Planned | See the [roadmap](ROADMAP.md). |
 
 Supported systems: 64-bit Windows 11, and Windows 10 version 2004 or later. Development and checks so far used Windows 11. Windows 10 and Arm are untested.
