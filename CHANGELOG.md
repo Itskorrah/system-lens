@@ -4,6 +4,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.0-alpha.13] - 2026-12-28
+
+### Added
+
+- Connection, a new page. It follows the way from this PC to the router, name lookup and the internet, and says where it stops or slows down, with what was seen, how sure that is and how to check it. If everything works, it says so.
+- The connection test starts only with the button. The page first lists who is contacted and what each gets to see. If the connection changed in the meantime, nothing is sent until you have seen the new list.
+- Maintenance, a new page. Drivers shows devices that report a problem, and the version, maker and date of each driver. It leads to Windows Update and the maker. An old date alone is never called a problem.
+- System files, on the same page, explains how Windows checks and repairs its own files, what that takes and changes, and what speaks for or against it on this PC. SystemLens does not run it.
+- A finding on Overview for connected devices that Windows reports as not working.
+- Six explanations: the way to the internet, name lookup, response times, proxies and VPNs, drivers, and system files.
+
+SystemLens still changes nothing about networks, drivers or system files, because that needs administrator rights.
+
 ## [0.1.0-alpha.12] - 2026-12-28
 
 ### Fixed

@@ -49,10 +49,10 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with: { global-json-file: global.json }
-      - name: Remove and put back real apps, change and undo real settings, switch every profile on and off, read what changed, record frames
+      - name: Remove and put back real apps, change and undo real settings, switch every profile on and off, read what changed, record frames, test a connection, read devices
         env:
           SYSTEMLENS_DISPOSABLE_MACHINE: 1
-        run: dotnet test --project tests/SystemLens.Windows.Tests -c Release --filter-class SystemLens.Windows.Tests.StorePackagesTests SystemLens.Windows.Tests.SettingsTests SystemLens.Windows.Tests.ProfileTests SystemLens.Windows.Tests.ChangeReaderTests SystemLens.Windows.Tests.FrameTraceTests --report-xunit-trx --results-directory results
+        run: dotnet test --project tests/SystemLens.Windows.Tests -c Release --filter-class SystemLens.Windows.Tests.StorePackagesTests SystemLens.Windows.Tests.SettingsTests SystemLens.Windows.Tests.ProfileTests SystemLens.Windows.Tests.ChangeReaderTests SystemLens.Windows.Tests.FrameTraceTests SystemLens.Windows.Tests.ConnectionProbeTests --report-xunit-trx --results-directory results
       - name: Show results on the run page
         if: always()
         shell: pwsh

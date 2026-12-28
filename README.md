@@ -2,7 +2,7 @@
 
 SystemLens shows you what your Windows PC is doing, explains it in plain language, and lets you change things with a preview first and an undo after.
 
-It runs entirely on your PC. There is no account and no telemetry. It uses the internet only when you look for apps or updates, use an app list, or install something.
+It runs entirely on your PC. There is no account and no telemetry. It uses the internet only when you look for apps or updates, use an app list, install something, or test your connection.
 
 > **Status: early alpha.** It works and is tested, but it is new software that can move your files. Read [what is verified and what is not](docs/FEATURE_MATRIX.md) before you rely on it. The builds are not digitally signed.
 
@@ -12,7 +12,7 @@ It runs entirely on your PC. There is no account and no telemetry. It uses the i
 
 ## What it does today
 
-- **Overview.** Runs 11 checks on real evidence, such as crashes, drive health, memory pressure and a display running below its best refresh rate. Each finding shows what was seen, how sure it is, and how to check it yourself. There is no health score.
+- **Overview.** Runs 12 checks on real evidence, such as crashes, drive health, memory pressure and a display running below its best refresh rate. Each finding shows what was seen, how sure it is, and how to check it yourself. There is no health score.
 - **Activity.** Processor, memory, disk, graphics and network, live and for the last 24 hours. Processes are grouped by app.
 - **Storage.** Scans a drive and shows it as a map and a table. Counts hard links once, separates online-only files, finds the largest files, and finds duplicates by comparing full content. You can rename items or move them to another folder or drive. Names and free space are checked first, and nothing is ever replaced.
 - **For developers.** Shows which Git repositories hold work that exists only on this PC, what `node_modules`, build output and Python environments cost, and which projects use the npm, pip, NuGet and similar caches. Repositories are only read, and Git is never started.
@@ -25,6 +25,8 @@ It runs entirely on your PC. There is no account and no telemetry. It uses the i
 - **What changed?** One timeline of apps, updates, drivers, startup entries and settings that changed, beside crashes, unexpected shutdowns and slow periods. For a problem it shows what happened shortly before, how well that fits and how to check it yourself. It says "before", not "because", and names what cannot be known.
 - **Gaming.** Records a game or any other app from the outside: average frame rate, the slowest 1% of frames, frame times and stutter. It says what probably limited the game, why it thinks so and how to check it. It compares two sessions and calls a difference an improvement only if it is larger than runs normally differ by. Nothing is loaded into the game. Frame rates need administrator rights or the Windows group Performance Log Users.
 - **Profiles.** Gaming, work, battery and quiet each change a few settings together. You see what you gain and what it costs, take out what you do not want, and get back exactly what was there when you end one. A choice you made in the meantime stays. Nothing switches by itself. The profiles are small, because they use only documented settings of your own account, and each page says what only Windows Settings can change.
+- **Connection.** Follows the way from this PC to your router, name lookup and the internet, and says where it stops or slows down, how sure that is and how to check it. If everything works, it says so. The test runs only when you press the button, and the page first lists who is contacted and what they get to see.
+- **Maintenance.** Shows devices that report a problem, and the version, maker and date of each driver. It leads to Windows Update and the maker, and an old date alone is never called a problem. It also explains when checking Windows' own files makes sense and how, without running it.
 - **History.** Every change SystemLens made, with undo. Also crashes from the Windows event log, and free space over time.
 
 Any term with a dotted underline opens an explanation that uses the readings from your own PC.
@@ -33,9 +35,11 @@ Any term with a dotted underline opens an explanation that uses the readings fro
 
 ![The review step, listing each item, what you gain, what to expect and how to undo it](docs/images/review-light.png)
 
+![The connection page, showing that the Wi-Fi to the router is slow, with the evidence and what to try](docs/images/connection-light.png)
+
 ## What it will not do
 
-It does not clean the registry, "free" memory, switch off services in bulk or apply gaming tweaks without evidence. It does not weaken security settings. The [safety model](docs/SAFETY_MODEL.md) explains how changes are controlled.
+It does not clean the registry, "free" memory, switch off services in bulk or apply gaming tweaks without evidence. It does not offer drivers or "network boosters", and it does not weaken security settings. The [safety model](docs/SAFETY_MODEL.md) explains how changes are controlled.
 
 ## Install
 

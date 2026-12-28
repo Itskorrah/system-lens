@@ -48,7 +48,7 @@
       <TextBlock Text="{Binding SessionsNote}" Style="{StaticResource Muted}" Margin="0,8,0,0" Visibility="{Binding SessionsNote, Converter={StaticResource NotEmpty}}" AutomationProperties.LiveSetting="Polite" />
 
       <TextBlock Text="Privacy" Style="{StaticResource SectionTitle}" Margin="0,26,0,0" />
-      <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" Text="SystemLens has no account and no telemetry. It uses the internet only when you check for app updates or install one. Everything it records stays in this folder." />
+      <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" Text="SystemLens has no account and no telemetry. It uses the internet only when you press a button that says so: to look for, install or update apps, and to test the connection. Everything it records stays in this folder." />
       <TextBox Text="{Binding DataFolder, Mode=OneWay}" IsReadOnly="True" Margin="0,8,0,0" AutomationProperties.Name="Data folder" />
 
       <TextBlock Text="About" Style="{StaticResource SectionTitle}" Margin="0,26,0,0" />

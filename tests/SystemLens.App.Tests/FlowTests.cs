@@ -825,7 +825,7 @@ public class FlowTests
         }
     });
 
-    private sealed class BrokenMachine(IMachineData real) : IMachineData
+    internal sealed class BrokenMachine(IMachineData real) : IMachineData
     {
         public MachineProfile ReadProfile() => real.ReadProfile();
         public IReadOnlyList<VolumeInfo> ReadVolumes() => real.ReadVolumes();
@@ -833,6 +833,7 @@ public class FlowTests
         public IReadOnlyList<StartupEntry> ReadStartup() => throw new System.Security.SecurityException("Not allowed");
         public IReadOnlyList<InstalledApp> ReadApps() => throw new UnauthorizedAccessException("Not allowed");
         public bool IsRestartPending() => false;
+        public IReadOnlyList<SystemLens.Core.Devices.DeviceInfo>? ReadDevices() => null;
         public SystemLens.Core.Changes.WindowsRecords ReadChanges() => real.ReadChanges();
     }
 

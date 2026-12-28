@@ -356,6 +356,30 @@ public partial class ScreenTests
             await Check("profile partly ended");
             shell.Dialog.Cancel();
 
+            var network = (Demo.DemoConnection)services.Connection;
+            shell.SelectedPage = shell.Connection;
+            foreach (Demo.DemoNetwork state in Enum.GetValues<Demo.DemoNetwork>())
+            {
+                network.Network = state;
+                await shell.Connection.ReloadAsync();
+                await shell.Connection.TestAsync();
+                await Check("connection " + state);
+            }
+
+            network.Network = Demo.DemoNetwork.Fine;
+            await shell.Connection.ReloadAsync();
+            network.Wait = TimeSpan.FromMinutes(1);
+            Task test = shell.Connection.TestAsync();
+            await Ui.Until(() => shell.Connection.Stations.Any(s => s.State == "Testing"));
+            await Check("connection, testing");
+            shell.Connection.Stop();
+            await test;
+            shell.SelectedPage = shell.Maintenance;
+            shell.Maintenance.List = DriverList.All;
+            await Check("all drivers");
+            shell.Maintenance.Tab = MaintenanceTab.SystemFiles;
+            await Check("system files");
+
             shell.SelectedPage = shell.Pages[0];
             ((OverviewViewModel)shell.Pages[0]).Findings[0].IsOpen = true;
             shell.Explain.Open("memory");

@@ -2,9 +2,9 @@
 
 For whoever picks this up next. Update it when you stop.
 
-**Version:** 0.1.0-alpha.12, which fixes a wait that could last forever when an app was removed or put back. Profiles came in alpha.11. Nothing is half finished.
+**Version:** 0.1.0-alpha.13, with connection troubleshooting, the state of drivers and a guide to checking system files. Nothing is half finished.
 
-**Waiting for a person:** no real game has been recorded yet. Record one with Direct3D 11 or 12 and one with Vulkan, and compare the average with the game's own counter. Look for frames shown as missing, a rate that is exactly half or double, and a limit that does not fit. Two things about profiles need a look as well, on a PC whose owner agrees: whether the Game Mode switch in Windows Settings follows, and what the battery profile saves on a laptop.
+**Waiting for a person:** no real game has been recorded yet. Record one with Direct3D 11 or 12 and one with Vulkan, and compare the average with the game's own counter. Look for frames shown as missing, a rate that is exactly half or double, and a limit that does not fit. Two things about profiles need a look as well, on a PC whose owner agrees: whether the Game Mode switch in Windows Settings follows, and what the battery profile saves on a laptop. The connection test has run on GitHub's machines only, which have a cable. Try it on real Wi-Fi, near the router and far away, with a VPN, behind a proxy and on a network with a sign-in page. A PC with a device that has a fault would show whether Maintenance says the right thing.
 
 ## Done
 
@@ -14,8 +14,9 @@ The app, action pipeline, storage tools, findings, explanations, history, demo, 
 
 Do these one at a time and in this order. A feature is finished when it is merged with green checks, this file is up to date, and a small alpha release is out. The [roadmap](ROADMAP.md) says more about each.
 
-1. Networking and maintenance: connection troubleshooting, drivers and system file checks.
-2. Version 1.0: fix what testers find, and add a signed installer if a certificate is paid for.
+1. Version 1.0: fix what testers find, and add a signed installer if a certificate is paid for.
+
+Services and scheduled tasks were left out of alpha.13 and have no place in this order yet.
 
 ## Good to know
 
@@ -58,5 +59,11 @@ Do these one at a time and in this order. A feature is finished when it is merge
 - The storage scanner runs its threads below normal priority. On a machine where every core is busy, a tiny scan can take many seconds. Do not give a test a short time limit for it.
 - `MoveStep` covers both moving and renaming. `MoveStepHandler` moves within a drive, and `DriveCopy` does the copy, compare and remove for another one. Tests on a PC with one drive pass `isOtherDrive` to take that path.
 - `DriveCopy` flushes every file before its original may go. That costs about 3 milliseconds a file and is why many small files are slow.
+- [ADR 12](adr/0012-what-a-normal-user-may-read-and-test.md) says what may be read about connections and devices and who the test contacts. `ConnectionCheck.Contacts` is what the user agrees to, so anything new that the test asks must be on that list first. A test compares the two.
+- `SystemLens.Bench -- --connection` and `-- --devices` read a real PC without sending anything and print counts only.
+- `ConnectionReport` works from readings alone. The limits for "slow" are constants there. Slow needs two signs, because many routers answer pings late or never while they work well.
+- Do not ask Windows for the name of a Wi-Fi network. It counts as asking for the location and brings up a question.
+- Driver dates are set by the maker. Windows' own are from 2006, and some makers use 1968. Never judge by them.
+- [ADR 13](adr/0013-no-elevated-helper-for-system-files.md) says why SystemLens does not run `sfc` or `DISM`, and what would have to be true first.
 - A new kind of step makes history unreadable for older versions, as "move" did for alpha.3 "remove-app" for alpha.6 and "setting" for alpha.7. Say so in the release notes.
 - Reading a Recycle Bin item back means moving its `$R` file and deleting the matching `$I` file.

@@ -13,6 +13,9 @@ internal static class WindowsLinks
     public static bool OpenWeb(string url) =>
         Uri.TryCreate(url, UriKind.Absolute, out Uri? address) && address.Scheme == Uri.UriSchemeHttps && Start(new ProcessStartInfo(address.AbsoluteUri) { UseShellExecute = true });
 
+    /// <summary>Opens the address that leads to the sign-in page of a network. It is not encrypted, because such networks answer only then.</summary>
+    public static bool OpenSignIn() => Start(new ProcessStartInfo(Core.Connection.ConnectionCheck.SignInAddress) { UseShellExecute = true });
+
     /// <summary>Opens the page of one app in the Microsoft Store.</summary>
     public static bool OpenStore(string storeId) =>
         Core.Apps.KnownApp.IsStoreId(storeId) && Start(new ProcessStartInfo("ms-windows-store://pdp/?ProductId=" + storeId) { UseShellExecute = true });

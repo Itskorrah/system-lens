@@ -15,6 +15,23 @@
       <v:NotEmpty x:Key="NotEmpty" />
       <v:Matches x:Key="Matches" />
       <v:BrushFromKey x:Key="BrushFromKey" />
+      <!-- A label with one or more sentences beside it, for what lies behind an answer. -->
+      <DataTemplate x:Key="LabelledPart">
+        <Grid Margin="0,8,0,0">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="132" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+          <TextBlock Text="{Binding Label}" Style="{StaticResource Muted}" Margin="0,0,12,0" />
+          <ItemsControl Grid.Column="1" ItemsSource="{Binding Items}" Focusable="False">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <StackPanel Margin="0,0,0,4">
+                  <TextBlock Text="{Binding Text}" TextWrapping="Wrap" LineHeight="19" />
+                  <TextBlock Text="{Binding Note}" Style="{StaticResource Muted}" Visibility="{Binding Note, Converter={StaticResource NotEmpty}}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Grid>
+      </DataTemplate>
       <DataTemplate DataType="{x:Type vm:OverviewViewModel}"><v:OverviewPage /></DataTemplate>
       <DataTemplate DataType="{x:Type vm:ActivityViewModel}"><v:ActivityPage /></DataTemplate>
       <DataTemplate DataType="{x:Type vm:StorageViewModel}"><v:StoragePage /></DataTemplate>
@@ -26,6 +43,8 @@
       <DataTemplate DataType="{x:Type vm:ChangesViewModel}"><v:ChangesPage /></DataTemplate>
       <DataTemplate DataType="{x:Type vm:GamingViewModel}"><v:GamingPage /></DataTemplate>
       <DataTemplate DataType="{x:Type vm:ProfilesViewModel}"><v:ProfilesPage /></DataTemplate>
+      <DataTemplate DataType="{x:Type vm:ConnectionViewModel}"><v:ConnectionPage /></DataTemplate>
+      <DataTemplate DataType="{x:Type vm:MaintenanceViewModel}"><v:MaintenancePage /></DataTemplate>
       <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><v:SettingsPage /></DataTemplate>
     </ResourceDictionary>
   </Application.Resources>

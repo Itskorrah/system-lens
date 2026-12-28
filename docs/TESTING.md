@@ -16,7 +16,7 @@ The repository tests need Git, version 2.45 or later, on the `PATH`. They make t
 
 Some behaviour can only be proven by doing it: moving a file to the real Recycle Bin and back, meeting a locked file, switching a real registry value, removing a real app, changing a Windows setting, and writing entries to an event log. Those tests use `[DisposableMachineFact]`. They are skipped unless `SYSTEMLENS_DISPOSABLE_MACHINE=1` is set, and the CI workflow sets it on GitHub's temporary machines.
 
-Most of them run on Windows Server, which comes with almost no apps. The tests that remove preinstalled apps and put them back, those that change Windows settings, those that switch every profile on and off, those that read what changed, and those that record frames, also run on a Windows 11 machine with an Arm processor.
+Most of them run on Windows Server, which comes with almost no apps. The tests that remove preinstalled apps and put them back, those that change Windows settings, those that switch every profile on and off, those that read what changed, those that record frames, and those that test a connection and read devices, also run on a Windows 11 machine with an Arm processor.
 
 Do not set that variable on a PC you care about.
 
@@ -24,8 +24,14 @@ Do not set that variable on a PC you care about.
 
 `FrameTraceTests` opens a small Direct3D 11 window far off the screen, hands over frames and counts them through real event tracing. Reading frames changes nothing, so these tests run everywhere. On an account without the right they check that Windows refuses and that the reason is given. That refusal is also tested on accounts that have the right. The graphics are drawn by the processor, because GitHub's machines have no graphics card.
 
+## Connections
+
+`ConnectionProbeTests` starts a small server on this PC and talks only to that, so it needs no network. One test asks the real router, name server and test page, and runs only on temporary machines. Every kind of fault is tested in `ConnectionTests` with made-up answers. Each run there also checks that nobody was contacted who is not on the list that the user sees.
+
 ## What tests do not cover
 
+- Real Wi-Fi, VPNs, proxies, networks with a sign-in page and lines with a fault. GitHub's machines have a cable and a working connection.
+- Devices with a fault or without a driver. They are tested with made-up ones, because no machine here has any.
 - Whether each part of Windows acts on a changed setting. Tests check what is stored. Before a setting got on the list, it was tried once on a temporary machine, on the desktop or with the matching switch in Windows Settings. [ADR 8](adr/0008-change-listed-settings-for-one-user.md) names the two where that was not possible.
 - Real games. Frame statistics use made-up series and the small test window. Vulkan and OpenGL, real frame generation, a variable refresh rate, a real graphics card at its limit and anti-cheat software have not been tried.
 - What a profile gains. Neither of GitHub's machines has a battery, and nobody has compared a game with and without the gaming profile.

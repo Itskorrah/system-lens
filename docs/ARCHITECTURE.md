@@ -30,6 +30,10 @@ References only point downward. Core defines interfaces such as `IDirectoryReade
 
 **Profiles.** `ProfileCatalog` reads `profiles.json`, and `ProfileItemState` compares a profile with the PC, or with how the PC will be once another profile has ended. `PlanFactory.SwitchOn` turns the chosen items into an ordinary plan of setting steps. `ProfileSwitch` runs it, ends it and works out from the journal whether a profile is on. `ProfileState` tells every page. See [ADR 11](adr/0011-profiles-are-reviewed-setting-changes.md).
 
+**Connection.** `ConnectionProbe` reads adapters, routes and the proxy into `ConnectionFacts` without sending anything. When the user starts the test, `ConnectionCheck` asks the router, the name server and the test page one after the other and collects a `ConnectionTest`. `ConnectionReport` works out from these two where the way stops or slows down. `ConnectionCheck.Contacts` lists who would be asked, and a test checks that nobody else is. See [ADR 12](adr/0012-what-a-normal-user-may-read-and-test.md).
+
+**Devices.** `DeviceReader` reads the connected devices with their problem codes and drivers. `DeviceReport` groups them for the table, and `DeviceProblems` explains a code in plain words. System files are only explained, as [ADR 13](adr/0013-no-elevated-helper-for-system-files.md) decides.
+
 **Explanations.** `KnowledgeBase` loads topics from `topics.json`. Lines for "On this PC" contain placeholders such as `{memory.inUse}`. A line appears only when every value in it is known.
 
 ## Storage on disk
