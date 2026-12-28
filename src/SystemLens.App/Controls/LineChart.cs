@@ -28,12 +28,12 @@ public sealed class LineChart : FrameworkElement
     public static readonly DependencyProperty SurfaceProperty = Brush(nameof(Surface));
     public static readonly DependencyProperty ShowScaleProperty = DependencyProperty.Register(nameof(ShowScale), typeof(bool), typeof(LineChart), new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.AffectsRender));
 
-    private static readonly Typeface LabelFace = new("Segoe UI");
+    private static readonly Typeface LabelFace = AppFont.Text;
     private double? _pointer;
 
     public LineChart()
     {
-        SetResourceReference(StrokeProperty, "Accent");
+        SetResourceReference(StrokeProperty, "Measure");
         SetResourceReference(GridBrushProperty, "Line");
         SetResourceReference(TextBrushProperty, "InkFaint");
         SetResourceReference(SurfaceProperty, "Surface");

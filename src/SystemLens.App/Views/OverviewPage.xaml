@@ -69,8 +69,8 @@
           <DataTemplate>
             <StackPanel Margin="0,0,20,0">
               <Button Content="{Binding Title}" Style="{StaticResource Term}" CommandParameter="{Binding TopicId}" />
-              <TextBlock Text="{Binding Value}" Style="{StaticResource Reading}" Margin="0,3,0,0" />
-              <TextBlock Text="{Binding Detail}" Style="{StaticResource Small}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}" />
+              <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,3,0,0"><TextBlock Text="{Binding Value}" Style="{StaticResource Reading}" /></Viewbox>
+              <TextBlock Text="{Binding Detail}" Style="{StaticResource Small}" />
               <c:LineChart Data="{Binding Chart}" ShowScale="False" Height="34" Margin="0,8,0,0" AutomationProperties.Name="{Binding Title}" />
             </StackPanel>
           </DataTemplate>

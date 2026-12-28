@@ -12,6 +12,7 @@ public partial class GamingPage : UserControl
     {
         InitializeComponent();
         TableKeys.HideWhenNarrow(Table, 740, LengthColumn, StutterColumn);
+        TableKeys.HideWhenNarrow(Table, 620, LimitColumn); // Said below the table for the chosen session.
         TableKeys.KeepSelectionInView(Table);
         Head.SizeChanged += (_, _) => ShareHeight();
         SizeChanged += (_, e) =>

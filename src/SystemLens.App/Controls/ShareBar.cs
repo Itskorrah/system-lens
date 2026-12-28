@@ -13,7 +13,7 @@ public sealed class ShareBar : FrameworkElement
     public ShareBar()
     {
         Height = 6;
-        SetResourceReference(FillProperty, "Accent");
+        SetResourceReference(FillProperty, "Measure");
         SetResourceReference(TrackProperty, "Line");
     }
 

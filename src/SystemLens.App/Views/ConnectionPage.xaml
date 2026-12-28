@@ -8,8 +8,7 @@
       <Setter Property="Background" Value="{DynamicResource Surface}" />
       <Setter Property="BorderBrush" Value="{DynamicResource ControlLine}" />
       <Style.Triggers>
-        <DataTrigger Binding="{Binding State}" Value="Works"><Setter Property="Background" Value="{DynamicResource Accent}" /><Setter Property="BorderBrush" Value="{DynamicResource Accent}" /></DataTrigger>
-        <DataTrigger Binding="{Binding State}" Value="Testing"><Setter Property="BorderBrush" Value="{DynamicResource Accent}" /></DataTrigger>
+        <DataTrigger Binding="{Binding State}" Value="Testing"><Setter Property="BorderBrush" Value="{DynamicResource AccentInk}" /></DataTrigger>
         <DataTrigger Binding="{Binding State}" Value="Slow"><Setter Property="BorderBrush" Value="{DynamicResource Opportunity}" /></DataTrigger>
         <DataTrigger Binding="{Binding State}" Value="Stops"><Setter Property="Background" Value="{DynamicResource Attention}" /><Setter Property="BorderBrush" Value="{DynamicResource Attention}" /></DataTrigger>
       </Style.Triggers>
@@ -19,10 +18,10 @@
       <Setter Property="HorizontalAlignment" Value="Center" />
       <Setter Property="Text" Value="" />
       <Style.Triggers>
-        <DataTrigger Binding="{Binding State}" Value="Works"><Setter Property="Text" Value="&#xE73E;" /><Setter Property="Foreground" Value="{DynamicResource OnAccent}" /></DataTrigger>
-        <DataTrigger Binding="{Binding State}" Value="Testing"><Setter Property="Text" Value="&#xE712;" /><Setter Property="Foreground" Value="{DynamicResource Accent}" /></DataTrigger>
+        <DataTrigger Binding="{Binding State}" Value="Works"><Setter Property="Text" Value="&#xE73E;" /><Setter Property="Foreground" Value="{DynamicResource Done}" /></DataTrigger>
+        <DataTrigger Binding="{Binding State}" Value="Testing"><Setter Property="Text" Value="&#xE712;" /><Setter Property="Foreground" Value="{DynamicResource AccentInk}" /></DataTrigger>
         <DataTrigger Binding="{Binding State}" Value="Slow"><Setter Property="Text" Value="&#xE823;" /><Setter Property="Foreground" Value="{DynamicResource Opportunity}" /></DataTrigger>
-        <DataTrigger Binding="{Binding State}" Value="Stops"><Setter Property="Text" Value="&#xE711;" /><Setter Property="Foreground" Value="{DynamicResource Surface}" /></DataTrigger>
+        <DataTrigger Binding="{Binding State}" Value="Stops"><Setter Property="Text" Value="&#xE711;" /><Setter Property="Foreground" Value="{DynamicResource OnAttention}" /></DataTrigger>
         <DataTrigger Binding="{Binding State}" Value="Unclear"><Setter Property="Text" Value="&#xE9CE;" /></DataTrigger>
       </Style.Triggers>
     </Style>

@@ -1,6 +1,6 @@
 # Design system
 
-SystemLens should feel like a well-made instrument: calm, exact and easy to read. Colour and type carry meaning, not decoration.
+SystemLens should feel like a well-made instrument: calm, exact and easy to read. It is black and white, with one accent. Colour and type carry meaning, not decoration.
 
 ## Tokens
 
@@ -8,20 +8,29 @@ Colours are brushes in `Theme/Light.xaml` and `Theme/Dark.xaml`. Both files defi
 
 | Key | Use |
 |---|---|
-| `Window`, `Surface`, `Raised` | Frame, page, and fields or overlays |
+| `Window`, `Surface`, `Raised` | Frame, page (#0F0F11 in the dark theme), and fields or dialogs |
+| `Note`, `Hover` | The background of a notice, and of what the pointer is on |
 | `Ink`, `InkMuted`, `InkFaint` | Main text, supporting text, captions |
-| `Line`, `ControlLine` | Dividers, control borders |
-| `Accent`, `OnAccent`, `AccentSoft` | Petrol. Selection, the main action, live readings |
-| `Attention`, `Opportunity` | Findings only, always with an icon and a word |
-| `Kind.*` | File kinds in the storage map, always with a legend |
+| `Line`, `ButtonLine`, `ControlLine` | Dividers, edges of buttons, edges of fields and boxes |
+| `Measure` | Charts, bars and progress. Neutral, because a reading is not a selection |
+| `Accent`, `OnAccent` | Indigo #606ACC. The main button and what is selected, nothing else |
+| `AccentInk` | A shade of the accent for links, small icons and the focus ring. #606ACC is too dark for small text on a dark page |
+| `AccentSoft` | The background of a selected row |
+| `Attention`, `OnAttention` | Problems and permanent deletion, always with an icon or a word |
+| `Opportunity` | A third colour where one is needed: something could be better, or is slow |
+| `Done` | The small check mark. Never an area, a button or text. It is the only green |
+| `Kind.*` | File kinds in the storage map, always with a legend. None is green |
 
-A test checks text contrast in both themes: at least 4.5 to 1, or 3 to 1 for captions on highlighted rows.
+The greys have no tint. Never show a meaning by colour alone.
+
+Tests check all of this in both themes: text contrast of at least 4.5 to 1, or 3 to 1 for captions on highlighted rows, 3 to 1 for marks and edges of fields, greys without a tint, and no green besides `Done`. The seven file kinds and grey were chosen by calculation, so that any two stay apart, also for people who see red and green alike.
 
 ## Type
 
-- **Bahnschrift** for page titles and readings. It is the DIN-style face that ships with Windows, and it gives numbers the look of an instrument.
-- **Segoe UI Variable Text** for everything else.
-- Numbers in columns use tabular figures and align right.
+- **Inter** for everything, in Regular, Medium for large readings, and SemiBold for titles. Use `TextFont`, and `AppFont` in controls that draw their own text.
+- **Geist Mono** (`CodeFont`) only for commands and code.
+- Both come with the app, as one file for each weight, because WPF does not handle variable fonts well. Segoe UI steps in for scripts that Inter lacks, and for both if a font cannot be loaded.
+- Numbers in columns and live readings use tabular figures, so nothing jumps. Columns align right.
 - Sentence case everywhere.
 
 ## The dotted underline
@@ -37,6 +46,8 @@ A dotted underline means "this can be explained". It looks and works the same ev
 - Tables for things people compare. Rows are 30 pixels high.
 - In a column of counts, use `CellFound`. "None" steps back so that the rest stands out. "Unknown" does not step back.
 - One filled button per view, for the main action.
+- Corners: 8 pixels for buttons, fields and notices, 12 for dialogs, 6 for rows. Windows are solid, never see-through.
+- A reading that has too little room gets smaller, so its unit is never cut off.
 
 ## Behaviour
 
@@ -58,4 +69,4 @@ Plain words and short sentences. Name things as people know them. State a cost a
 
 ## Check your work
 
-`--demo --capture <folder>` draws every screen in both themes and at small, large and 200% sizes. Add `light`, `dark`, `small`, `large` or `highdpi` after the folder to draw only that part, so that several runs can share the work. Look at the pictures before you commit.
+`--demo --capture <folder>` draws every screen in both themes and at small, large and 200% sizes. Add `light`, `dark`, `small`, `large` or `highdpi` after the folder to draw only that part, so that several runs can share the work. Look at the pictures before you commit. Beside each picture, `cut-off-<name>.txt` lists text that did not fit. An empty file is good. Long names that show in full when you point at them are fine.

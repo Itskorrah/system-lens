@@ -3,13 +3,13 @@ Add-Type -AssemblyName PresentationCore,WindowsBase
 # A lens over three measured bars: a ring, a handle-less aperture and stepped readings.
 function Draw([int]$s) {
   $v = New-Object Windows.Media.DrawingVisual; $d = $v.RenderOpen()
-  $petrol = New-Object Windows.Media.SolidColorBrush ([Windows.Media.Color]::FromRgb(10,101,98))
-  $pale = New-Object Windows.Media.SolidColorBrush ([Windows.Media.Color]::FromRgb(234,245,244))
+  $indigo = New-Object Windows.Media.SolidColorBrush ([Windows.Media.Color]::FromRgb(96,106,204))
+  $white = New-Object Windows.Media.SolidColorBrush ([Windows.Media.Color]::FromRgb(255,255,255))
   $c = New-Object Windows.Point ($s/2),($s/2)
-  $d.DrawEllipse($petrol,$null,$c,$s*0.48,$s*0.48)
+  $d.DrawEllipse($indigo,$null,$c,$s*0.48,$s*0.48)
   $d.PushClip((New-Object Windows.Media.EllipseGeometry $c,($s*0.37),($s*0.37)))
   $w=$s*0.15; $g=$s*0.07; $x=$s/2-1.5*$w-$g; $h=0.26,0.46,0.66
-  for($i=0;$i -lt 3;$i++){ $top=$s*(0.80-$h[$i]); $d.DrawRectangle($pale,$null,(New-Object Windows.Rect ([math]::Round($x+$i*($w+$g))),([math]::Round($top)),([math]::Max(1,[math]::Round($w))),($s))) }
+  for($i=0;$i -lt 3;$i++){ $top=$s*(0.80-$h[$i]); $d.DrawRectangle($white,$null,(New-Object Windows.Rect ([math]::Round($x+$i*($w+$g))),([math]::Round($top)),([math]::Max(1,[math]::Round($w))),($s))) }
   $d.Pop(); $d.Close()
   $b = New-Object Windows.Media.Imaging.RenderTargetBitmap $s,$s,96,96,([Windows.Media.PixelFormats]::Pbgra32); $b.Render($v)
   $e = New-Object Windows.Media.Imaging.PngBitmapEncoder; $e.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($b)); $m = New-Object IO.MemoryStream; $e.Save($m); ,$m.ToArray()

@@ -36,7 +36,7 @@
           <TextBlock TextWrapping="Wrap" MaxWidth="820" HorizontalAlignment="Left" LineHeight="19" Margin="0,0,0,10" Visibility="{Binding AccessProblem, Converter={StaticResource NotEmpty}}"><Run Text="Frame rates cannot be recorded here." FontWeight="SemiBold" /> <Run Text="{Binding AccessProblem, Mode=OneWay}" /> <Run Text="A session still shows how busy the processor, graphics card and memory were." /></TextBlock>
           <Button Content="What can I do about it?" Style="{StaticResource Term}" CommandParameter="frame-recording" Margin="0,0,0,14" Visibility="{Binding AccessProblem, Converter={StaticResource NotEmpty}}" />
           <DockPanel Visibility="{Binding IsRecording, Converter={StaticResource Hidden}}">
-            <ComboBox x:Name="AppBox" DockPanel.Dock="Left" Width="300" VerticalAlignment="Center" ItemsSource="{Binding Apps}" SelectedItem="{Binding SelectedApp}" IsDropDownOpen="{Binding IsChoosing}" AutomationProperties.Name="App to record">
+            <ComboBox x:Name="AppBox" DockPanel.Dock="Left" Width="330" VerticalAlignment="Center" ItemsSource="{Binding Apps}" SelectedItem="{Binding SelectedApp}" IsDropDownOpen="{Binding IsChoosing}" AutomationProperties.Name="App to record">
               <ComboBox.ItemTemplate>
                 <DataTemplate>
                   <DockPanel>
@@ -68,7 +68,7 @@
             <DataGridTextColumn Header="Average" Binding="{Binding Average}" SortMemberPath="AverageValue" Width="76" MinWidth="68" HeaderStyle="{StaticResource NumberHeader}" ElementStyle="{StaticResource CellNumber}" />
             <DataGridTextColumn Header="Slowest 1%" Binding="{Binding Slowest}" SortMemberPath="SlowestValue" Width="88" MinWidth="84" HeaderStyle="{StaticResource NumberHeader}" ElementStyle="{StaticResource CellNumber}" />
             <DataGridTextColumn x:Name="StutterColumn" Header="Stutters a minute" Binding="{Binding Stutters}" SortMemberPath="StuttersValue" Width="122" MinWidth="116" HeaderStyle="{StaticResource NumberHeader}" ElementStyle="{StaticResource CellNumber}" />
-            <DataGridTextColumn Header="Limited by" Binding="{Binding LimitedBy}" Width="128" MinWidth="112" ElementStyle="{StaticResource CellMuted}" />
+            <DataGridTextColumn x:Name="LimitColumn" Header="Limited by" Binding="{Binding LimitedBy}" Width="128" MinWidth="112" ElementStyle="{StaticResource CellMuted}" />
           </DataGrid.Columns>
         </DataGrid>
 
@@ -94,8 +94,8 @@
                   <DataTemplate>
                     <StackPanel Margin="0,0,12,0">
                       <Button Content="{Binding Label}" Style="{StaticResource Term}" CommandParameter="{Binding Topic}" />
-                      <TextBlock Text="{Binding Value}" Style="{StaticResource Reading}" Margin="0,3,0,0" />
-                      <TextBlock Text="{Binding Unit}" Style="{StaticResource Small}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                      <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,3,0,0"><TextBlock Text="{Binding Value}" Style="{StaticResource Reading}" /></Viewbox>
+                      <TextBlock Text="{Binding Unit}" Style="{StaticResource Small}" />
                     </StackPanel>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
@@ -170,7 +170,7 @@
                             <Setter Property="Foreground" Value="{DynamicResource InkMuted}" />
                             <Style.Triggers>
                               <DataTrigger Binding="{Binding Verdict}" Value="NoRealDifference"><Setter Property="Text" Value="No real difference" /></DataTrigger>
-                              <DataTrigger Binding="{Binding Verdict}" Value="Better"><Setter Property="Text" Value="Better" /><Setter Property="Foreground" Value="{DynamicResource Accent}" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
+                              <DataTrigger Binding="{Binding Verdict}" Value="Better"><Setter Property="Text" Value="Better" /><Setter Property="Foreground" Value="{DynamicResource Ink}" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
                               <DataTrigger Binding="{Binding Verdict}" Value="Worse"><Setter Property="Text" Value="Worse" /><Setter Property="Foreground" Value="{DynamicResource Attention}" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
                             </Style.Triggers>
                           </Style>

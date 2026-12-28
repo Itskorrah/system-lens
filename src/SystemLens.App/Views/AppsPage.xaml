@@ -29,7 +29,7 @@
             <DataGrid.Columns>
               <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="3*" MinWidth="160" ElementStyle="{StaticResource CellText}" />
               <DataGridTextColumn Header="Publisher" Binding="{Binding Publisher}" Width="2*" MinWidth="110" ElementStyle="{StaticResource CellMuted}" />
-              <DataGridTextColumn x:Name="VersionColumn" Header="Version" Binding="{Binding Version}" Width="120" ElementStyle="{StaticResource CellMuted}" CanUserSort="False" />
+              <DataGridTextColumn x:Name="VersionColumn" Header="Version" Binding="{Binding Version}" Width="140" ElementStyle="{StaticResource CellMuted}" CanUserSort="False" />
               <DataGridTextColumn x:Name="KindColumn" Header="Type" Binding="{Binding Kind}" Width="80" ElementStyle="{StaticResource CellMuted}" />
               <DataGridTextColumn Header="Installed" Binding="{Binding Installed}" SortMemberPath="InstalledOn" Width="104" ElementStyle="{StaticResource CellMuted}" />
               <DataGridTextColumn Header="Stated size" Binding="{Binding Size}" SortMemberPath="SizeBytes" Width="104" ElementStyle="{StaticResource CellNumber}" HeaderStyle="{StaticResource NumberHeader}" />
@@ -86,7 +86,7 @@
           <Grid>
             <DataGrid x:Name="UpdatesTable" ItemsSource="{Binding Updates}" SelectedItem="{Binding CurrentUpdate}" AutomationProperties.Name="Available updates" Visibility="{Binding HasUpdates, Converter={StaticResource Visible}}">
               <DataGrid.Columns>
-                <DataGridTemplateColumn Width="40" CanUserSort="False" CanUserResize="False">
+                <DataGridTemplateColumn Width="40" MinWidth="40" CanUserSort="False" CanUserResize="False">
                   <DataGridTemplateColumn.HeaderStyle><Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}"><Setter Property="AutomationProperties.Name" Value="Choose" /></Style></DataGridTemplateColumn.HeaderStyle>
                   <DataGridTemplateColumn.Header>
                     <CheckBox IsChecked="{Binding DataContext.AllSelected, RelativeSource={RelativeSource AncestorType=UserControl}}" AutomationProperties.Name="Select every update" />
@@ -95,11 +95,11 @@
                     <DataTemplate><CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat='Update {0}'}" /></DataTemplate>
                   </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="3*" MinWidth="150" ElementStyle="{StaticResource CellText}" />
+                <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="3*" MinWidth="130" ElementStyle="{StaticResource CellText}" />
                 <DataGridTextColumn x:Name="UpdatePublisherColumn" Header="Publisher" Binding="{Binding Publisher}" Width="2*" MinWidth="100" ElementStyle="{StaticResource CellMuted}" />
-                <DataGridTextColumn Header="Installed" Binding="{Binding InstalledVersion}" Width="124" ElementStyle="{StaticResource CellMuted}" CanUserSort="False" />
-                <DataGridTextColumn Header="New version" Binding="{Binding NewVersion}" Width="124" ElementStyle="{StaticResource CellText}" CanUserSort="False" />
-                <DataGridTextColumn Header="Note" Binding="{Binding Approval}" Width="150" ElementStyle="{StaticResource CellMuted}" />
+                <DataGridTextColumn Header="Installed" Binding="{Binding InstalledVersion}" Width="136" MinWidth="96" ElementStyle="{StaticResource CellMuted}" CanUserSort="False" />
+                <DataGridTextColumn Header="New version" Binding="{Binding NewVersion}" Width="136" MinWidth="96" ElementStyle="{StaticResource CellText}" CanUserSort="False" />
+                <DataGridTextColumn Header="Note" Binding="{Binding Approval}" Width="152" MinWidth="152" ElementStyle="{StaticResource CellMuted}" />
               </DataGrid.Columns>
             </DataGrid>
             <TextBlock Text="Every app that WinGet knows is up to date." Margin="0,12,0,0" Visibility="{Binding HasNoUpdates, Converter={StaticResource Visible}}" />

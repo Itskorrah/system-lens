@@ -40,7 +40,7 @@
           </Grid>
           <DataGrid x:Name="OfferedTable" ItemsSource="{Binding Offered}" SelectedItem="{Binding Current}" AutomationProperties.Name="Preinstalled apps that can be removed">
             <DataGrid.Columns>
-              <DataGridTemplateColumn Width="40" CanUserSort="False" CanUserResize="False">
+              <DataGridTemplateColumn Width="40" MinWidth="40" CanUserSort="False" CanUserResize="False">
                 <DataGridTemplateColumn.HeaderStyle><Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}"><Setter Property="AutomationProperties.Name" Value="Choose" /></Style></DataGridTemplateColumn.HeaderStyle>
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate><CheckBox IsChecked="{Binding IsChosen, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat='Remove {0}'}" /></DataTemplate>

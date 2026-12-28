@@ -19,7 +19,7 @@ public sealed class Disclosure : Expander
                   </StackPanel>
                   <ControlTemplate.Triggers>
                     <Trigger Property="IsChecked" Value="True"><Setter TargetName="Arrow" Property="Text" Value="&#xE70D;" /></Trigger>
-                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Arrow" Property="Foreground" Value="{DynamicResource Accent}" /></Trigger>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Arrow" Property="Foreground" Value="{DynamicResource Ink}" /></Trigger>
                   </ControlTemplate.Triggers>
                 </ControlTemplate>
               </ToggleButton.Template>

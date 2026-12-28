@@ -27,13 +27,13 @@ public sealed class FrameChart : FrameworkElement
     private static readonly DependencyProperty TextBrushProperty = Brush("TextBrush");
     private static readonly DependencyProperty SurfaceProperty = Brush("Surface");
     private static readonly DependencyProperty MarkProperty = Brush("Mark");
-    private static readonly Typeface LabelFace = new("Segoe UI");
+    private static readonly Typeface LabelFace = AppFont.Text;
     private static readonly double[] Tops = [5, 10, 20, 30, 40, 50, 80, 100, 150, 200, 300, 500, 1000];
     private double? _pointer;
 
     public FrameChart()
     {
-        SetResourceReference(StrokeProperty, "Accent");
+        SetResourceReference(StrokeProperty, "Measure");
         SetResourceReference(GridBrushProperty, "Line");
         SetResourceReference(TextBrushProperty, "InkFaint");
         SetResourceReference(SurfaceProperty, "Surface");

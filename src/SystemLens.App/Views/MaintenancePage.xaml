@@ -60,11 +60,11 @@
             </StackPanel>
           </DockPanel>
           <TextBlock Grid.Row="2" Text="{Binding EmptyNote}" Style="{StaticResource Muted}" Visibility="{Binding EmptyNote, Converter={StaticResource NotEmpty}}" />
-          <DataGrid Grid.Row="2" ItemsSource="{Binding Rows}" Visibility="{Binding Rows, Converter={StaticResource NotEmpty}}" AutomationProperties.Name="Drivers of the connected devices">
+          <DataGrid x:Name="DriverTable" Grid.Row="2" ItemsSource="{Binding Rows}" Visibility="{Binding Rows, Converter={StaticResource NotEmpty}}" AutomationProperties.Name="Drivers of the connected devices">
             <DataGrid.Columns>
               <DataGridTextColumn Header="Device" Binding="{Binding Name}" Width="3*" MinWidth="150" ElementStyle="{StaticResource CellText}" />
-              <DataGridTextColumn Header="Kind" Binding="{Binding Kind}" Width="1.3*" MinWidth="80" ElementStyle="{StaticResource CellMuted}" />
-              <DataGridTextColumn Header="From" Binding="{Binding From}" Width="1.6*" MinWidth="90" ElementStyle="{StaticResource CellMuted}" />
+              <DataGridTextColumn x:Name="KindColumn" Header="Kind" Binding="{Binding Kind}" Width="1.3*" MinWidth="80" ElementStyle="{StaticResource CellMuted}" />
+              <DataGridTextColumn x:Name="FromColumn" Header="From" Binding="{Binding From}" Width="1.6*" MinWidth="90" ElementStyle="{StaticResource CellMuted}" />
               <DataGridTextColumn Header="Version" Binding="{Binding Version}" Width="1.4*" MinWidth="80" ElementStyle="{StaticResource CellText}" />
               <DataGridTextColumn Header="Driver date" Binding="{Binding Date}" SortMemberPath="SortedDate" Width="100" ElementStyle="{StaticResource CellText}" />
               <DataGridTextColumn Header="Installed" Binding="{Binding Installed}" SortMemberPath="SortedInstalled" Width="100" ElementStyle="{StaticResource CellMuted}" />
@@ -92,10 +92,10 @@
                       <StackPanel>
                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
                         <TextBlock Text="{Binding What}" TextWrapping="Wrap" LineHeight="19" Margin="0,2,0,0" />
-                        <Border Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="3" Padding="10,6,6,6" Margin="0,8,0,2" Visibility="{Binding Command, Converter={StaticResource NotEmpty}}">
+                        <Border Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="10,6,6,6" Margin="0,8,0,2" Visibility="{Binding Command, Converter={StaticResource NotEmpty}}">
                           <DockPanel>
                             <Button DockPanel.Dock="Right" Content="Copy" Click="OnCopy" Tag="{Binding Command}" MinWidth="72" Margin="12,0,0,0" AutomationProperties.Name="{Binding Command, StringFormat=Copy {0}}" />
-                            <TextBlock Text="{Binding Command}" FontFamily="Cascadia Mono, Consolas" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Command}" FontFamily="{StaticResource CodeFont}" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center" />
                           </DockPanel>
                         </Border>
                         <Grid Margin="0,6,0,0">

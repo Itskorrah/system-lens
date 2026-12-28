@@ -12,6 +12,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- A new look: black and white with one indigo accent, in a dark and a light version. The green is gone. Text uses Inter and commands use Geist Mono. Both fonts come with SystemLens.
+- On narrow windows, readings shrink instead of losing their unit, and tables hide a column sooner instead of cutting off values.
 - Items that cannot go to the Recycle Bin are named before you confirm. Before, they failed afterwards.
 - If the PC or SystemLens stopped in the middle of a change, History looks at the item again and says what is left.
 - The review of a move to a FAT32 or exFAT drive says that file times are rounded, by less than 2 seconds.

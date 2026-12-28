@@ -34,14 +34,14 @@
         <StackPanel DockPanel.Dock="Bottom">
           <Button Command="{Binding OpenActiveProfileCommand}" Visibility="{Binding ProfileMarker, Converter={StaticResource NotEmpty}}" HorizontalContentAlignment="Stretch" Padding="10,6" Margin="0,8,0,8" AutomationProperties.Name="{Binding ProfileMarkerName}">
             <DockPanel>
-              <TextBlock Text="&#xE8AB;" Style="{StaticResource Icon}" Foreground="{DynamicResource Accent}" Margin="0,0,10,0" />
+              <TextBlock Text="&#xE8AB;" Style="{StaticResource Icon}" Foreground="{DynamicResource AccentInk}" Margin="0,0,10,0" />
               <StackPanel>
                 <TextBlock Text="{Binding ProfileMarker}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                 <TextBlock Text="{Binding ProfileMarkerDetail}" Style="{StaticResource Small}" />
               </StackPanel>
             </DockPanel>
           </Button>
-          <Border Visibility="{Binding IsDemo, Converter={StaticResource Visible}}" Background="{DynamicResource AccentSoft}" CornerRadius="4" Padding="10,8" Margin="0,0,0,8">
+          <Border Visibility="{Binding IsDemo, Converter={StaticResource Visible}}" Background="{DynamicResource Note}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,8">
             <TextBlock TextWrapping="Wrap" FontSize="12" Text="Demo. This PC is made up, and nothing you do here changes your computer." />
           </Border>
           <ListBox ItemsSource="{Binding FooterPages}" SelectedItem="{Binding SelectedFooter}" ItemContainerStyle="{StaticResource NavItem}" ItemTemplate="{StaticResource PageLabel}" AutomationProperties.Name="Settings" />
@@ -51,7 +51,7 @@
 
       <Border Grid.Column="1" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1,1,0,0" CornerRadius="8,0,0,0">
         <DockPanel>
-          <Border DockPanel.Dock="Top" Visibility="{Binding Notice, Converter={StaticResource NotEmpty}}" Background="{DynamicResource AccentSoft}" CornerRadius="7,0,0,0" Padding="28,6,12,6">
+          <Border DockPanel.Dock="Top" Visibility="{Binding Notice, Converter={StaticResource NotEmpty}}" Background="{DynamicResource Note}" CornerRadius="7,0,0,0" Padding="28,6,12,6">
             <DockPanel>
               <Button DockPanel.Dock="Right" Content="&#xE711;" Style="{StaticResource IconButton}" Command="{Binding DismissNoticeCommand}" AutomationProperties.Name="Dismiss" />
               <c:LiveText Text="{Binding Notice}" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />

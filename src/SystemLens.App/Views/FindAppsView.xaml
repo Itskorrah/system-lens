@@ -46,7 +46,7 @@
         <Grid>
           <DataGrid x:Name="FoundTable" ItemsSource="{Binding Rows}" SelectedItem="{Binding Current}" AutomationProperties.Name="Apps found" Visibility="{Binding HasRows, Converter={StaticResource Visible}}">
             <DataGrid.Columns>
-              <DataGridTemplateColumn Width="40" CanUserSort="False" CanUserResize="False">
+              <DataGridTemplateColumn Width="40" MinWidth="40" CanUserSort="False" CanUserResize="False">
                 <DataGridTemplateColumn.HeaderStyle><Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}"><Setter Property="AutomationProperties.Name" Value="Choose" /></Style></DataGridTemplateColumn.HeaderStyle>
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate><CheckBox IsChecked="{Binding IsChosen, UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding CanChoose, Converter={StaticResource Visible}}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat='Choose {0}'}" /></DataTemplate>

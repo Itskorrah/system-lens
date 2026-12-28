@@ -1,26 +1,31 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <SolidColorBrush x:Key="Window" Color="#EDEFF0" />
-  <SolidColorBrush x:Key="Surface" Color="#FAFBFB" />
+  <SolidColorBrush x:Key="Window" Color="#F5F5F6" />
+  <SolidColorBrush x:Key="Surface" Color="#FFFFFF" />
   <SolidColorBrush x:Key="Raised" Color="#FFFFFF" />
-  <SolidColorBrush x:Key="Ink" Color="#16191B" />
-  <SolidColorBrush x:Key="InkMuted" Color="#50585C" />
-  <SolidColorBrush x:Key="InkFaint" Color="#5F676C" />
-  <SolidColorBrush x:Key="Line" Color="#DADEE0" />
-  <SolidColorBrush x:Key="ControlLine" Color="#8A9296" />
-  <SolidColorBrush x:Key="Hover" Color="#E3E7E8" />
-  <SolidColorBrush x:Key="Accent" Color="#0A6562" />
+  <SolidColorBrush x:Key="Note" Color="#EFEFF1" />
+  <SolidColorBrush x:Key="Hover" Color="#EAEAEC" />
+  <SolidColorBrush x:Key="Ink" Color="#1A1A1D" />
+  <SolidColorBrush x:Key="InkMuted" Color="#55555C" />
+  <SolidColorBrush x:Key="InkFaint" Color="#66666E" />
+  <SolidColorBrush x:Key="Line" Color="#E4E4E7" />
+  <SolidColorBrush x:Key="ButtonLine" Color="#D0D0D5" />
+  <SolidColorBrush x:Key="ControlLine" Color="#8A8A92" />
+  <SolidColorBrush x:Key="Measure" Color="#3F3F46" />
+  <SolidColorBrush x:Key="Accent" Color="#606ACC" />
   <SolidColorBrush x:Key="OnAccent" Color="#FFFFFF" />
-  <SolidColorBrush x:Key="AccentSoft" Color="#D9E9E8" />
-  <SolidColorBrush x:Key="Attention" Color="#AD3D18" />
+  <SolidColorBrush x:Key="AccentInk" Color="#4B55B5" />
+  <SolidColorBrush x:Key="AccentSoft" Color="#E9EAF8" />
+  <SolidColorBrush x:Key="Attention" Color="#C0302A" />
   <SolidColorBrush x:Key="OnAttention" Color="#FFFFFF" />
-  <SolidColorBrush x:Key="Opportunity" Color="#805A00" />
-  <SolidColorBrush x:Key="Scrim" Color="#66101314" />
-  <SolidColorBrush x:Key="Kind.Applications" Color="#257DE0" />
-  <SolidColorBrush x:Key="Kind.Media" Color="#F47230" />
-  <SolidColorBrush x:Key="Kind.Documents" Color="#00B894" />
-  <SolidColorBrush x:Key="Kind.Archives" Color="#F2A600" />
-  <SolidColorBrush x:Key="Kind.Development" Color="#EE7FAC" />
-  <SolidColorBrush x:Key="Kind.GamesAndDiskImages" Color="#008A17" />
-  <SolidColorBrush x:Key="Kind.System" Color="#6A4CE2" />
-  <SolidColorBrush x:Key="Kind.Other" Color="#98A1A5" />
+  <SolidColorBrush x:Key="Opportunity" Color="#7B45C4" />
+  <SolidColorBrush x:Key="Done" Color="#2B7A2A" />
+  <SolidColorBrush x:Key="Scrim" Color="#66101012" />
+  <SolidColorBrush x:Key="Kind.Applications" Color="#5488FA" />
+  <SolidColorBrush x:Key="Kind.Media" Color="#E8743D" />
+  <SolidColorBrush x:Key="Kind.Documents" Color="#0F7398" />
+  <SolidColorBrush x:Key="Kind.Archives" Color="#946B03" />
+  <SolidColorBrush x:Key="Kind.Development" Color="#B03C6C" />
+  <SolidColorBrush x:Key="Kind.GamesAndDiskImages" Color="#6738BE" />
+  <SolidColorBrush x:Key="Kind.System" Color="#753511" />
+  <SolidColorBrush x:Key="Kind.Other" Color="#97979E" />
 </ResourceDictionary>
