@@ -35,6 +35,9 @@ public interface IWindowsSettings
 
     PowerTimes ReadPower(PowerReading reading);
 
+    /// <summary>The registry keys that a write would have to make first, outermost first.</summary>
+    IReadOnlyList<string> MissingKeys(WindowsSetting setting);
+
     /// <summary>Stores the number and returns the registry keys that had to be made for it, outermost first.</summary>
     IReadOnlyList<string> Write(WindowsSetting setting, int number);
 
@@ -62,7 +65,7 @@ public static class SettingsCheck
     /// <summary>The one place that decides whether a setting may be changed. The step asks it again just before the change.</summary>
     public static SettingState Of(WindowsSetting setting, IWindowsSettings windows)
     {
-        string normal = setting.Choice(setting.Default)?.Name ?? setting.DefaultText ?? "Not known";
+        string normal = setting.DefaultText ?? setting.Choice(setting.Default)?.Name ?? "Not known";
         try
         {
             if (setting.Reads is { } reading)

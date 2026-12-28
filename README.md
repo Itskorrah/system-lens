@@ -20,10 +20,11 @@ It runs entirely on your PC. There is no account and no telemetry. It uses the i
 - **Startup apps.** Turns your own startup entries on or off, the same way Task Manager does.
 - **Apps.** What is installed, and which apps have a newer version in the WinGet catalogue. You choose which to update and review them first. You can also search the catalogue for new apps, see who publishes them, and install several at once. An app list saves which apps you have and installs them on another PC.
 - **Preinstalled apps.** Says what each one does, who made it and what stops working without it. You remove the ones you do not want for your account only, and can put them back. Apps that Windows or other apps need are left out, with the reason.
-- **Windows settings.** Settings of the taskbar, File Explorer, privacy, notifications and power, each with what it does, how it is set now and what Windows uses by default. You change the ones you choose for your account only, and undo brings back exactly what was there. There is no "recommended" set. What an employer or school manages is left alone.
+- **Windows settings.** Settings of the taskbar, File Explorer, privacy, notifications, power, colours and Game Mode, each with what it does, how it is set now and what Windows uses by default. You change the ones you choose for your account only, and undo brings back exactly what was there. There is no "recommended" set. What an employer or school manages is left alone.
 - **This PC.** The hardware as Windows reports it.
 - **What changed?** One timeline of apps, updates, drivers, startup entries and settings that changed, beside crashes, unexpected shutdowns and slow periods. For a problem it shows what happened shortly before, how well that fits and how to check it yourself. It says "before", not "because", and names what cannot be known.
 - **Gaming.** Records a game or any other app from the outside: average frame rate, the slowest 1% of frames, frame times and stutter. It says what probably limited the game, why it thinks so and how to check it. It compares two sessions and calls a difference an improvement only if it is larger than runs normally differ by. Nothing is loaded into the game. Frame rates need administrator rights or the Windows group Performance Log Users.
+- **Profiles.** Gaming, work, battery and quiet each change a few settings together. You see what you gain and what it costs, take out what you do not want, and get back exactly what was there when you end one. A choice you made in the meantime stays. Nothing switches by itself. The profiles are small, because they use only documented settings of your own account, and each page says what only Windows Settings can change.
 - **History.** Every change SystemLens made, with undo. Also crashes from the Windows event log, and free space over time.
 
 Any term with a dotted underline opens an explanation that uses the readings from your own PC.
@@ -53,7 +54,7 @@ The build is unsigned, so SmartScreen will warn you. If you would rather not tru
 
 To look around without reading anything from your PC, run `SystemLens.exe --demo`.
 
-To remove it, delete the folder you unzipped and `%LOCALAPPDATA%\SystemLens`, which holds its history.
+To remove it, end a profile that is on, then delete the folder you unzipped and `%LOCALAPPDATA%\SystemLens`, which holds its history and what undo needs.
 
 ## Build
 

@@ -11,5 +11,6 @@
     <EmbeddedResource Include="Storage\cleanup-catalog.json" LogicalName="cleanup-catalog.json" />
     <EmbeddedResource Include="Apps\preinstalled-apps.json" LogicalName="preinstalled-apps.json" />
     <EmbeddedResource Include="Settings\windows-settings.json" LogicalName="windows-settings.json" />
+    <EmbeddedResource Include="Profiles\profiles.json" LogicalName="profiles.json" />
   </ItemGroup>
 </Project>

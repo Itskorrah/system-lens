@@ -258,6 +258,49 @@
       "defaultText": "Depends on the PC",
       "onlyInWindows": "It applies to the whole PC, not only to your account.",
       "page": "ms-settings:powersleep", "source": "https://support.microsoft.com/windows/change-the-power-mode-for-your-windows-pc-c2aff038-22c9-f46d-5ca0-78696fdf2de8"
+    },
+    {
+      "id": "game-mode", "group": "other", "name": "Game Mode",
+      "what": "While a game runs, Windows gives less to its own background work, such as Windows Update, and holds back the messages of that work.",
+      "limits": "Microsoft names no number of frames for it. It helps most when Windows would be busy beside the game, so measure it on the page Gaming if you want to know.",
+      "key": "Software\\Microsoft\\GameBar", "value": "AutoGameModeEnabled", "default": 1, "minBuild": 22000,
+      "choices": [
+        { "data": 0, "name": "Off", "effect": "Windows treats a game like any other app." },
+        { "data": 1, "name": "On", "effect": "Windows turns Game Mode on by itself for most games and off again afterwards." }
+      ],
+      "page": "ms-settings:gaming-gamemode", "source": "https://learn.microsoft.com/training/modules/optimize-windows-gaming/4-performance-gaming-features"
+    },
+    {
+      "id": "look-apps", "group": "other", "name": "Colours of apps",
+      "what": "Whether apps show dark text on a light page or light text on a dark one.",
+      "limits": "Only apps that follow this choice change. A dark screen saves energy mainly on an OLED display.",
+      "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "value": "AppsUseLightTheme", "default": 1, "minBuild": 22000, "showsAtOnce": true, "tells": "colours",
+      "choices": [
+        { "data": 0, "name": "Dark", "effect": "File Explorer, Settings and other apps that follow Windows turn dark." },
+        { "data": 1, "name": "Light", "effect": "File Explorer, Settings and other apps that follow Windows turn light." }
+      ],
+      "page": "ms-settings:personalization-colors", "source": "https://learn.microsoft.com/windows/apps/develop/settings/settings-common"
+    },
+    {
+      "id": "look-windows", "group": "other", "name": "Colours of the taskbar and Start",
+      "what": "Whether Windows itself is dark or light.",
+      "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "value": "SystemUsesLightTheme", "default": 0, "defaultText": "Light", "minBuild": 22000, "showsAtOnce": true, "tells": "colours",
+      "choices": [
+        { "data": 0, "name": "Dark", "effect": "The taskbar, Start and the notification centre turn dark." },
+        { "data": 1, "name": "Light", "effect": "The taskbar, Start and the notification centre turn light." }
+      ],
+      "page": "ms-settings:personalization-colors", "source": "https://learn.microsoft.com/windows/apps/develop/settings/settings-common"
+    },
+    {
+      "id": "look-transparency", "group": "other", "name": "Transparency effects",
+      "what": "Lets the colours behind the taskbar, Start and some windows shine through.",
+      "limits": "Energy saver turns the effects off as well for as long as it is on.",
+      "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "value": "EnableTransparency", "default": 0, "defaultText": "On", "minBuild": 22000, "showsAtOnce": true, "tells": "colours",
+      "choices": [
+        { "data": 0, "name": "Off", "effect": "The taskbar, Start and some windows get a plain colour." },
+        { "data": 1, "name": "On", "effect": "The taskbar, Start and some windows let a little of what is behind them through." }
+      ],
+      "page": "ms-settings:personalization-colors", "source": "https://learn.microsoft.com/windows/apps/develop/settings/settings-common"
     }
   ]
 }

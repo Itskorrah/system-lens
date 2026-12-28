@@ -39,8 +39,8 @@ What each word means:
 | Installing the apps of a list | Partly verified | CI saves a list, opens it, installs one small missing tool for real, and has WinGet import and export the same format. Comparing 40 apps took 6 seconds on one PC. A long list of large apps has not been installed. |
 | Listing preinstalled apps, with what each does and why others are left out | Verified | Read on one real PC, read-only, in 0.6 seconds for 130 packages. The list knows 83 apps and offers 30 of them. Each Store page was checked in December 2026. |
 | Removing preinstalled apps and putting them back | Verified in CI | Real apps on a temporary Windows 11 machine, including an app of which Windows kept no copy. Windows adding an app again by itself, and opening the Microsoft Store, have not been tried. Not run on a personal PC by the developers. |
-| Showing Windows settings, what each does and its default | Verified | 25 settings of the taskbar, File Explorer, privacy, notifications and power. Read on one real PC, read-only. Seven are explained but not read, because they belong to Windows Settings. |
-| Changing Windows settings and undoing it | Verified in CI | 16 settings of the current user. Every choice is made, checked and undone on a temporary Windows 11 machine, also from "not set". Settings under a real employer's or school's management have not been tried, only the policy values themselves. Not run on a personal PC by the developers. |
+| Showing Windows settings, what each does and its default | Verified | 29 settings of the taskbar, File Explorer, privacy, notifications, power, colours and Game Mode. Read on one real PC, read-only. Seven are explained but not read, because they belong to Windows Settings. |
+| Changing Windows settings and undoing it | Verified in CI | 20 settings of the current user. Every choice is made, checked and undone on a temporary Windows 11 machine, also from "not set". Settings under a real employer's or school's management have not been tried, only the policy values themselves. Not run on a personal PC by the developers. |
 | Uninstalling other apps | Planned | Opens Windows Settings. |
 | Crash and shutdown history | Verified | Last 30 days of the Windows event log. |
 | What changed? Timeline of apps, updates, drivers, startup entries and settings | Verified | Read on one real PC, read-only, in 0.5 seconds. The counts agreed with the event logs. Two looks in a row noticed nothing. Reading Windows Installer entries is also tested in CI with written entries. Apps with a setup program of their own show only the date of their latest change. |
@@ -49,9 +49,12 @@ What each word means:
 | Gaming: recording frame rate, slowest 1%, frame times and stutter | Partly verified | Real event tracing was tested with a small Direct3D 11 program in CI and on one PC, there also at 500 frames a second. **No real game has been recorded yet.** Direct3D 9 and 12, Vulkan, OpenGL and frame generation have not been tried. Frame rates need administrator rights or the group Performance Log Users. Without them they are shown as missing. |
 | Gaming: what limited it | Partly verified | Tested with made-up series: steady, uneven, a pause, alt-tab, a frame rate limit, variable refresh rate, frame generation and several windows. The limits have not been checked against a real game or a real graphics card under load. |
 | Gaming: comparing two sessions | Partly verified | Tested with made-up sessions. A difference within the normal variation is never called better or worse. |
+| Profiles: switching settings together and restoring them | Verified in CI | Gaming, work, battery and quiet go on and off on a temporary Windows 11 machine, also one after another, and leave exactly what was stored before. Crashes, newer choices, new policies and settings that disappear are tested with made-up states. Reading was checked on one real PC, read-only. Not switched on on a personal PC by the developers. |
+| Profiles: what they gain | Partly verified | They promise little, and gaming leads to a measurement. The battery profile has not been tried on a battery. The switch for Game Mode in Windows Settings has not been seen to follow the stored value. |
+| Profiles that switch by themselves | Not planned yet | It would work only while SystemLens is open. See [ADR 11](adr/0011-profiles-are-reviewed-setting-changes.md). |
 | Free space over time | Verified | One reading for each day the app is opened. |
-| Explanations | Verified | 45 topics, checked for sources and valid links between topics. |
+| Explanations | Verified | 46 topics, checked for sources and valid links between topics. |
 | Light and dark themes, scaling, keyboard | Partly verified | Contrast, names and table keys are tested. A screen reader has not been tried. |
-| Profiles | Planned | See the [roadmap](ROADMAP.md). |
+| Networking and maintenance | Planned | See the [roadmap](ROADMAP.md). |
 
 Supported systems: 64-bit Windows 11, and Windows 10 version 2004 or later. Development and checks so far used Windows 11. Windows 10 and Arm are untested.

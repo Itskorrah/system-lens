@@ -12,3 +12,4 @@ Each record explains one decision that would be costly to reverse. Add a new rec
 8. [Change Windows settings for one user, from a list of documented settings](0008-change-listed-settings-for-one-user.md)
 9. [Show what changed from what Windows records, and remember the rest](0009-what-changed-from-what-windows-records.md)
 10. [Read frame rates from Windows event tracing, without new rights](0010-frame-rates-from-windows-event-tracing.md)
+11. [A profile is one reviewed change of listed settings](0011-profiles-are-reviewed-setting-changes.md)

@@ -24,7 +24,7 @@ public static partial class TimelineBuilder
     public static Timeline Build(WindowsRecords windows, OwnRecords own, DateTimeOffset now, TimeZoneInfo zone)
     {
         DateTimeOffset from = now - Period;
-        ActionRun[] runs = [.. own.Runs.OrEmpty.Where(r => r.Steps.Any(s => s.Result.Status is StepStatus.Succeeded or StepStatus.Unverified or StepStatus.Restored))];
+        ActionRun[] runs = [.. own.Runs.OrEmpty.Where(r => r.Steps.Any(s => s.Result.Status is StepStatus.Succeeded or StepStatus.Unverified or StepStatus.Restored || s.Result.CanRestore))];
         NoticedChange[] noticed = [.. own.Noticed.OrEmpty.Where(n => !runs.Any(r => Made(r, n)))];
         SlowCheck slow = SlowPeriods.Find(own.Minutes.OrEmpty, zone);
 
@@ -363,7 +363,7 @@ public static partial class TimelineBuilder
     {
         Kind = ChangeKind.BySystemLens,
         When = ChangeTime.At(run.StartedAt),
-        Title = "SystemLens: " + run.Plan.Title + (run.Steps.All(s => s.Result.Status is not (StepStatus.Succeeded or StepStatus.Unverified)) ? ", put back later" : ""),
+        Title = "SystemLens: " + run.Plan.Title + (run.Steps.All(s => s.Result.Status is not (StepStatus.Succeeded or StepStatus.Unverified or StepStatus.Started)) ? ", put back later" : ""),
         Parts = run.Steps.Count > 1 ? [.. run.Steps.Select(s => s.Step.Target)] : [],
         Apps = [.. AppsOf(run)],
         Sources = [ChangeSource.SystemLens],

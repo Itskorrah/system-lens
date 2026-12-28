@@ -183,10 +183,10 @@ public sealed partial class RunViewModel(ActionRun run) : ObservableObject
     public ActionRun Run { get; } = run;
     public string Title { get; } = run.Plan.Title;
     public string StartedAt { get; } = ViewModels.When.Text(run.StartedAt);
-    public IReadOnlyList<PlanStepViewModel> Steps { get; } = [.. run.Steps.Select(s => new PlanStepViewModel(s.Index, s.Step, s.Step.Before.Description, s.Step.ProposedState) { Result = s.Result })];
+    public IReadOnlyList<PlanStepViewModel> Steps { get; } = [.. run.Steps.Select(s => new PlanStepViewModel(s.Index, s.Step, s.Step.Before.Description, s.Step.ProposedState) { Result = Told(run, s.Result) })];
     public bool CanRestore { get; } = run.CanRestore;
     public string Status { get; } = run.Steps.Any(s => s.Result.Status == StepStatus.Restored)
-        ? run.CanRestore ? "Partly put back" : "Put back"
+        ? run.CanRestore ? "Partly put back" : run.Steps.Any(s => IsLeftAlone(s.Result)) ? "Put back, except newer choices" : "Put back"
         : run.Status switch
         {
             RunStatus.Completed => "Done",
@@ -199,6 +199,12 @@ public sealed partial class RunViewModel(ActionRun run) : ObservableObject
 
     [ObservableProperty]
     public partial bool IsOpen { get; set; }
+
+    private static bool IsLeftAlone(StepResult result) => result.Message.StartsWith(ActionExecutor.LeftAlone, StringComparison.Ordinal);
+
+    private static StepResult Told(ActionRun run, StepResult result) => run.Status == RunStatus.Interrupted && result.Status == StepStatus.Started && !result.Message.StartsWith(ActionExecutor.UndoFailed, StringComparison.Ordinal)
+        ? result with { Message = "SystemLens stopped here, so it is not certain that this was changed." + (result.CanRestore ? " It can still be undone." : "") }
+        : result;
 }
 
 public sealed record StabilityRow(string When, string What, string Detail);
@@ -248,7 +254,18 @@ public sealed partial class HistoryViewModel : PageViewModel
     public partial string FreeSpaceNote { get; private set; } = "";
 
     [RelayCommand]
-    public void Restore(RunViewModel run) => _shell.Dialog = new PlanDialogViewModel(_services, run.Run, finished =>
+    public void Restore(RunViewModel run)
+    {
+        if (_services.Profiles.Read() is { } active && active.Run.Id == run.Run.Id)
+        {
+            _shell.Profiles.End(active, _ => Load()); // Undoing the profile that is on is the same as ending it.
+            return;
+        }
+
+        _shell.Dialog = new PlanDialogViewModel(_services, run.Run, OnRestored);
+    }
+
+    private void OnRestored(ActionRun? finished)
     {
         _shell.Dialog = null;
         Load();
@@ -257,7 +274,7 @@ public sealed partial class HistoryViewModel : PageViewModel
             _shell.Storage.MarkOutdated();
             _ = _state.RefreshAsync();
         }
-    });
+    }
 
     protected override void OnShown() => Load();
 

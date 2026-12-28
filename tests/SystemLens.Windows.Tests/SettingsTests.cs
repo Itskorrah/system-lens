@@ -6,6 +6,7 @@ using SystemLens.Windows.Settings;
 
 namespace SystemLens.Windows.Tests;
 
+[Collection(AccountSettings.Name)]
 public class SettingsTests
 {
     private static readonly SettingsCatalog Catalog = SettingsCatalog.Load();

@@ -18,9 +18,10 @@ public sealed class SettingStepHandler(IWindowsSettings windows, SettingsCatalog
             return new StepState("unlisted", "Not known");
         }
 
-        StoredValue stored = windows.Read(setting);
-        return new StepState(Token(stored), SettingsCheck.Describe(setting, stored));
+        return State(setting, windows.Read(setting));
     }
+
+    internal static StepState State(WindowsSetting setting, StoredValue stored) => new(Token(stored), SettingsCheck.Describe(setting, stored));
 
     /// <summary>Nothing stored counts as well when the default is what was chosen, because Windows then works that way.</summary>
     public bool IsSatisfied(PlanStep step, StepState state)
@@ -43,6 +44,9 @@ public sealed class SettingStepHandler(IWindowsSettings windows, SettingsCatalog
             ?? (choice is null || choice.Name != change.Choice ? "This version of SystemLens does not know that choice." : choice.OnlyInWindows);
     }
 
+    public string? Prepare(PlanStep step) =>
+        Find(step) is { Key: not null } setting ? string.Join('|', windows.MissingKeys(setting).Prepend(step.Before.Token)) : null;
+
     public StepOutcome Execute(PlanStep step, IProgress<string> activity, CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
@@ -56,20 +60,21 @@ public sealed class SettingStepHandler(IWindowsSettings windows, SettingsCatalog
         cancellation.ThrowIfCancellationRequested();
         WindowsSetting setting = Find(step) is { Key: not null } found ? found : throw new InvalidOperationException(Unlisted);
         (StoredValue earlier, string[] made) = Parse(setting, restoreData);
-        if (SettingsCheck.Of(setting, windows) is { CanChange: false } state)
-        {
-            throw new InvalidOperationException(state.Reason);
-        }
-
         StepState now = Observe(step);
         if (now.Token == Token(earlier))
         {
             return; // The user or Windows was faster.
         }
 
-        if (!IsSatisfied(step, now))
+        // Only exactly what SystemLens stored is its own. Someone who cleared the value made a newer choice, even if Windows works the same.
+        if (now.Token != Token(((SettingStep)step).Value))
         {
-            throw new InvalidOperationException("The setting was changed after SystemLens changed it. It is now: " + now.Description + ".");
+            throw new ChangedSinceException("The setting was changed after SystemLens changed it. It is now: " + now.Description + ".");
+        }
+
+        if (SettingsCheck.Of(setting, windows) is { CanChange: false } state)
+        {
+            throw new InvalidOperationException(state.Reason);
         }
 
         if (earlier.Kind == StoredKind.NotSet)
@@ -110,7 +115,12 @@ public sealed class SettingStepHandler(IWindowsSettings windows, SettingsCatalog
 
     private WindowsSetting? Find(PlanStep step) => catalog.Find(((SettingStep)step).SettingId);
 
-    private static string Token(int number) => number.ToString(CultureInfo.InvariantCulture);
+    /// <summary>The way back from the token of a state. Anything that is not a number or "not set" is of another kind.</summary>
+    internal static StoredValue Parse(string token) => token == NotSet ? StoredValue.NotSet
+        : int.TryParse(token, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int number) ? new StoredValue(StoredKind.Number, number)
+        : new StoredValue(StoredKind.Other);
+
+    internal static string Token(int number) => number.ToString(CultureInfo.InvariantCulture);
 
     private static string Token(StoredValue stored) => stored.Kind switch
     {

@@ -2,9 +2,9 @@
 
 For whoever picks this up next. Update it when you stop.
 
-**Version:** 0.1.0-alpha.10, which records gaming sessions and compares them. Nothing is half finished.
+**Version:** 0.1.0-alpha.11, which adds profiles. Nothing is half finished.
 
-**Waiting for a person:** no real game has been recorded yet. Record one with Direct3D 11 or 12 and one with Vulkan, and compare the average with the game's own counter. Look for frames shown as missing, a rate that is exactly half or double, and a limit that does not fit.
+**Waiting for a person:** no real game has been recorded yet. Record one with Direct3D 11 or 12 and one with Vulkan, and compare the average with the game's own counter. Look for frames shown as missing, a rate that is exactly half or double, and a limit that does not fit. Two things about profiles need a look as well, on a PC whose owner agrees: whether the Game Mode switch in Windows Settings follows, and what the battery profile saves on a laptop.
 
 ## Done
 
@@ -14,9 +14,8 @@ The app, action pipeline, storage tools, findings, explanations, history, demo, 
 
 Do these one at a time and in this order. A feature is finished when it is merged with green checks, this file is up to date, and a small alpha release is out. The [roadmap](ROADMAP.md) says more about each.
 
-1. Profiles: gaming, work, battery and quiet modes that switch back cleanly.
-2. Networking and maintenance: connection troubleshooting, drivers and system file checks.
-3. Version 1.0: fix what testers find, and add a signed installer if a certificate is paid for.
+1. Networking and maintenance: connection troubleshooting, drivers and system file checks.
+2. Version 1.0: fix what testers find, and add a signed installer if a certificate is paid for.
 
 ## Good to know
 
@@ -49,6 +48,11 @@ Do these one at a time and in this order. A feature is finished when it is merge
 - `--capture <folder>` takes `light`, `dark`, `small`, `large` or `highdpi` and then draws only that part, so several processes can draw at the same time.
 - Frames come from the providers named in [ADR 10](adr/0010-frame-rates-from-windows-event-tracing.md). `SystemLens.Bench -- --frames` listens on a real PC and prints counts and costs, without names. Run it after touching `FrameTrace`, because the demo hides faults there.
 - Turning on a provider takes effect a moment later, so the first frames of a program can be missed. Tests wait until frames arrive and count from there.
+- `profiles.json` may name only entries of `windows-settings.json`. [ADR 11](adr/0011-profiles-are-reviewed-setting-changes.md) says how a profile is remembered. `SystemLens.Bench -- --profiles` reads how each would find a real PC and prints counts only.
+- Whether a profile is on is worked out from the record of its change. Do not add a second place that says so. The mark `profile.on` only names the change.
+- A step handler can give what undo needs before the change, through `Prepare`. Do that for new handlers, or a crash in the middle loses it.
+- For the colours, "not set" is not what Windows is delivered with. `defaultText` in the list says what people have, and `default` what Windows does when nothing is stored.
+- To try a crash, let a fake throw `OutOfMemoryException`. The executor does not catch it, so everything stops as it would in a real crash.
 - The numbers that decide what limited a game are constants in `LimitReport`, and those for a fair comparison are in `SessionComparison`. Both work on kept sessions, so a change also applies to old ones.
 - The storage scanner runs its threads below normal priority. On a machine where every core is busy, a tiny scan can take many seconds. Do not give a test a short time limit for it.
 - `MoveStep` covers both moving and renaming. `MoveStepHandler` moves within a drive, and `DriveCopy` does the copy, compare and remove for another one. Tests on a PC with one drive pass `isOtherDrive` to take that path.

@@ -65,6 +65,23 @@ public sealed record SessionComparison
     }
 
     /// <summary>
+    /// The newest session since a moment and the newest one of the same app that ended before it. Null when there is no such
+    /// pair, or when one of the two has no frame rate to compare.
+    /// </summary>
+    public static (GameSession Before, GameSession After)? Around(IReadOnlyList<GameSession> sessions, DateTimeOffset moment)
+    {
+        foreach (GameSession after in sessions.Where(s => s.Frames is not null && s.StartedAt >= moment).OrderByDescending(s => s.StartedAt))
+        {
+            if (sessions.Where(s => s.Frames is not null && s.App.Equals(after.App, StringComparison.OrdinalIgnoreCase) && s.StartedAt.AddSeconds(s.Seconds) <= moment).MaxBy(s => s.StartedAt) is { } before)
+            {
+                return (before, after);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Changes between two sessions that could matter for a game: drivers, Windows updates, settings, the game itself and
     /// what SystemLens changed. They happened between them, which does not make them the reason.
     /// </summary>

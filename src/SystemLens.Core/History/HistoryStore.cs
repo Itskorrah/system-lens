@@ -197,9 +197,14 @@ public sealed class HistoryStore : IActionJournal, IDisposable
     public int MarkInterruptedRuns() =>
         Execute("UPDATE run SET status = 'Interrupted' WHERE status = 'Running'");
 
-    public IReadOnlyList<ActionRun> Recent(int count)
+    public IReadOnlyList<ActionRun> Recent(int count) => Runs("ORDER BY started DESC LIMIT $a", count);
+
+    /// <summary>The newest run of one plan, however long ago, or null when it never started.</summary>
+    public ActionRun? RunOf(Guid planId) => Runs("WHERE json_extract(plan, '$.Id') = $a ORDER BY started DESC LIMIT 1", planId.ToString()) is [var run] ? run : null;
+
+    private IReadOnlyList<ActionRun> Runs(string which, object value)
     {
-        var runs = Query("SELECT id, plan, started, finished, status FROM run ORDER BY started DESC LIMIT $a",
+        var runs = Query("SELECT id, plan, started, finished, status FROM run " + which,
             r => new ActionRun
             {
                 Id = Guid.Parse(r.GetString(0)),
@@ -209,7 +214,7 @@ public sealed class HistoryStore : IActionJournal, IDisposable
                 Status = Enum.Parse<RunStatus>(r.GetString(4)),
                 Steps = [],
             },
-            count);
+            value);
         return [.. runs.Select(run => run with
         {
             Steps = Query("SELECT position, result FROM step WHERE run = $a ORDER BY position",

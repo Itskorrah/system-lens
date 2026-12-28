@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "profiles": [
+    {
+      "id": "gaming", "name": "Gaming",
+      "what": "Fewer interruptions while you play.",
+      "limits": "There is little here, and that is on purpose. Most PCs have Game Mode on already, and what else could matter to games needs administrator rights, applies to the whole PC or can only be chosen in Windows Settings. Do not expect more frames. Record a session before and after to see what changes on your PC.",
+      "items": [
+        { "setting": "game-mode", "value": 1, "gain": "While a game runs, Windows gives less to its own background work and holds back its messages.", "loss": "Updates and other work of Windows can take longer while you play." },
+        { "setting": "notifications-flashing", "value": 0, "gain": "No taskbar button flashes beside a game in a window.", "loss": "You may notice later that an app is waiting for you." }
+      ],
+      "links": [
+        { "name": "Do not disturb", "why": "Windows can turn it on by itself while you play. Other programs have no documented way to do that.", "page": "ms-settings:notifications" },
+        { "name": "Refresh rate", "why": "A display below its best rate shows fewer frames than the game draws. It applies to everyone who uses the display.", "page": "ms-settings:display-advanced" },
+        { "name": "Power mode", "why": "It applies to the whole PC, not only to your account.", "page": "ms-settings:powersleep" }
+      ]
+    },
+    {
+      "id": "work", "name": "Work",
+      "what": "Find windows and files faster, with fewer suggestions.",
+      "limits": "This changes what you see, not how fast the PC is. How long the screen stays on is a setting for the whole PC, so choose that in Windows Settings.",
+      "items": [
+        { "setting": "taskbar-labels", "value": 1, "gain": "Each window has a button with its title, so you find the right one among several.", "loss": "Taskbar buttons take more room until the taskbar is full." },
+        { "setting": "explorer-extensions", "value": 0, "gain": "You see whether a file is a .docx, a .pdf or a program.", "loss": "File names get longer, and you can change the ending by accident while renaming. Windows warns you then." },
+        { "setting": "notifications-start-tips", "value": 0, "gain": "Start shows no tips and suggested apps.", "loss": "You hear less about new features." }
+      ],
+      "links": [
+        { "name": "Focus", "why": "A timer that also turns on do not disturb. Other programs have no documented way to set it up for you.", "page": "ms-settings:quiethours" },
+        { "name": "Screen and sleep times", "why": "They belong to the power plan, and a PC has one for everyone who uses it.", "page": "ms-settings:powersleep" }
+      ]
+    },
+    {
+      "id": "battery", "name": "Battery",
+      "what": "A darker and simpler screen, which can use a little less energy.",
+      "limits": "This saves little. A dark picture helps mainly on OLED displays. Energy saver, a lower brightness and shorter screen times save much more. They apply to the whole PC, so choose them in Windows Settings.",
+      "items": [
+        { "setting": "look-apps", "value": 0, "gain": "Apps that follow Windows use dark colours, which saves energy on an OLED display.", "loss": "Dark text on a light page is easier to read for many people, above all in bright light." },
+        { "setting": "look-windows", "value": 0, "gain": "The taskbar and Start use dark colours as well.", "loss": "The taskbar and Start look different from what you are used to." },
+        { "setting": "look-transparency", "value": 0, "gain": "Windows no longer has to blend the taskbar and Start with what is behind them.", "loss": "The taskbar and Start look flatter." }
+      ],
+      "links": [
+        { "name": "Energy saver and power mode", "why": "This is where most of the saving is. It applies to the whole PC, not only to your account.", "page": "ms-settings:powersleep" },
+        { "name": "Screen and sleep times", "why": "They belong to the power plan, and a PC has one for everyone who uses it.", "page": "ms-settings:powersleep" },
+        { "name": "Brightness", "why": "It belongs to the display. The screen is one of the largest users of energy in a laptop.", "page": "ms-settings:display" }
+      ]
+    },
+    {
+      "id": "quiet", "name": "Quiet",
+      "what": "A calmer taskbar and Start.",
+      "limits": "Messages in the corner of the screen and sounds still come. Only do not disturb stops them, and Windows gives other programs no documented way to turn it on.",
+      "items": [
+        { "setting": "notifications-flashing", "value": 0, "gain": "No taskbar button flashes for your attention.", "loss": "You may notice later that an app is waiting for you." },
+        { "setting": "notifications-badges", "value": 0, "gain": "No counts of unread messages on the taskbar.", "loss": "You have to open an app to see whether something is new." },
+        { "setting": "notifications-start-tips", "value": 0, "gain": "Start shows no tips and suggested apps.", "loss": "You hear less about new features." }
+      ],
+      "links": [
+        { "name": "Do not disturb", "why": "It sends messages straight to the notification centre. Other programs have no documented way to turn it on.", "page": "ms-settings:notifications" },
+        { "name": "Sounds", "why": "Windows describes no simple way for other programs to turn its sounds off and on again.", "page": "ms-settings:sound" },
+        { "name": "Animation effects", "why": "One switch in Windows covers several settings, and not all of them are documented.", "page": "ms-settings:easeofaccess-visualeffects" }
+      ]
+    }
+  ]
+}

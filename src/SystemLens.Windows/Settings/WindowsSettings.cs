@@ -36,9 +36,11 @@ public sealed class WindowsSettings : IWindowsSettings
         ];
     }
 
+    public IReadOnlyList<string> MissingKeys(WindowsSetting setting) => [.. Ancestors(setting.Key!).Where(k => !Exists(k))];
+
     public IReadOnlyList<string> Write(WindowsSetting setting, int number)
     {
-        string[] made = [.. Ancestors(setting.Key!).Where(k => !Exists(k))];
+        IReadOnlyList<string> made = MissingKeys(setting);
         using (RegistryKey key = Registry.CurrentUser.CreateSubKey(setting.Key!, writable: true))
         {
             key.SetValue(setting.Value!, number, RegistryValueKind.DWord);
@@ -133,7 +135,12 @@ public sealed class WindowsSettings : IWindowsSettings
     {
         if (listener != SettingListener.None)
         {
-            SettingsNative.TellPrograms(listener == SettingListener.Taskbar ? "TraySettings" : "ShellState");
+            SettingsNative.TellPrograms(listener switch
+            {
+                SettingListener.Taskbar => "TraySettings",
+                SettingListener.Explorer => "ShellState",
+                _ => "ImmersiveColorSet",
+            });
         }
     }
 }

@@ -178,7 +178,7 @@ public partial class ScreenTests
     [Fact]
     public Task Every_screen_loads_without_binding_errors_and_names_its_controls_in_dark() => LoadEveryScreen(ThemeChoice.Dark);
 
-    private static Task LoadEveryScreen(ThemeChoice theme) => Ui.WithDemo(async (shell, _) =>
+    private static Task LoadEveryScreen(ThemeChoice theme) => Ui.WithDemo(async (shell, services) =>
     {
         var errors = new Collector();
         PresentationTraceSources.Refresh();
@@ -330,6 +330,31 @@ public partial class ScreenTests
             await settings.ReviewAsync();
             await Check("settings review");
             shell.Dialog!.Cancel();
+
+            ProfilesViewModel profiles = shell.Profiles;
+            foreach (ProfileTab tab in profiles.Tabs)
+            {
+                profiles.Open(tab.Profile.Id);
+                await profiles.ReloadAsync();
+                await Check("profile " + tab.Name);
+            }
+
+            profiles.Open("work");
+            await profiles.ReloadAsync();
+            await profiles.ReviewAsync();
+            await Check("profile review");
+            await shell.Dialog!.ConfirmAsync();
+            await Check("profile switched on");
+            shell.Dialog.Cancel();
+            services.WindowsSettings.Write(services.Settings.Find("taskbar-labels")!, 2);
+            ((Demo.DemoSettings)services.WindowsSettings).Policies.Add("NoFolderOptions");
+            await shell.ProfileOn.RefreshAsync();
+            await Check("profile on");
+            await profiles.EndAsync();
+            await Check("profile end");
+            await shell.Dialog!.ConfirmAsync();
+            await Check("profile partly ended");
+            shell.Dialog.Cancel();
 
             shell.SelectedPage = shell.Pages[0];
             ((OverviewViewModel)shell.Pages[0]).Findings[0].IsOpen = true;

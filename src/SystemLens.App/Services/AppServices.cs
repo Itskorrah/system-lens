@@ -9,6 +9,7 @@ using SystemLens.Core.Gaming;
 using SystemLens.Core.History;
 using SystemLens.Core.Knowledge;
 using SystemLens.Core.Machine;
+using SystemLens.Core.Profiles;
 using SystemLens.Core.Repositories;
 using SystemLens.Core.Settings;
 using SystemLens.Core.Storage;
@@ -92,10 +93,12 @@ public sealed class AppServices : IDisposable
     public required PlanFactory Plans { get; init; }
     public required MonitorService Monitor { get; init; }
     public ChangeMemory Memory => field ??= new ChangeMemory(History);
+    public ProfileSwitch Profiles => field ??= new ProfileSwitch(History, Executor, Settings, WindowsSettings);
     public KnowledgeBase Knowledge { get; } = KnowledgeBase.Load();
     public CleanupCatalog Cleanup { get; } = CleanupCatalog.Load();
     public PreinstalledCatalog Preinstalled { get; } = PreinstalledCatalog.Load();
     public SettingsCatalog Settings { get; } = SettingsCatalog.Load();
+    public ProfileCatalog ProfileList { get; } = ProfileCatalog.Load();
     public DiagnosticEngine Diagnostics { get; } = DiagnosticEngine.CreateDefault();
 
     public StorageScanner CreateScanner() => new(Directories);
