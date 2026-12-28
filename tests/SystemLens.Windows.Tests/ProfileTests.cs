@@ -7,6 +7,13 @@ using SystemLens.Windows.Settings;
 
 namespace SystemLens.Windows.Tests;
 
+/// <summary>Tests that change the settings of the account take turns, or one would see what another just wrote.</summary>
+public static class AccountSettings
+{
+    public const string Name = "Settings of this account";
+}
+
+[Collection(AccountSettings.Name)]
 public class ProfileTests
 {
     private static readonly SettingsCatalog Catalog = SettingsCatalog.Load();
