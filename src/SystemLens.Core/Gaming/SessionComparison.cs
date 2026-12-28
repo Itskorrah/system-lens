@@ -80,7 +80,7 @@ public sealed record SessionComparison
         before.Id == after.Id ? "Choose two different sessions."
         : !before.App.Equals(after.App, StringComparison.OrdinalIgnoreCase) ? "These sessions are of different apps, so comparing them says nothing."
         : before.Frames is null || after.Frames is null ? "At least one of these sessions has no frame rate, so they cannot be compared."
-        : before.LostRecords > 0 || after.LostRecords > 0 ? "Windows dropped some records in at least one of these sessions, so its numbers are not reliable enough to compare."
+        : before.LostRecords > 0 || after.LostRecords > 0 ? "Some records went missing in at least one of these sessions, so its numbers are not reliable enough to compare."
         : before.CountedSeconds < FewestSeconds || after.CountedSeconds < FewestSeconds ? $"At least one of these sessions counts less than {FewestSeconds:0} seconds, which is too short to compare."
         : null;
 

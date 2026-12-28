@@ -45,11 +45,14 @@ public sealed unsafe class FrameTrace : IDisposable
     private GCHandle _self;
     private ulong _reader = TraceNative.InvalidTrace;
     private Thread? _thread;
+    private readonly int _most;
     private long _lost;
+    private long _leftOut;
     private bool _stopped;
 
-    private FrameTrace(IEnumerable<int> processes, long start)
+    private FrameTrace(IEnumerable<int> processes, long start, int most)
     {
+        _most = most;
         _processes = [.. processes];
         _start = start;
         _name = SessionName + Environment.ProcessId.ToString(CultureInfo.InvariantCulture) + "." + Guid.NewGuid().ToString("N")[..8];
@@ -81,7 +84,10 @@ public sealed unsafe class FrameTrace : IDisposable
 
     /// <param name="processes">The processes to listen to. None means every process.</param>
     /// <param name="start">The Stopwatch timestamp that counts as zero.</param>
-    public static FrameTrace Start(IEnumerable<int> processes, long start) => new(processes, start);
+    public static FrameTrace Start(IEnumerable<int> processes, long start) => new(processes, start, MostFrames);
+
+    /// <param name="most">How many frames are kept. Tests use a small number.</param>
+    internal static FrameTrace Start(IEnumerable<int> processes, long start, int most) => new(processes, start, most);
 
     public int Count
     {
@@ -94,7 +100,7 @@ public sealed unsafe class FrameTrace : IDisposable
         }
     }
 
-    /// <summary>Ends the session and returns what arrived, with the number of records Windows had to drop.</summary>
+    /// <summary>Ends the session and returns what arrived, with the number of records that are missing: dropped by Windows, or above the limit here.</summary>
     public (IReadOnlyList<Frame> Frames, long Lost) Stop()
     {
         EndSession();
@@ -102,7 +108,7 @@ public sealed unsafe class FrameTrace : IDisposable
         {
             // Processors write into buffers of their own, so records can arrive slightly out of order.
             _frames.Sort((a, b) => a.At.CompareTo(b.At));
-            return (_frames, _lost);
+            return (_frames, _lost + _leftOut);
         }
     }
 
@@ -385,13 +391,13 @@ public sealed unsafe class FrameTrace : IDisposable
 
         lock (_gate)
         {
-            if (_frames.Count < MostFrames)
+            if (_frames.Count < _most)
             {
                 _frames.Add(frame);
             }
             else
             {
-                _lost++;
+                _leftOut++;
             }
         }
     }

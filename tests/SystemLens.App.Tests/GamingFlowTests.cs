@@ -49,6 +49,23 @@ public class GamingFlowTests
     });
 
     [Fact]
+    public Task Closing_keeps_what_was_recorded_also_while_it_is_being_saved() => WithPage(async (_, services, page) =>
+    {
+        int before = services.History.Sessions().Count;
+        await page.StartAsync();
+        await Task.Delay(1300);
+        Task stop = page.StopAsync();
+        page.FinishBeforeExit();
+        Assert.Equal(before + 1, services.History.Sessions().Count);
+        await stop;
+
+        await page.StartAsync();
+        await Task.Delay(1300);
+        page.FinishBeforeExit();
+        Assert.Equal(before + 2, services.History.Sessions().Count);
+    });
+
+    [Fact]
     public Task Without_the_right_a_session_still_shows_the_load_and_says_what_is_missing() => WithPage(async (shell, services, page) =>
     {
         ((DemoGameRecorder)services.GameRecorder).Access = new FrameAccess(false, "Not allowed.");

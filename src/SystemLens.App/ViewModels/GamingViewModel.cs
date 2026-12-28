@@ -74,6 +74,7 @@ public sealed partial class GamingViewModel : PageViewModel
     private readonly ShellViewModel _shell;
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(0.5) };
     private IRecording? _recording;
+    private Task? _saving;
     private bool _loaded;
 
     public GamingViewModel(AppServices services, SystemState state, ChangeState changes, ShellViewModel shell)
@@ -235,7 +236,12 @@ public sealed partial class GamingViewModel : PageViewModel
     /// <summary>Closing SystemLens keeps what was recorded so far.</summary>
     public void FinishBeforeExit()
     {
-        if (_recording is { } recording && !IsWorking)
+        if (_saving is { IsCompleted: false } saving)
+        {
+            // Saving does not need this thread, so waiting here cannot block it. What went wrong is reported where it was started.
+            ((IAsyncResult)saving).AsyncWaitHandle.WaitOne();
+        }
+        else if (_recording is { } recording && !IsWorking)
         {
             _clock.Stop();
             _recording = null;
@@ -449,7 +455,9 @@ public sealed partial class GamingViewModel : PageViewModel
         long? saved = null;
         try
         {
-            (saved, string? problem) = await Task.Run(() => Save(recording));
+            Task<(long? Id, string? Problem)> saving = Task.Run(() => Save(recording));
+            _saving = saving;
+            (saved, string? problem) = await saving;
             Outcome = string.Join(" ", new[] { reason, problem }.OfType<string>()) is { Length: > 0 } text ? text : null;
         }
         catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or InvalidOperationException)
@@ -564,7 +572,7 @@ public sealed partial class GamingViewModel : PageViewModel
     {
         if (session.LostRecords > 0)
         {
-            yield return $"Windows dropped {Format.Plural(session.LostRecords, "record", "records")}, so these numbers can be wrong. Do not compare this session.";
+            yield return $"{Format.Plural(session.LostRecords, "record", "records")} went missing during the recording, so these numbers can be wrong. Do not compare this session.";
         }
 
         if (frames.InPairs)

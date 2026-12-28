@@ -350,7 +350,7 @@ public class GamingTests
         Refused(good, "two different");
         Refused(good with { Id = 2, App = "Other.exe" }, "different apps");
         Refused(good with { Id = 2, Frames = null }, "no frame rate");
-        Refused(good with { Id = 2, LostRecords = 3 }, "dropped");
+        Refused(good with { Id = 2, LostRecords = 3 }, "went missing");
         Refused(Session(Frames(20, (_, _) => 10), 20, id: 2), "too short");
     }
 

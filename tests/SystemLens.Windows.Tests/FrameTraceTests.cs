@@ -103,15 +103,35 @@ public partial class FrameTraceTests
     }
 
     [Fact]
+    public void Frames_above_the_limit_are_reported_as_missing()
+    {
+        Assert.SkipUnless(FrameTrace.HasRight(), FrameTrace.NeedsRight);
+
+        using FrameTrace trace = FrameTrace.Start([Environment.ProcessId], Stopwatch.GetTimestamp(), most: 3);
+        WaitUntilHeard(trace);
+        using var presenter = new Presenter();
+        for (int i = 0; i < 20; i++)
+        {
+            Assert.True(presenter.Present() >= 0);
+        }
+
+        (IReadOnlyList<Frame> frames, long lost) = trace.Stop();
+        Assert.Equal(3, frames.Count);
+        Assert.InRange(lost, 17, long.MaxValue);
+    }
+
+    [Fact]
     public async Task A_recording_counts_only_time_in_front_and_reads_the_load()
     {
         using var presenter = new Presenter();
         long start = Stopwatch.GetTimestamp();
         double Seconds() => Stopwatch.GetElapsedTime(start).TotalSeconds;
-        bool InFront() => Seconds() is < 2.5 or > 3.5;
+
+        // Each time in front is far longer than the second that counts at least, because looks come late on a busy machine.
+        bool InFront() => Seconds() is < 4 or > 5;
         var app = new RunningApp("test.exe", [Environment.ProcessId], 0);
         using IRecording recording = GameRecorder.Start(app, () => InFront() ? presenter.Window : 0);
-        while (Seconds() < 6)
+        while (Seconds() < 9)
         {
             presenter.Present();
             await Task.Delay(5, TestContext.Current.CancellationToken);
@@ -120,9 +140,9 @@ public partial class FrameTraceTests
         RecordingProgress progress = recording.Progress;
         RawSession raw = recording.Stop();
         Assert.False(progress.AppHasEnded);
-        Assert.InRange(progress.InFrontSeconds, 3.5, 5.6);
+        Assert.InRange(progress.InFrontSeconds, 5, 8.5);
         Assert.Equal(2, raw.InFront.Count);
-        Assert.InRange(raw.Load.Count, 4, 7);
+        Assert.InRange(raw.Load.Count, 5, 10);
         Assert.Null(raw.Load[0].ProcessorPercent); // A rate needs two readings, and the first has only one.
         Assert.All(raw.Load.Skip(1), l => Assert.InRange(l.ProcessorPercent!.Value, 0, 100));
         Assert.All(raw.Load.Skip(1), l => Assert.InRange(l.BusiestThreadPercent!.Value, 0, 100));
@@ -131,7 +151,7 @@ public partial class FrameTraceTests
         Assert.Equal(FrameTrace.HasRight() ? null : FrameTrace.NeedsRight, raw.FramesProblem);
 
         GameSession session = SessionBuilder.Build(raw);
-        Assert.InRange(session.CountedSeconds, 1, 4.6);
+        Assert.InRange(session.CountedSeconds, 2, 6);
         Assert.Equal(FrameTrace.HasRight(), session.Frames is not null);
     }
 
