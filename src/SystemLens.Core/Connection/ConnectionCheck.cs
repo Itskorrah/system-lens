@@ -61,7 +61,7 @@ public static class ConnectionCheck
         {
             contacts.Add(proxy.Kind == ProxyKind.Script
                 ? new("The proxy that the script on " + (proxy.Place ?? "your network") + " names", "The script is read, and the test page is also opened through that proxy, as a browser would. Their names are looked up first.", "Which page was opened.")
-                : new("Your proxy, " + (proxy.Place ?? "as set in Windows"), "The test page is also opened through it, as a browser would. If it has a name, that is looked up first.", "Which page was opened."));
+                : new("Your proxy, " + (proxy.Place ?? "as set in Windows"), "The test page is also opened through it. If it has a name, that is looked up first.", "Which page was opened."));
         }
 
         contacts.Add(new(

@@ -37,6 +37,9 @@ public sealed record ProxySetup(ProxyKind Kind, string? Place = null)
 {
     /// <summary>Someone or something chose a proxy. "Automatic" is how Windows is delivered, and normally finds none.</summary>
     public bool IsChosen => Kind is ProxyKind.Script or ProxyKind.Manual;
+
+    /// <summary>Windows goes around the proxy for the test page. The test still goes through it, because other websites depend on it.</summary>
+    public bool SkipsTestPage { get; init; }
 }
 
 /// <summary>How this PC is connected. All of it is read from Windows, without sending anything.</summary>

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.IO.Enumeration;
 using System.Net;
 using System.Net.Http;
 using System.Net.NetworkInformation;
@@ -37,14 +38,19 @@ public sealed class ConnectionProbe : IConnectionProbe
             RouteV4 = ConnectionNative.AdapterFor(IPAddress.Parse(ConnectionCheck.OutsideV4))?.ToString("B"),
             RouteV6 = ConnectionNative.AdapterFor(IPAddress.Parse(ConnectionCheck.OutsideV6))?.ToString("B"),
             Windows = opinion,
-            Proxy = ConnectionNative.ReadProxy() is { } proxy ? Describe(proxy.IsAutomatic, proxy.Script, proxy.Proxy) : null,
+            Proxy = ConnectionNative.ReadProxy() is { } proxy ? Describe(proxy.IsAutomatic, proxy.Script, proxy.Proxy, proxy.Bypass) : null,
         };
     }
 
-    internal static ProxySetup Describe(bool isAutomatic, string? script, string? proxy) =>
+    internal static ProxySetup Describe(bool isAutomatic, string? script, string? proxy, string? bypass = null) =>
         script is not null ? new ProxySetup(ProxyKind.Script, Uri.TryCreate(script, UriKind.Absolute, out Uri? place) && place.Host.Length > 0 ? place.Host : null)
-        : proxy is not null && PlainProxy(proxy) is { } server ? new ProxySetup(ProxyKind.Manual, server)
+        : proxy is not null && PlainProxy(proxy) is { } server && !Skips(bypass, "any.example") ? new ProxySetup(ProxyKind.Manual, server) { SkipsTestPage = Skips(bypass, ConnectionCheck.PageV4) }
         : new ProxySetup(isAutomatic ? ProxyKind.Automatic : ProxyKind.None);
+
+    /// <summary>Whether the exceptions of a proxy, such as "*.example;10.*;&lt;local&gt;", hold for a place. A name that nobody uses matches only an exception for everything.</summary>
+    internal static bool Skips(string? bypass, string host) => (bypass ?? "").Split([';', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Select(rule => rule.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ? rule[7..] : rule)
+        .Any(rule => FileSystemName.MatchesSimpleExpression(rule, host));
 
     /// <summary>Windows keeps either one server for everything or a list such as "http=one:80;https=two:80".</summary>
     internal static string? PlainProxy(string setting)

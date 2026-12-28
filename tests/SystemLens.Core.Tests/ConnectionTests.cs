@@ -264,6 +264,10 @@ public class ConnectionTests
         Assert.Equal(ConnectionVerdict.Proxy, report.Verdict);
         Assert.Contains("proxy.example:8080", report.Meaning, StringComparison.Ordinal);
         Assert.Equal("ms-settings:network-proxy", report.Actions[0].Destination);
+        Assert.StartsWith("Likely", report.Sure, StringComparison.Ordinal);
+
+        ConnectionFacts skipped = facts with { Proxy = facts.Proxy! with { SkipsTestPage = true } };
+        Assert.StartsWith("Possible", (await Run(skipped, new Net { Proxied = PageOutcome.NoConnection })).Report.Sure, StringComparison.Ordinal);
     }
 
     [Theory]

@@ -146,7 +146,20 @@ public class ConnectionProbeTests
         Assert.Equal(new ProxySetup(ProxyKind.Manual, "a:1"), ConnectionProbe.Describe(true, null, "a:1"));
         Assert.Equal(new ProxySetup(ProxyKind.Automatic), ConnectionProbe.Describe(true, null, null));
         Assert.Equal(new ProxySetup(ProxyKind.None), ConnectionProbe.Describe(false, null, null));
+        Assert.Equal(new ProxySetup(ProxyKind.None), ConnectionProbe.Describe(false, null, "a:1", "*"));
+        Assert.True(ConnectionProbe.Describe(false, null, "a:1", "10.*;*.msftconnecttest.com").SkipsTestPage);
+        Assert.False(ConnectionProbe.Describe(false, null, "a:1", "10.*;<local>;*.example.org").SkipsTestPage);
     }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("<local>", false)]
+    [InlineData("10.*;<local>", false)]
+    [InlineData("*.EXAMPLE.org", true)]
+    [InlineData("http://www.example.org", true)]
+    [InlineData("example.org", false)]
+    [InlineData("a.example <local> *", true)]
+    public void Exceptions_of_a_proxy_are_understood(string? bypass, bool expected) => Assert.Equal(expected, ConnectionProbe.Skips(bypass, "www.example.org"));
 
     [Theory]
     [InlineData(NetworkInterfaceType.Ethernet, true, "Example Gigabit", LinkKind.Cable)]

@@ -99,18 +99,17 @@ internal static unsafe partial class ConnectionNative
     }
 
     /// <summary>The proxy settings of this account. Null when Windows does not give them.</summary>
-    public static (bool IsAutomatic, string? Script, string? Proxy)? ReadProxy()
+    public static (bool IsAutomatic, string? Script, string? Proxy, string? Bypass)? ReadProxy()
     {
         if (!WinHttpGetIEProxyConfigForCurrentUser(out UserProxy found))
         {
             const int fileNotFound = 2; // Nothing was ever set.
-            return Marshal.GetLastPInvokeError() == fileNotFound ? (false, null, null) : null;
+            return Marshal.GetLastPInvokeError() == fileNotFound ? (false, null, null, null) : null;
         }
 
         string? script = Take(found.Script);
         string? proxy = Take(found.Proxy);
-        _ = Take(found.Bypass);
-        return (found.IsAutomatic != 0, script, proxy);
+        return (found.IsAutomatic != 0, script, proxy, Take(found.Bypass));
     }
 
     /// <summary>Reads the script and asks it for the proxy of one address. An empty text means none, null means that it did not work.</summary>

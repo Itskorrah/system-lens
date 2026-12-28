@@ -283,7 +283,8 @@ public sealed record ConnectionReport
         Meaning = $"Most browsers and apps send everything through {facts.Proxy!.Place ?? "the proxy"}. That did not get to the internet, while the direct way did.",
         Stations = Path(facts, test, NameState(test, facts), StationState.Stops),
         Evidence = [.. Measured(facts, test)],
-        Sure = "Likely. The same page was opened both ways, one after the other.",
+        Sure = facts.Proxy.SkipsTestPage ? "Possible. Windows is set to go around the proxy for the test page, so the proxy may refuse only this page."
+            : "Likely. The same page was opened both ways, one after the other.",
         Limits = "Some proxies are needed only in one place, for example at work, and let nothing through elsewhere.",
         Checks = ["Ask whoever set it up whether it is still needed. A VPN or filter that was removed sometimes leaves a proxy behind.", "If nobody needs it, turn it off in Windows Settings and test again.", "On a PC from an employer or school, leave it on and ask there."],
         Actions = [ProxySettings, Changes],
