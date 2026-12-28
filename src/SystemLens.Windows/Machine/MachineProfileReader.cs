@@ -186,12 +186,13 @@ public static class MachineProfileReader
     }
 
     private static IReadOnlyList<PhysicalDrive> ReadDrives() =>
-        Query(@"root\Microsoft\Windows\Storage", "SELECT FriendlyName, MediaType, BusType, Size, HealthStatus FROM MSFT_PhysicalDisk", o => new PhysicalDrive(
+        Query(@"root\Microsoft\Windows\Storage", "SELECT FriendlyName, MediaType, BusType, Size, HealthStatus, UniqueId, DeviceId FROM MSFT_PhysicalDisk", o => new PhysicalDrive(
             Text(o, "FriendlyName") ?? "Drive",
             Number(o, "MediaType") switch { 3 => DriveMedia.HardDisk, 4 => DriveMedia.SolidState, _ => DriveMedia.Unknown },
             Number(o, "BusType") switch { 7 => "USB", 8 => "RAID", 11 => "SATA", 12 => "SD", 17 => "NVMe", _ => "" },
             Convert.ToInt64(o["Size"] ?? 0L, CultureInfo.InvariantCulture),
-            Number(o, "HealthStatus") switch { 0 => DriveHealth.Healthy, 1 => DriveHealth.Warning, 2 => DriveHealth.Unhealthy, _ => DriveHealth.Unknown }));
+            Number(o, "HealthStatus") switch { 0 => DriveHealth.Healthy, 1 => DriveHealth.Warning, 2 => DriveHealth.Unhealthy, _ => DriveHealth.Unknown },
+            Text(o, "UniqueId") ?? Text(o, "DeviceId") ?? ""));
 
     private static BatteryInfo? ReadBattery()
     {

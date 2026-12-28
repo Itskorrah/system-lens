@@ -23,6 +23,51 @@ public class DiagnosticsTests
         Volumes = [new VolumeInfo(@"C:\", "", "NTFS", 1000 * GB, 400 * GB, true)],
     };
 
+    [Fact]
+    public void A_hidden_finding_comes_back_when_something_newer_happens_or_it_gets_worse()
+    {
+        string folder = Directory.CreateTempSubdirectory("systemlens-test-").FullName;
+        using var history = new HistoryStore(Path.Combine(folder, "history.db"));
+        var hidden = new HiddenFindings(history);
+        var finding = new Finding
+        {
+            RuleId = "rule",
+            Subject = "C:",
+            LatestEvent = Now,
+            Level = FindingLevel.Opportunity,
+            Confidence = Confidence.Measured,
+            Title = "8 times",
+            Meaning = "",
+            Evidence = [],
+            Limits = "",
+            HowToCheck = "",
+        };
+
+        hidden.Hide(finding);
+
+        Assert.True(new HiddenFindings(history).Hides(finding));
+        Assert.True(hidden.Hides(finding with { Title = "7 times" })); // Old events drop out of the count.
+        Assert.False(hidden.Hides(finding with { LatestEvent = Now.AddSeconds(5) })); // A recorded event is new.
+        Assert.True(hidden.Hides(finding with { LatestEvent = Now.AddSeconds(5), TimeIsEstimated = true })); // The start time moves a little.
+        Assert.False(hidden.Hides(finding with { LatestEvent = Now.AddHours(1) }));
+        Assert.False(hidden.Hides(finding with { Level = FindingLevel.Attention }));
+        Assert.False(hidden.Hides(finding with { Subject = "D:" }));
+
+        hidden.Show(finding);
+        Assert.False(hidden.Hides(finding));
+    }
+
+    [Fact]
+    public void Two_drives_of_one_model_are_hidden_one_at_a_time()
+    {
+        var drive = new PhysicalDrive("Disk", DriveMedia.SolidState, "NVMe", GB, DriveHealth.Warning, "one");
+        MachineProfile machine = Healthy with { Drives = [drive, drive with { Id = "two" }] };
+
+        string[] subjects = [.. Evaluate(Facts(machine)).Where(f => f.RuleId == "storage.drive-health").Select(f => f.Subject)];
+
+        Assert.Equal(2, subjects.Distinct().Count());
+    }
+
     private static IReadOnlyList<Finding> Evaluate(SystemFacts facts) => DiagnosticEngine.CreateDefault().Evaluate(facts);
 
     private static SystemFacts Facts(MachineProfile? machine = null) => new() { Now = Now, Machine = machine ?? Healthy };

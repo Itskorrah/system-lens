@@ -52,6 +52,7 @@
                       <ItemsControl.ItemTemplate><DataTemplate><Button Content="{Binding Label}" Margin="0,0,12,0" Command="{Binding DataContext.Shell.NavigateCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Destination}" /></DataTemplate></ItemsControl.ItemTemplate>
                     </ItemsControl>
                     <Button Content="Learn more" Style="{StaticResource Term}" CommandParameter="{Binding Finding.TopicId}" VerticalAlignment="Center" />
+                    <Button Content="Hide" Style="{StaticResource QuietButton}" Margin="16,0,0,0" ToolTip="Stop showing this until something newer happens" Command="{Binding DataContext.HideCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
                   </StackPanel>
                 </StackPanel>
               </StackPanel>
@@ -60,6 +61,17 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
       <Border Height="1" Background="{DynamicResource Line}" />
+      <Button Content="{Binding HiddenLabel}" Style="{StaticResource QuietButton}" HorizontalAlignment="Left" Margin="0,6,0,0" Command="{Binding ToggleHiddenCommand}" Visibility="{Binding HiddenLabel, Converter={StaticResource NotEmpty}}" />
+      <ItemsControl ItemsSource="{Binding Hidden}" Focusable="False" Visibility="{Binding ShowsHidden, Converter={StaticResource Visible}}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <DockPanel Margin="30,6,0,0">
+              <Button DockPanel.Dock="Right" Content="Show again" Command="{Binding DataContext.UnhideCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Margin="16,0,0,0" />
+              <TextBlock Text="{Binding Finding.Title}" Style="{StaticResource Muted}" VerticalAlignment="Center" />
+            </DockPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
 
       <TextBlock Text="{Binding MonitorFailure}" Foreground="{DynamicResource Attention}" TextWrapping="Wrap" Margin="0,16,0,0" Visibility="{Binding MonitorFailure, Converter={StaticResource NotEmpty}}" />
       <TextBlock Text="Right now" Style="{StaticResource SectionTitle}" Margin="0,28,0,12" />

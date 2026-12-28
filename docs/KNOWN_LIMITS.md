@@ -2,18 +2,18 @@
 
 Everything SystemLens cannot do, cannot know or has not been tried with. The [feature matrix](FEATURE_MATRIX.md) says what is verified, and [Before 1.0](BEFORE_1.0.md) says which of these have to go first.
 
-"GitHub's machines" are temporary Windows computers that are thrown away after each test. Every kind of change was tested there, and none on a personal PC by the developers.
+"GitHub's machines" are temporary Windows computers that are thrown away after each test. Every kind of change was tested there. A person also tried the main ones once each on a personal Windows 11 PC.
 
 ## Files
 
-- **Keep a backup of files you cannot replace.** Moving between drives was tested with disk images, and once by a person with a FAT32 USB stick. Hard disks, pulling a drive out and power loss have not been tried by hand.
+- **Keep a backup of files you cannot replace.** Moving between drives was tested with disk images, and by a person with a USB stick, also pulling it out. Hard disks and power loss have not been tried by hand.
 - When you move something to another drive, the original does not go to the Recycle Bin. It is removed after the copy was compared with it.
 - If the PC loses power during such a move, an item named "SystemLens unfinished copy" can stay behind. The original is then still complete, and SystemLens does not delete the leftover by itself.
 - Drives with FAT32 or exFAT cannot keep Windows permissions or the mark that a file came from the internet, and round the time of each file by less than 2 seconds. Undo does not bring these details back. The review tells you when that applies.
 - FAT32 stores local time. After the clocks change for summer or winter, undoing an older move from such a drive can refuse because the times look different. You can then move the item back from Storage yourself.
 - Alternate streams of files are copied to another drive, but not those attached to a folder itself. They are very rare.
 - Many small files are slow to move to another drive. 3,000 of them took about 11 seconds on one PC.
-- What you delete permanently is gone. SystemLens offers that only where Windows has no Recycle Bin, such as on a USB stick. It was tested on a disk image, not on a real stick.
+- What you delete permanently is gone. SystemLens offers that only where Windows has no Recycle Bin, such as on a USB stick. It was tested on a disk image and once by a person on a real stick.
 - Undo from the Recycle Bin works until the bin is emptied, by you or by Windows. If SystemLens is cut off at the very moment an item goes there, put it back from the Recycle Bin yourself.
 - Files in a synced folder are also removed from your other devices.
 - An app that does not tell Windows where it is installed cannot be recognised, so moving or recycling its folder is not refused.
@@ -71,6 +71,8 @@ Everything SystemLens cannot do, cannot know or has not been tried with. The [fe
 - A package cache that a tool's own settings file has moved is shown as not found.
 
 ## SystemLens itself
+
+- A hidden finding stays hidden while nothing newer happens and it does not get more serious. A full drive that was freed and fills up again stays hidden.
 
 - The build is not digitally signed, so SmartScreen warns you.
 - It does not update itself and does not say when a new version is out.

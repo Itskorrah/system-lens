@@ -112,6 +112,7 @@ public sealed class AppServices : IDisposable
     public SettingsCatalog Settings { get; } = SettingsCatalog.Load();
     public ProfileCatalog ProfileList { get; } = ProfileCatalog.Load();
     public DiagnosticEngine Diagnostics { get; } = DiagnosticEngine.CreateDefault();
+    public HiddenFindings HiddenFindings => new(History);
 
     public StorageScanner CreateScanner() => new(Directories);
 

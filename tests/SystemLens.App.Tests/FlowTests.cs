@@ -11,6 +11,28 @@ namespace SystemLens.App.Tests;
 public class FlowTests
 {
     [Fact]
+    public Task A_hidden_finding_stays_away_until_it_is_shown_again() => Ui.WithDemo((shell, services) =>
+    {
+        OverviewViewModel overview = shell.Pages.OfType<OverviewViewModel>().Single();
+        int count = overview.Findings.Count;
+        string title = overview.Findings[0].Finding.Title;
+
+        overview.Hide(overview.Findings[0]);
+        Assert.Equal(count - 1, overview.Findings.Count);
+        Assert.DoesNotContain(overview.Findings, f => f.Finding.Title == title);
+        Assert.Equal("Show 1 hidden finding", overview.HiddenLabel);
+
+        overview.ToggleHidden();
+        Assert.True(overview.ShowsHidden);
+        overview.Unhide(Assert.Single(overview.Hidden));
+        Assert.Equal(count, overview.Findings.Count);
+        Assert.Empty(overview.Hidden);
+        Assert.False(overview.ShowsHidden);
+        Assert.Equal("", overview.HiddenLabel);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task Cleanup_is_reviewed_then_moved_then_undone() => Ui.WithDemo(async (shell, services) =>
     {
         await shell.Storage.StartScanAsync(@"C:\");

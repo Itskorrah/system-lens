@@ -408,6 +408,12 @@ internal static class Capture
                 first.IsOpen = true;
                 await Shoot("finding" + suffix, 1280, 820);
                 first.IsOpen = false;
+                var overview = (OverviewViewModel)shell.Pages[0];
+                overview.Hide(overview.Findings[0]);
+                overview.ToggleHidden();
+                shell.Explain.Close();
+                await Shoot("hidden-findings" + suffix, 1280, 820);
+                overview.Unhide(overview.Hidden[0]);
             }
 
             shell.Explain.Close();

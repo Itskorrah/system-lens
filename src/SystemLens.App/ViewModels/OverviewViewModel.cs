@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using SystemLens.App.Controls;
 using SystemLens.App.Services;
 using SystemLens.Core.Diagnostics;
@@ -83,6 +84,13 @@ public sealed partial class OverviewViewModel : PageViewModel
     public ShellViewModel Shell { get; }
     public IReadOnlyList<MeasureViewModel> Measures { get; } = MeasureViewModel.CreateAll();
     public ObservableCollection<FindingViewModel> Findings { get; } = [];
+    public ObservableCollection<FindingViewModel> Hidden { get; } = [];
+
+    [ObservableProperty]
+    public partial string HiddenLabel { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial bool ShowsHidden { get; private set; }
 
     [ObservableProperty]
     public partial string Headline { get; private set; } = "Looking at your PC";
@@ -101,6 +109,28 @@ public sealed partial class OverviewViewModel : PageViewModel
 
     [ObservableProperty]
     public partial string? MonitorFailure { get; private set; }
+
+    [RelayCommand]
+    public void Hide(FindingViewModel row)
+    {
+        // Something may have happened since the row was drawn, and the user hides what is true now.
+        _services.HiddenFindings.Hide(_state.Diagnose().FirstOrDefault(f => f.RuleId == row.Finding.RuleId && f.Subject == row.Finding.Subject) ?? row.Finding);
+        Diagnose();
+    }
+
+    [RelayCommand]
+    public void Unhide(FindingViewModel row)
+    {
+        _services.HiddenFindings.Show(row.Finding);
+        Diagnose();
+    }
+
+    [RelayCommand]
+    public void ToggleHidden()
+    {
+        ShowsHidden = !ShowsHidden;
+        Diagnose();
+    }
 
     protected override void OnShown() => Update();
 
@@ -143,21 +173,17 @@ public sealed partial class OverviewViewModel : PageViewModel
         }
 
         _lastDiagnosis = DateTimeOffset.Now;
-        IReadOnlyList<Finding> findings = _state.Diagnose();
-
-        // Replacing equal rows would close what the user has open, so only a real difference redraws the list.
-        if (!findings.Select(f => f.Title).SequenceEqual(Findings.Select(f => f.Finding.Title)))
-        {
-            HashSet<string> open = [.. Findings.Where(f => f.IsOpen).Select(f => f.Finding.Title)];
-            Findings.Clear();
-            foreach (Finding finding in findings)
-            {
-                Findings.Add(new FindingViewModel(finding, open.Contains(finding.Title)));
-            }
-        }
+        IReadOnlyList<Finding> all = _state.Diagnose();
+        ILookup<bool, Finding> split = all.ToLookup(_services.HiddenFindings.Hides);
+        Finding[] findings = [.. split[false]];
+        Finding[] hidden = [.. split[true]];
+        Redraw(Findings, findings);
+        Redraw(Hidden, hidden);
+        ShowsHidden &= hidden.Length > 0;
+        HiddenLabel = hidden.Length == 0 ? "" : ShowsHidden ? "Close hidden findings" : "Show " + Format.Plural(hidden.Length, "hidden finding", "hidden findings");
 
         int attention = findings.Count(f => f.Level == FindingLevel.Attention);
-        int other = findings.Count - attention;
+        int other = findings.Length - attention;
         (int checks, IReadOnlyList<string> missing) = _state.Coverage();
         Headline = (attention, other) switch
         {
@@ -178,6 +204,22 @@ public sealed partial class OverviewViewModel : PageViewModel
             Format.Bytes(v.FreeBytes) + " free",
             $"{Format.Bytes(v.UsedBytes)} used of {Format.Bytes(v.TotalBytes)}",
             v.TotalBytes > 0 ? (double)v.UsedBytes / v.TotalBytes : 0,
-            findings.Any(f => f.RuleId == "storage.low-space" && f.Title.StartsWith(v.Root.TrimEnd('\\'), StringComparison.Ordinal))))];
+            all.Any(f => f.RuleId == "storage.low-space" && f.Title.StartsWith(v.Root.TrimEnd('\\'), StringComparison.Ordinal))))];
+    }
+
+    /// <summary>Replacing equal rows would close what the user has open, so only a real difference redraws the list.</summary>
+    private static void Redraw(ObservableCollection<FindingViewModel> rows, IReadOnlyList<Finding> findings)
+    {
+        if (findings.Select(f => (f.Title, f.Subject)).SequenceEqual(rows.Select(f => (f.Finding.Title, f.Finding.Subject))))
+        {
+            return;
+        }
+
+        HashSet<string> open = [.. rows.Where(f => f.IsOpen).Select(f => f.Finding.Title)];
+        rows.Clear();
+        foreach (Finding finding in findings)
+        {
+            rows.Add(new FindingViewModel(finding, open.Contains(finding.Title)));
+        }
     }
 }
