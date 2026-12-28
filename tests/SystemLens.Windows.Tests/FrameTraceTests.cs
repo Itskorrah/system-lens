@@ -76,7 +76,8 @@ public partial class FrameTraceTests
         using FrameTrace trace = FrameTrace.Start([Environment.ProcessId], start);
         WaitUntilHeard(trace);
         double from = Stopwatch.GetElapsedTime(start).TotalSeconds;
-        var expected = new List<double>();
+        double Now() => (Stopwatch.GetTimestamp() - start) / (double)Stopwatch.Frequency;
+        var handedOver = new List<(double Before, double After)>();
         for (int i = 0; i < 200; i++)
         {
             if (i % 10 == 0)
@@ -85,8 +86,9 @@ public partial class FrameTraceTests
                 Assert.True(other.Present(1) >= 0);
             }
 
-            expected.Add(Stopwatch.GetElapsedTime(start).TotalSeconds);
+            double before = Now();
             Assert.True(one.Present() >= 0);
+            handedOver.Add((before, Now()));
             Thread.Sleep(i == 100 ? 120 : 4);
         }
 
@@ -98,7 +100,8 @@ public partial class FrameTraceTests
         Assert.All(surfaces[1], f => Assert.Equal((byte)1, f.SyncInterval!.Value));
         for (int i = 0; i < 200; i++)
         {
-            Assert.InRange(surfaces[0][i].At - expected[i], 0, 0.02);
+            // Both sides use the same clock, so no allowance is needed, however busy the machine is.
+            Assert.InRange(surfaces[0][i].At, handedOver[i].Before, handedOver[i].After);
         }
     }
 
