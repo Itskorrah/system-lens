@@ -234,6 +234,7 @@ public sealed partial class RunViewModel(ActionRun run) : ObservableObject
         }
 
         return now.Token == step.Before.Token ? "SystemLens stopped before anything was deleted. Everything is still there."
+            : now.Token == "unreadable" ? "SystemLens stopped while deleting this. Some folders in it cannot be read, so what is left could not be counted."
             : now.Token != "missing" ? $"SystemLens stopped in the middle. Before: {step.Before.Description}. Still there: {now.Description}. The rest was deleted for good."
             : Directory.Exists(Path.GetPathRoot(step.Path)) ? $"SystemLens stopped here, and nothing is left. {step.Before.Description} were deleted for good."
             : "SystemLens stopped while deleting this. The drive is not connected, so what is left cannot be checked.";

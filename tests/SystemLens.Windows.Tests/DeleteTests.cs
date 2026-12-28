@@ -1,3 +1,5 @@
+using System.Security.AccessControl;
+using System.Security.Principal;
 using Microsoft.Win32;
 using SystemLens.Core.Actions;
 using SystemLens.Core.History;
@@ -72,6 +74,29 @@ public sealed class DeleteTests : FixtureFolder
         Assert.NotEqual(step.Before.Token, Handler().Observe(step).Token);
     }
 
+    [Fact]
+    public void What_cannot_be_read_is_never_counted_as_nothing()
+    {
+        Write(@"f\a", 5);
+        Write(@"f\closed\b", 7);
+        var closed = new DirectoryInfo(At(@"f\closed"));
+        DirectorySecurity rights = closed.GetAccessControl();
+        var deny = new FileSystemAccessRule(WindowsIdentity.GetCurrent().User!, FileSystemRights.ListDirectory, AccessControlType.Deny);
+        rights.AddAccessRule(deny);
+        closed.SetAccessControl(rights);
+        try
+        {
+            DeleteStep step = Handler().Look(At("f"))!;
+            Assert.Equal(("unreadable", "Some folders in it cannot be read"), (step.Before.Token, step.Before.Description));
+            Assert.Contains("could not be read", Handler().Refuse(step));
+        }
+        finally
+        {
+            rights.RemoveAccessRule(deny);
+            closed.SetAccessControl(rights);
+        }
+    }
+
     [DisposableMachineFact]
     public void Exactly_the_reviewed_items_are_gone_afterwards()
     {
@@ -130,7 +155,7 @@ public sealed class DeleteTests : FixtureFolder
 
         StepResult result = Assert.Single(run.Steps).Result;
         Assert.Equal((StepStatus.Unverified, RunStatus.Cancelled, false), (result.Status, run.Status, run.CanRestore));
-        Assert.Equal("You stopped it. Deleted for good: 2 of 5 files, 2.9 KB. Still there: 3 files, 11.7 KB, beginning with 3.", result.Message);
+        Assert.Equal("You stopped it. Deleted for good: 2 of 5 files, 2.93 KB. Still there: 3 files, 11.7 KB, beginning with 3.", result.Message);
         Assert.Equal(["3", "4", "5"], Directory.GetFiles(At("f")).Select(Path.GetFileName));
         Assert.Equal(result.Message, Assert.Single(Assert.Single(store.Recent(5)).Steps).Result.Message);
         store.Dispose();
@@ -151,7 +176,7 @@ public sealed class DeleteTests : FixtureFolder
                 Write(@"f\new", 1);
             }
         }), default)).Message;
-        Assert.StartsWith("2 changed in the meantime. Deleted for good: 1 of 2 files", message);
+        Assert.Equal("2 changed in the meantime. Deleted for good: 1 of 2 files, 10 B. Still there: 2 files, 21 B, beginning with 2.", message);
         Assert.Equal((20L, 1L), (new FileInfo(At(@"f\2")).Length, new FileInfo(At(@"f\new")).Length));
     }
 
