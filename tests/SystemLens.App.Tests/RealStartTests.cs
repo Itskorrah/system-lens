@@ -58,7 +58,8 @@ public sealed partial class RealStartTests : IDisposable
         Press(app, "Move");
         Element(app, e => e.Current.ControlType == ControlType.Edit && e.Current.IsKeyboardFocusable && e.Current.AutomationId == "Entry", "the place to move to").GetCurrentPattern<ValuePattern>(ValuePattern.Pattern).SetValue(home);
         Press(app, "Review");
-        Press(app, "Move", last: true);
+        Named(app, "How to undo it");
+        Press(app, "Move");
         Named(app, "Stop");
 
         // Restart Manager asks as signing out does: with WM_QUERYENDSESSION, and with WM_ENDSESSION if nobody objects.
@@ -129,10 +130,12 @@ public sealed partial class RealStartTests : IDisposable
         Process first = Start();
         Named(first, "Overview");
         Process second = Keep(StartWithFewerRights(Program));
+        nint handle = second.Handle;
         Element(second, e => e.Current.Name == "SystemLens is already open.", "the message");
         Answer(second, "2");
         Assert.True(second.WaitForExit(20000));
-        Assert.Equal(0, second.ExitCode);
+        Assert.True(GetExitCodeProcess(handle, out uint ended)); // Process gives the code only for what it started itself.
+        Assert.Equal(0u, ended);
         Assert.False(first.HasExited);
     }
 
@@ -195,19 +198,10 @@ public sealed partial class RealStartTests : IDisposable
     private static void Choose(Process app, string page) =>
         Element(app, e => e.Current.ControlType == ControlType.ListItem && e.Current.Name == page, page).GetCurrentPattern<SelectionItemPattern>(SelectionItemPattern.Pattern).Select();
 
-    /// <param name="last">The dialog lies over the page, and its button comes after one of the same name there.</param>
-    private static void Press(Process app, string button, bool last = false)
-    {
-        bool Wanted(AutomationElement e) => e.Current.ControlType == ControlType.Button && e.Current.Name == button && e.Current.IsEnabled && !e.Current.IsOffscreen;
-        AutomationElement found = Element(app, Wanted, "the button " + button);
-        if (last)
-        {
-            Until(() => All(app).Count(Wanted) > 1, "the button of the dialog");
-            found = All(app).Last(Wanted);
-        }
-
-        found.GetCurrentPattern<InvokePattern>(InvokePattern.Pattern).Invoke();
-    }
+    /// <summary>While a dialog is open, the buttons of the page behind it are off, so a name is enough.</summary>
+    private static void Press(Process app, string button) =>
+        Element(app, e => e.Current.ControlType == ControlType.Button && e.Current.Name == button && e.Current.IsEnabled && !e.Current.IsOffscreen, "the button " + button)
+            .GetCurrentPattern<InvokePattern>(InvokePattern.Pattern).Invoke();
 
     private static void Answer(Process app, string id) =>
         Element(app, e => e.Current.ControlType == ControlType.Button && e.Current.AutomationId == id, "the answer").GetCurrentPattern<InvokePattern>(InvokePattern.Pattern).Invoke();
@@ -426,6 +420,10 @@ public sealed partial class RealStartTests : IDisposable
     [LibraryImport("kernel32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetProcessTimes(nint process, out long created, out long ended, out long kernel, out long user);
+
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetExitCodeProcess(nint process, out uint code);
 
     [LibraryImport("advapi32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

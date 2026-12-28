@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.0-alpha.15] - 2026-12-29
+
 ### Added
 
 - A [code signing policy](docs/CODE_SIGNING_POLICY.md) and a [privacy page](docs/PRIVACY.md). The project applied for free code signing by SignPath Foundation. No build is signed yet.
