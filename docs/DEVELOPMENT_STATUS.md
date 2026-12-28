@@ -2,9 +2,9 @@
 
 For whoever picks this up next. Update it when you stop.
 
-**Version:** 0.1.0-alpha.13, with connection troubleshooting, the state of drivers and a guide to checking system files. Nothing is half finished.
+**Version:** 0.1.0-alpha.14, which makes changes, undo, the history and keyboard use safer on the way to 1.0. Nothing is half finished.
 
-**Waiting for a person:** no real game has been recorded yet. Record one with Direct3D 11 or 12 and one with Vulkan, and compare the average with the game's own counter. Look for frames shown as missing, a rate that is exactly half or double, and a limit that does not fit. Two things about profiles need a look as well, on a PC whose owner agrees: whether the Game Mode switch in Windows Settings follows, and what the battery profile saves on a laptop. The connection test has run on GitHub's machines only, which have a cable. Try it on real Wi-Fi, near the router and far away, with a VPN, behind a proxy and on a network with a sign-in page. A PC with a device that has a fault would show whether Maintenance says the right thing.
+**Waiting for a person:** [Before 1.0](BEFORE_1.0.md) lists what blocks 1.0, the decisions about signing and an installer, and the tests that need a person. In more detail: no real game has been recorded yet. Record one with Direct3D 11 or 12 and one with Vulkan, and compare the average with the game's own counter. Look for frames shown as missing, a rate that is exactly half or double, and a limit that does not fit. Two things about profiles need a look as well, on a PC whose owner agrees: whether the Game Mode switch in Windows Settings follows, and what the battery profile saves on a laptop. The connection test has run on GitHub's machines only, which have a cable. Try it on real Wi-Fi, near the router and far away, with a VPN, behind a proxy and on a network with a sign-in page. A PC with a device that has a fault would show whether Maintenance says the right thing.
 
 ## Done
 
@@ -14,9 +14,13 @@ The app, action pipeline, storage tools, findings, explanations, history, demo, 
 
 Do these one at a time and in this order. A feature is finished when it is merged with green checks, this file is up to date, and a small alpha release is out. The [roadmap](ROADMAP.md) says more about each.
 
-1. Version 1.0: fix what testers find, and add a signed installer if a certificate is paid for.
+1. Fix what testers find.
+2. A notice when SystemLens runs with another person's administrator account, and paging in History beyond 100 changes.
+3. Windows' contrast themes.
+4. Signing, once it is decided, and then the WinGet catalogue.
+5. Version 1.0. Ask the owner before publishing it.
 
-Services and scheduled tasks were left out of alpha.13 and have no place in this order yet.
+Services and scheduled tasks have no place in this order yet.
 
 ## Good to know
 
@@ -54,6 +58,10 @@ Services and scheduled tasks were left out of alpha.13 and have no place in this
 - Whether a profile is on is worked out from the record of its change. Do not add a second place that says so. The mark `profile.on` only names the change.
 - A step handler can give what undo needs before the change, through `Prepare`. Do that for new handlers, or a crash in the middle loses it.
 - For the colours, "not set" is not what Windows is delivered with. `defaultText` in the list says what people have, and `default` what Windows does when nothing is stored.
+- WPF stores `AutomationProperties.LiveSetting` but tells nobody when the text changes. Use `LiveText` for any message that a screen reader should say.
+- A row of a table or list is called what its view model returns from `ToString()`. Override it for a new row type, or a screen test fails.
+- `KeyboardScrolling` makes a scroll area focusable while it has more to show. Leave `Focusable="False"` in the markup.
+- `HistoryStore.Recent` lists what it cannot read. `RunOf` throws instead, because "no profile is on" would be a wrong answer.
 - To try a crash, let a fake throw `OutOfMemoryException`. The executor does not catch it, so everything stops as it would in a real crash.
 - The numbers that decide what limited a game are constants in `LimitReport`, and those for a fair comparison are in `SessionComparison`. Both work on kept sessions, so a change also applies to old ones.
 - The storage scanner runs its threads below normal priority. On a machine where every core is busy, a tiny scan can take many seconds. Do not give a test a short time limit for it.

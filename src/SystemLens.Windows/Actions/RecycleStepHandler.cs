@@ -12,7 +12,8 @@ using SystemLens.Windows.Storage;
 namespace SystemLens.Windows.Actions;
 
 /// <summary>Moves files and folders to the Recycle Bin, and back.</summary>
-public sealed class RecycleStepHandler(PathGuard guard) : IStepHandler
+/// <param name="apps">Where installed apps are. Taking one away by hand breaks it and leaves its entry behind.</param>
+public sealed class RecycleStepHandler(PathGuard guard, Func<IReadOnlyList<AppFolder>> apps) : IStepHandler
 {
     private static readonly StepState Missing = new("missing", "Not there");
 
@@ -86,8 +87,24 @@ public sealed class RecycleStepHandler(PathGuard guard) : IStepHandler
     {
         var recycle = (RecycleStep)step;
         return guard.Check(recycle.Path)
+            ?? (MoveRules.AppAt(recycle.Path, guard, apps()) is { } app ? $"{app} is installed here and could stop working. Uninstall it in Windows Settings instead." : null)
             ?? Links.Find(recycle.Path)
+            ?? CheckRealPlace(recycle.Path, guard)
             ?? (recycle.KeptCopyPath is null ? null : Links.Find(recycle.KeptCopyPath) ?? CheckDuplicate(recycle));
+    }
+
+    /// <summary>A short name such as PROGRA~1, or a letter that stands for a folder, hides where a path leads.</summary>
+    internal static string? CheckRealPlace(string path, PathGuard guard)
+    {
+        string folder = Path.GetDirectoryName(path)!;
+        try
+        {
+            return Directory.Exists(folder) ? guard.Check(Path.Combine(Kernel32.RealPath(folder), Path.GetFileName(path))) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return "Windows did not say where this really is, so SystemLens will not move it.";
+        }
     }
 
     public StepOutcome Execute(PlanStep step, IProgress<string> activity, CancellationToken cancellation)

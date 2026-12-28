@@ -9,10 +9,12 @@ SystemLens changes things on people's PCs. This page says how it keeps those cha
 3. **Confirm.** The review lists every target, its state before and after, benefits, side effects, rights needed and how to undo it. Cancel has the focus first.
 4. **Execute.** Approving creates an `ApprovedPlan` tied to a SHA-256 fingerprint of everything in the plan. The executor accepts nothing else. For each step it reads the state again. If the target changed since the review, or is gone, the step is skipped and says so.
 5. **Verify.** The state is read once more. A step counts as done only when the result is what the plan promised.
-6. **Record.** Each step is written to disk as "started" before it happens and updated after, so a crash leaves a trace. For settings the earlier value is written down first as well, so even then it can be put back. If a record cannot be saved, the run stops there, says so, and offers undo on the spot.
+6. **Record.** Each step is written to disk as "started" before it happens and updated after, so a crash leaves a trace. Except for the Recycle Bin, updates and installations, what undo needs is written down first as well, so even then the change can be put back. If a record cannot be saved, the run stops there, says so, and offers undo on the spot.
 7. **Restore.** Data needed to undo is saved with the step. Undo runs through the same checks.
 
-One failure does not stop the other steps, and the summary never hides it. Stopping takes effect after the current item.
+One failure does not stop the other steps, and the summary never hides it. Stopping takes effect after the current item. If you sign out or shut down during a change, SystemLens asks Windows to wait and stops the same way.
+
+The records are in one file, and a version of SystemLens may meet one it cannot read. Such a record is listed as unreadable, stays in the file and hides no other. A damaged file is never deleted. SystemLens asks first, sets it aside under another name and starts a new one.
 
 ## What limits a change
 
@@ -28,6 +30,7 @@ One failure does not stop the other steps, and the summary never hides it. Stopp
 - **Moving and renaming.** Both ends are checked against the protected places, and app data in the profile counts as protected too. A folder that is, holds or belongs to an installed app is refused, using the places that apps register with Windows. Nothing is ever replaced: a taken name gets a number, and Windows is asked to fail if a name is taken at the last moment. Online-only files and network drives are refused.
 - **Moving to another drive.** Free space is checked for the whole plan, and again before each item. The item is copied under a temporary name, written to disk and compared byte by byte. Then it gets its real name, and only after that the original is removed. A file that is in use stops the item before anything changed. An original that changed after it was copied is kept, and the result says so. The original does not go to the Recycle Bin, because that would free no space.
 - **Links.** The handler refuses a target that is a link, or that is reached through one. A folder with links inside can move within a drive, but is not copied to another one.
+- **Installed apps stay.** A folder that is, holds or belongs to an installed app is not moved to the Recycle Bin, using the places that apps register with Windows. The review names the app.
 - **Recycle Bin only.** The move aborts if Windows would delete the item permanently, for example because it is too large for the bin.
 - **Duplicates.** One copy must always stay. Both files are read in full and compared again just before the move.
 - **Errors.** If a step reports an error, SystemLens looks at the target again before it says that nothing changed.
@@ -70,25 +73,7 @@ A saved app list holds package names and the date. It shows which apps you use, 
 
 ## Known limits
 
-- Undo from the Recycle Bin works until the bin is emptied, by you or by Windows.
-- Undo of a removed app works while Windows keeps a copy of it. After that only the Microsoft Store can bring it back, and whether it still offers the app is Microsoft's decision.
-- Windows can add a removed app again by itself, at sign-in or after a large update. Preventing that needs administrator rights.
-- What stops working without an app was worked out from Microsoft's documentation and by looking. Another program may use an app without telling Windows, and nothing would show that.
-- Someone can manage a PC by writing a user's settings directly, without a policy. Nothing marks that, so such a setting looks as if you had chosen it.
-- What changed? shows what happened before a problem. It cannot show the cause, and it only knows what Windows recorded or what SystemLens saw while it was open.
-- No tool can promise how anti-cheat software will judge it. SystemLens stays outside the game, but it has not been tried beside any anti-cheat software.
-- The connection test looks at one place on the internet for a few seconds. It cannot judge a certain website or the speed of a download, and a fault that comes and goes can be missed.
-- If you choose for yourself exactly what a profile had set, SystemLens cannot tell. Ending the profile puts the earlier state back.
-- When Windows starts to use some settings is not documented. SystemLens checks that the choice is stored, and the review says that signing out and in again may be needed.
-- Files in a synced folder are also removed from your other devices.
-- If the PC loses power during a move to another drive, a folder or file named "SystemLens unfinished copy" can stay behind there. The original is then still complete, and SystemLens does not delete the leftover by itself.
-- A move to another drive copies files with their alternate streams, but not alternate streams attached to a folder itself. Those are very rare.
-- WinGet decides which catalogue entry an installed app belongs to. If it misses one, an app on a list can be offered although it is already here.
-- An app that does not tell Windows where it is installed cannot be recognised, so moving its folder is not refused.
-- Between the last check and the move there is a very short time in which another program could swap the target. The move uses the reviewed path, not a locked file.
-- "Not pushed" is compared with the last time Git spoke to the server. If someone deleted a branch there since then, SystemLens cannot know.
-- Files that Git ignores, and commits that only a tag or Git's own log can reach, are not counted as work that would be lost. Bare repositories are not listed.
-- Software running as the same user can edit the history database. SystemLens does not defend against that. When restoring, it still checks paths and refuses to overwrite.
+[Known limits](KNOWN_LIMITS.md) lists what undo, the checks and the readings cannot do.
 
 ## How it is tested
 

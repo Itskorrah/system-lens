@@ -11,6 +11,9 @@ public enum PreinstalledList { Offered, LeftOut, Removed }
 
 public sealed partial class PreinstalledRow(PreinstalledApp app, Action choiceChanged) : ObservableObject
 {
+    /// <summary>What a screen reader calls the row.</summary>
+    public override string ToString() => Name;
+
     public PreinstalledApp App { get; } = app;
     public string FamilyName => App.Package.FamilyName;
     public string Name => App.Name;
@@ -30,6 +33,9 @@ public sealed partial class PreinstalledRow(PreinstalledApp app, Action choiceCh
 /// <param name="Run">The run that removed it, cut down to this one step, so it can be undone alone.</param>
 public sealed record RemovedRow(ActionRun Run, RemoveAppStep Step, string? StoreId)
 {
+    /// <summary>What a screen reader calls the row.</summary>
+    public override string ToString() => Name;
+
     public string FamilyName => Step.FamilyName;
     public string Name => Step.Name;
     public string Maker => Step.Maker;

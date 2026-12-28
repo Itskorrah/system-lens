@@ -290,7 +290,7 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal(writes, _windows.Writes);
     }
 
-    private sealed class FakeSettings : IWindowsSettings
+    internal sealed class FakeSettings : IWindowsSettings
     {
         public int Build { get; set; } = 26200;
         public Dictionary<string, StoredValue> Values { get; } = [];

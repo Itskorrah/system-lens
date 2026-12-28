@@ -1,4 +1,4 @@
-<UserControl x:Class="SystemLens.App.Views.FindAppsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<UserControl x:Class="SystemLens.App.Views.FindAppsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="clr-namespace:SystemLens.App.Controls">
   <DockPanel>
     <DockPanel DockPanel.Dock="Top" Margin="0,12,0,8">
       <TextBox x:Name="WordsBox" Width="280" Tag="Name of an app or publisher" Text="{Binding Words, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Search for new apps">
@@ -8,7 +8,7 @@
       <Button Content="How to choose safely" Style="{StaticResource Term}" CommandParameter="new-apps" HorizontalAlignment="Right" VerticalAlignment="Center" />
     </DockPanel>
 
-    <TextBlock DockPanel.Dock="Top" Text="{Binding Problem}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,8" Visibility="{Binding Problem, Converter={StaticResource NotEmpty}}" AutomationProperties.LiveSetting="Assertive" />
+    <c:LiveText DockPanel.Dock="Top" Text="{Binding Problem}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,8" Visibility="{Binding Problem, Converter={StaticResource NotEmpty}}" AutomationProperties.LiveSetting="Assertive" />
 
     <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,10" Visibility="{Binding HasChosen, Converter={StaticResource Visible}}">
       <DockPanel>
@@ -34,7 +34,7 @@
       </StackPanel>
 
       <DockPanel Visibility="{Binding Phase, Converter={StaticResource Matches}, ConverterParameter=Ready}">
-        <TextBlock DockPanel.Dock="Top" Text="{Binding Summary}" Style="{StaticResource Muted}" Margin="0,0,0,8" Visibility="{Binding HasRows, Converter={StaticResource Visible}}" AutomationProperties.LiveSetting="Polite" />
+        <c:LiveText DockPanel.Dock="Top" Text="{Binding Summary}" Style="{StaticResource Muted}" Margin="0,0,0,8" Visibility="{Binding HasRows, Converter={StaticResource Visible}}" AutomationProperties.LiveSetting="Polite" />
         <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,12" Visibility="{Binding HasCurrent, Converter={StaticResource Visible}}">
           <Button DockPanel.Dock="Right" Content="Publisher's website" Command="{Binding OpenHomePageCommand}" Margin="16,0,0,0" VerticalAlignment="Top" Visibility="{Binding HasHomePage, Converter={StaticResource Visible}}" ToolTip="{Binding Offer.HomePage}" />
           <StackPanel MinHeight="60">

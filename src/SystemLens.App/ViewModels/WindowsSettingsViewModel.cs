@@ -32,6 +32,9 @@ public sealed class SettingOption(SettingRow row, SettingChoice? choice) : Obser
 
 public sealed partial class SettingRow : ObservableObject
 {
+    /// <summary>What a screen reader calls the row.</summary>
+    public override string ToString() => $"{Name}, {Now}";
+
     private readonly Action _choiceChanged;
 
     public SettingRow(SettingState state, SettingChoice? chosen, Action choiceChanged)

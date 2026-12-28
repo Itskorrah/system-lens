@@ -15,6 +15,9 @@ namespace SystemLens.App.ViewModels;
 
 public sealed record StartupRow(StartupEntry Entry)
 {
+    /// <summary>What a screen reader calls the row.</summary>
+    public override string ToString() => $"{Name}, {State}";
+
     public string Name => Entry.Source is StartupSource.UserFolder or StartupSource.MachineFolder ? System.IO.Path.GetFileNameWithoutExtension(Entry.Name) : Entry.Name;
     public string Publisher => Entry.Publisher ?? (Entry.TargetExists == false ? "Program not found" : "Publisher not stated");
     public bool IsEnabled => Entry.IsEnabled;
@@ -185,7 +188,10 @@ public sealed partial class RunViewModel(ActionRun run) : ObservableObject
     public string StartedAt { get; } = ViewModels.When.Text(run.StartedAt);
     public IReadOnlyList<PlanStepViewModel> Steps { get; } = [.. run.Steps.Select(s => new PlanStepViewModel(s.Index, s.Step, s.Step.Before.Description, s.Step.ProposedState) { Result = Told(run, s.Result) })];
     public bool CanRestore { get; } = run.CanRestore;
-    public string Status { get; } = run.Steps.Any(s => s.Result.Status == StepStatus.Restored)
+    /// <summary>Shown instead of the steps when the record cannot be read.</summary>
+    public string? Note { get; } = run.IsReadable ? null
+        : "This record is damaged or was written by another version of SystemLens, so it can be neither shown nor undone here. It is kept as it is. The version that wrote it can still read it.";
+    public string Status { get; } = !run.IsReadable ? "Cannot be read" : run.Steps.Any(s => s.Result.Status == StepStatus.Restored)
         ? run.CanRestore ? "Partly put back" : run.Steps.Any(s => IsLeftAlone(s.Result)) ? "Put back, except newer choices" : "Put back"
         : run.Status switch
         {
@@ -207,7 +213,11 @@ public sealed partial class RunViewModel(ActionRun run) : ObservableObject
         : result;
 }
 
-public sealed record StabilityRow(string When, string What, string Detail);
+public sealed record StabilityRow(string When, string What, string Detail)
+{
+    /// <summary>What a screen reader calls the row.</summary>
+    public override string ToString() => $"{What}, {When}";
+}
 
 public enum HistoryTab { Changes, Problems, Space }
 

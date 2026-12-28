@@ -193,7 +193,7 @@ public sealed class PreinstalledTests : IDisposable
         Assert.Empty(_packages.Removed);
     }
 
-    private sealed class FakePackages : IStorePackages
+    internal sealed class FakePackages : IStorePackages
     {
         private readonly Dictionary<string, StorePackage> _here = [];
 

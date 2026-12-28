@@ -9,6 +9,9 @@ namespace SystemLens.App.ViewModels;
 
 public sealed record PackageCacheRow(PackageCache Cache)
 {
+    /// <summary>What a screen reader calls the row.</summary>
+    public override string ToString() => $"{Title}, {Size}";
+
     private const int MostNames = 12;
 
     public string Title => Cache.Location.Title;

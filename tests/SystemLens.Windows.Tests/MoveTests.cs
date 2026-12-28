@@ -49,8 +49,10 @@ public sealed class MoveTests : FixtureFolder
         MoveStepHandler handler = Handler(copies);
         MoveStep step = Step(handler, At(@"from\Trip"), At(@"to\Trip"), copies);
         Assert.Null(handler.Refuse(step));
+        string? prepared = handler.Prepare(step);
         StepOutcome outcome = handler.Execute(step, new Listener(), default);
         Assert.Null(outcome.Note);
+        Assert.Equal(outcome.RestoreData, prepared); // So undo works even when nothing could be written after the move.
         Assert.True(handler.IsSatisfied(step, handler.Observe(step)));
         Assert.Equal(["from", "to", @"to\Trip", @"to\Trip\deep", @"to\Trip\deep\big.bin", @"to\Trip\empty", @"to\Trip\note.txt"], Everything());
         string moved = At(@"to\Trip\note.txt");

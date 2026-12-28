@@ -451,6 +451,7 @@
     <Setter Property="HorizontalContentAlignment" Value="Right" />
   </Style>
   <Style TargetType="DataGridRow">
+    <Setter Property="AutomationProperties.Name" Value="{Binding Mode=OneTime}" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="FocusVisualStyle" Value="{x:Null}" />
     <Style.Triggers>

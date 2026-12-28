@@ -24,6 +24,8 @@
                       <TextBlock Text="{Binding StartedAt}" Style="{StaticResource Small}" Margin="16,0,0,2" />
                     </DockPanel>
                   <v:Disclosure Header="{Binding Title}" IsExpanded="{Binding IsOpen}">
+                    <StackPanel>
+                    <TextBlock Text="{Binding Note}" TextWrapping="Wrap" Style="{StaticResource Muted}" Margin="0,4,0,0" Visibility="{Binding Note, Converter={StaticResource NotEmpty}}" />
                     <ItemsControl ItemsSource="{Binding Steps}" Focusable="False" Margin="0,4,0,0">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate>
@@ -38,6 +40,7 @@
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    </StackPanel>
                   </v:Disclosure>
                   </StackPanel>
                 </DockPanel>

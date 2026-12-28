@@ -15,6 +15,9 @@ public enum DriverList { Makers, All }
 
 public sealed record DriverRow(DeviceRow Row)
 {
+    /// <summary>What a screen reader calls the row.</summary>
+    public override string ToString() => Heading;
+
     public string Name => Row.Count > 1 ? $"{Row.Device.Name} ({Row.Count})" : Row.Device.Name;
     public string Kind => KindOf(Row.Device.Class);
     public string Version => Row.Device.DriverVersion ?? "Not stated";

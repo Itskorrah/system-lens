@@ -82,10 +82,19 @@ public sealed class MoveStepHandler(PathGuard guard, Func<IReadOnlyList<AppFolde
         }
 
         return CheckPlaces(move.Path, move.Destination)
-            ?? CheckRealPlace(move.Path) ?? CheckRealPlace(move.Destination)
+            ?? RecycleStepHandler.CheckRealPlace(move.Path, guard) ?? RecycleStepHandler.CheckRealPlace(move.Destination, guard)
             ?? (move.IsRename ? null
                 : IsOtherDrive(move.Path, Path.GetDirectoryName(move.Destination)!) != move.Copies ? "The drives changed since you reviewed this."
                 : CheckContent(move.Path, move.Destination, move.Copies));
+    }
+
+    /// <summary>
+    /// An item arrives as it was reviewed. A drive that rounds times is the exception, and undo then leaves the item where it is.
+    /// </summary>
+    public string? Prepare(PlanStep step)
+    {
+        var move = (MoveStep)step;
+        return Places.Parse(step.Before.Token).FromVersion is { } version ? JsonSerializer.Serialize(new RestoreInfo(move.Path, move.Destination, version)) : null;
     }
 
     public StepOutcome Execute(PlanStep step, IProgress<string> activity, CancellationToken cancellation)
@@ -124,7 +133,7 @@ public sealed class MoveStepHandler(PathGuard guard, Func<IReadOnlyList<AppFolde
             {
                 Directory.CreateDirectory(home);
                 bool copies = !move.IsRename && IsOtherDrive(move.Destination, home);
-                problem = CheckPlaces(move.Destination, move.Path) ?? CheckRealPlace(move.Path) ?? (move.IsRename ? null : CheckContent(move.Destination, move.Path, copies));
+                problem = CheckPlaces(move.Destination, move.Path) ?? RecycleStepHandler.CheckRealPlace(move.Path, guard) ?? (move.IsRename ? null : CheckContent(move.Destination, move.Path, copies));
                 if (problem is null && Transfer(move.Destination, move.Path, copies, activity, cancellation) is { } note)
                 {
                     problem = "It is back in the old place. " + note;
@@ -137,10 +146,6 @@ public sealed class MoveStepHandler(PathGuard guard, Func<IReadOnlyList<AppFolde
             throw new IOException(problem);
         }
     }
-
-    /// <summary>A short name such as PROGRA~1, or a letter that stands for a folder, hides where a path leads.</summary>
-    private string? CheckRealPlace(string path) =>
-        guard.Check(Path.Combine(Kernel32.RealPath(Path.GetDirectoryName(path)!), Path.GetFileName(path)));
 
     private static string? CheckPlaces(string from, string to)
     {

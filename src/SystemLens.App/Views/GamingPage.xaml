@@ -55,7 +55,7 @@
             <Ellipse Width="10" Height="10" Fill="{DynamicResource Attention}" VerticalAlignment="Center" Margin="2,0,10,0" />
             <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" LineHeight="19" Margin="0,0,16,0"><Run Text="{Binding RecordingTitle, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=". " /><Run Text="{Binding RecordingDetail, Mode=OneWay}" /></TextBlock>
           </DockPanel>
-          <TextBlock Text="{Binding Outcome}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding Outcome, Converter={StaticResource NotEmpty}}" AutomationProperties.LiveSetting="Polite" />
+          <c:LiveText Text="{Binding Outcome}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding Outcome, Converter={StaticResource NotEmpty}}" AutomationProperties.LiveSetting="Polite" />
         </StackPanel>
 
         <TextBlock Grid.Row="1" Text="{Binding EmptyNote}" Style="{StaticResource Muted}" Margin="0,18,0,0" Visibility="{Binding EmptyNote, Converter={StaticResource NotEmpty}}" />
@@ -140,7 +140,7 @@
               <ComboBox ItemsSource="{Binding Rows}" SelectedItem="{Binding Second}" ItemTemplate="{StaticResource SessionChoice}" AutomationProperties.Name="Second session" />
             </StackPanel>
           </Grid>
-          <TextBlock Text="{Binding ComparisonHeadline}" FontSize="15" TextWrapping="Wrap" LineHeight="22" Margin="0,18,0,0" AutomationProperties.LiveSetting="Polite" />
+          <c:LiveText Text="{Binding ComparisonHeadline}" FontSize="15" TextWrapping="Wrap" LineHeight="22" Margin="0,18,0,0" AutomationProperties.LiveSetting="Polite" />
           <Grid Margin="0,16,0,0" Visibility="{Binding Measures, Converter={StaticResource NotEmpty}}">
             <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
             <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,0,0,6">

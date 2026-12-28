@@ -1,0 +1,79 @@
+# Known limits
+
+Everything SystemLens cannot do, cannot know or has not been tried with. The [feature matrix](FEATURE_MATRIX.md) says what is verified, and [Before 1.0](BEFORE_1.0.md) says which of these have to go first.
+
+"GitHub's machines" are temporary Windows computers that are thrown away after each test. Every kind of change was tested there, and none on a personal PC by the developers.
+
+## Files
+
+- **Keep a backup of files you cannot replace.** Moving between drives was tested with a disk image. Real USB drives, hard disks and power loss have not been tried.
+- When you move something to another drive, the original does not go to the Recycle Bin. It is removed after the copy was compared with it.
+- If the PC loses power during such a move, an item named "SystemLens unfinished copy" can stay behind. The original is then still complete, and SystemLens does not delete the leftover by itself.
+- Drives with FAT32 or exFAT cannot keep Windows permissions or the mark that a file came from the internet. The review tells you when that applies.
+- Alternate streams of files are copied to another drive, but not those attached to a folder itself. They are very rare.
+- Many small files are slow to move to another drive. 3,000 of them took about 11 seconds on one PC.
+- Undo from the Recycle Bin works until the bin is emptied, by you or by Windows. If SystemLens is cut off at the very moment an item goes there, put it back from the Recycle Bin yourself.
+- Files in a synced folder are also removed from your other devices.
+- An app that does not tell Windows where it is installed cannot be recognised, so moving or recycling its folder is not refused.
+- Between the last check and a move there is a very short time in which another program could swap the target. The move uses the reviewed path, not a locked file.
+
+## Apps
+
+- Installing or updating an app cannot be undone. Large installers and long lists of large apps have not been tried.
+- An app list does not move settings, files, accounts or licence keys, and it installs current versions, not the ones you had.
+- WinGet decides which catalogue entry an installed app belongs to. If it misses one, an app on a list can be offered although it is already here.
+- A removed app comes back as new, without its earlier data, and can be older than the one you had. Undo works while Windows keeps a copy. After that only the Microsoft Store can bring it back, and whether it still offers the app is Microsoft's decision.
+- Windows may add a removed app again, when you sign in or after a large update. Preventing that needs administrator rights.
+- Removing an app often frees little space, because Windows keeps its copy for other accounts.
+- Windows does not say who installed an app, so one you installed yourself looks the same as one that came with the PC.
+- What stops working without an app was worked out from Microsoft's documentation and by looking. Another program may use an app without telling Windows, and nothing would show that.
+
+## Windows settings and profiles
+
+- Some changes show only later. The taskbar and File Explorer follow at once. For others Windows does not say when it looks at the setting, so sign out and in again if nothing seems to happen. The review says which.
+- Turning off recently opened files may empty those lists. Undo turns them on again without the old entries.
+- Windows Backup may bring a changed setting to other PCs where you use the same account.
+- Settings have not been changed on a PC that is really managed by an employer or school. Someone can manage a PC by writing a user's settings directly, without a policy. Nothing marks that, so such a setting looks as if you had chosen it.
+- If you start SystemLens with another person's administrator account, it shows and changes the settings and startup apps of that account.
+- If you choose for yourself exactly what a profile had set, SystemLens cannot tell. Ending the profile puts the earlier state back.
+- The battery profile has not been tried on a battery. Expect little, and mainly on an OLED display.
+- Nobody has seen the Game Mode switch in Windows Settings follow the stored value yet.
+
+## Gaming
+
+- **No real game has been recorded yet.** Recording was tested with a small test program and made-up series. Vulkan, OpenGL, frame generation and a variable refresh rate have not been tried.
+- No tool can promise how anti-cheat software will judge it. SystemLens stays outside the game, but it has not been tried beside any anti-cheat software.
+- SystemLens counts the frames that a game hands to Windows, not the ones that reach the screen. Pictures added by the graphics driver are not counted.
+- It cannot see the scene, resolution or settings of a game. A comparison is fair only if they were the same.
+
+## Connection and drivers
+
+- **The connection test has not met a real fault yet.** GitHub's machines have a cable and a working connection. Wi-Fi, VPNs, proxies, hotel networks and broken connections were tested with made-up answers.
+- It looks at one place on the internet for a few seconds. It does not measure download speed, says nothing about one certain website or game server, and can miss a fault that comes and goes.
+- A proxy that Windows finds by itself in a company network is not used by the test.
+- Devices with a fault or without a driver were tested with made-up ones only.
+
+## What changed?
+
+- It shows what happened before a problem, not the cause. Most PCs change every few days, so something nearly always happened before.
+- Startup entries and settings are noticed only from the second look on. A change is dated between two looks, not to the minute.
+- Windows overwrites its oldest log entries, so the timeline can reach back less than 30 days. The page says how far.
+- Apps with a setup program of their own show only the date of their latest change.
+- No real slowdown has been caught yet. The limits for slow periods were tested with made-up series and a short measurement on one PC.
+
+## Git repositories and package caches
+
+- Files that Git ignores, such as local settings and keys, are not counted as work that would be lost. The same goes for commits that only a tag or Git's own log can reach. Look before you delete a project.
+- "Not pushed" is compared with the last time Git spoke to the server. If someone deleted a branch there since then, SystemLens cannot know.
+- Repositories that use Git's newer "reftable" storage, a split index or a sparse index are shown as unknown. Bare repositories are not listed.
+- A package cache that a tool's own settings file has moved is shown as not found.
+
+## SystemLens itself
+
+- The build is not digitally signed, so SmartScreen warns you.
+- It does not update itself and does not say when a new version is out.
+- Changes that need administrator rights are left to Windows Settings.
+- History lists the newest 100 changes. Older ones stay in the file but are not shown.
+- Not tried on Windows 10, on a PC with an Arm processor by a person, on a laptop battery, or by someone who uses a screen reader. Tests check that a screen reader gets names and announcements.
+- The contrast themes of Windows are not followed.
+- Software running as the same user can edit the history file. SystemLens does not defend against that. When restoring, it still checks paths and refuses to overwrite.

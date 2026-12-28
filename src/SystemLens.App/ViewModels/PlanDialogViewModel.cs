@@ -12,6 +12,9 @@ public enum PlanPhase { Review, Running, Done }
 
 public sealed partial class PlanStepViewModel(int index, PlanStep step, string before, string after, bool isUndo = false, string? note = null) : ObservableObject
 {
+    /// <summary>What a screen reader calls the row.</summary>
+    public override string ToString() => $"{Target}, {Before} to {After}{(Outcome.Length > 0 ? ", " + Outcome : "")}";
+
     public int Index { get; } = index;
     public string Target { get; } = step.Target;
 

@@ -136,6 +136,19 @@ public sealed partial class ShellViewModel : ObservableObject
     [ObservableProperty]
     public partial string? Notice { get; set; }
 
+    /// <summary>Stops a running change after its current step. False when none is running.</summary>
+    public bool StopRunningChange()
+    {
+        if (Dialog is not { Phase: PlanPhase.Running } running)
+        {
+            return false;
+        }
+
+        running.Cancel();
+        Notice = "Windows wanted to close while a change was running. SystemLens asked it to wait and stops after the current step.";
+        return true;
+    }
+
     [RelayCommand]
     public void OpenSettings()
     {
@@ -264,7 +277,11 @@ public sealed partial class ExplainViewModel(AppServices services, SystemState s
     }
 }
 
-public sealed record SearchResult(string Title, string Detail, string Icon, Action Open);
+public sealed record SearchResult(string Title, string Detail, string Icon, Action Open)
+{
+    /// <summary>What a screen reader calls the row.</summary>
+    public override string ToString() => Title;
+}
 
 /// <summary>Finds pages, explanations and Windows settings by name.</summary>
 public sealed partial class SearchViewModel : ObservableObject

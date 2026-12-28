@@ -24,6 +24,8 @@ public sealed class HistoryStore : IActionJournal, IDisposable
     public const int SessionsKept = 100;
 
     private const int SchemaVersion = 1;
+    private const int Damaged = 11;
+    private const int NotADatabase = 26;
     private readonly SqliteConnection _connection;
     private readonly Lock _gate = new();
 
@@ -41,6 +43,53 @@ public sealed class HistoryStore : IActionJournal, IDisposable
         catch
         {
             _connection.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// What a start does: opens the file, marks what a crash cut off and applies the limits. A damaged file is never deleted.
+    /// It is put aside under another name, and only when <paramref name="mayStartAnew"/> agrees to that name.
+    /// </summary>
+    public static HistoryStore Open(string databasePath, DateTimeOffset now, Func<string, bool> mayStartAnew)
+    {
+        try
+        {
+            return OpenReady(databasePath, now);
+        }
+        catch (SqliteException ex) when (ex.SqliteErrorCode is Damaged or NotADatabase)
+        {
+            string aside = Path.Combine(Path.GetDirectoryName(databasePath)!, string.Create(CultureInfo.InvariantCulture, $"damaged history {now.UtcDateTime:yyyy-MM-dd HHmmss}.db"));
+            if (!mayStartAnew(Path.GetFileName(aside)))
+            {
+                throw;
+            }
+
+            // The main file goes last. If one of these fails, the next start finds the same damaged file and asks again.
+            foreach (string part in new[] { "-wal", "-shm", "" })
+            {
+                if (File.Exists(databasePath + part))
+                {
+                    File.Move(databasePath + part, aside + part);
+                }
+            }
+
+            return OpenReady(databasePath, now);
+        }
+    }
+
+    private static HistoryStore OpenReady(string databasePath, DateTimeOffset now)
+    {
+        var store = new HistoryStore(databasePath);
+        try
+        {
+            store.MarkInterruptedRuns();
+            store.Prune(now);
+            return store;
+        }
+        catch
+        {
+            store.Dispose();
             throw;
         }
     }
@@ -197,30 +246,85 @@ public sealed class HistoryStore : IActionJournal, IDisposable
     public int MarkInterruptedRuns() =>
         Execute("UPDATE run SET status = 'Interrupted' WHERE status = 'Running'");
 
-    public IReadOnlyList<ActionRun> Recent(int count) => Runs("ORDER BY started DESC LIMIT $a", count);
-
-    /// <summary>The newest run of one plan, however long ago, or null when it never started.</summary>
-    public ActionRun? RunOf(Guid planId) => Runs("WHERE json_extract(plan, '$.Id') = $a ORDER BY started DESC LIMIT 1", planId.ToString()) is [var run] ? run : null;
-
-    private IReadOnlyList<ActionRun> Runs(string which, object value)
+    /// <summary>Newest first. One that cannot be read, for example from a later version, is listed as unreadable and hides no other.</summary>
+    public IReadOnlyList<ActionRun> Recent(int count) => [.. Rows("ORDER BY started DESC LIMIT $a", count).Select(row =>
     {
-        var runs = Query("SELECT id, plan, started, finished, status FROM run " + which,
-            r => new ActionRun
-            {
-                Id = Guid.Parse(r.GetString(0)),
-                Plan = JsonSerializer.Deserialize<ActionPlan>(r.GetString(1))!,
-                StartedAt = DateTimeOffset.FromUnixTimeMilliseconds(r.GetInt64(2)),
-                FinishedAt = r.IsDBNull(3) ? null : DateTimeOffset.FromUnixTimeMilliseconds(r.GetInt64(3)),
-                Status = Enum.Parse<RunStatus>(r.GetString(4)),
-                Steps = [],
-            },
-            value);
-        return [.. runs.Select(run => run with
+        try
         {
-            Steps = Query("SELECT position, result FROM step WHERE run = $a ORDER BY position",
-                r => new StepRecord(r.GetInt32(0), run.Plan.Steps[r.GetInt32(0)], JsonSerializer.Deserialize<StepResult>(r.GetString(1))!),
-                run.Id.ToString()),
-        })];
+            return Read(row);
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException or FormatException or ArgumentException or InvalidOperationException or IndexOutOfRangeException)
+        {
+            return Unreadable(row);
+        }
+    })];
+
+    /// <summary>
+    /// The newest run of one plan, however long ago, or null when it never started. Throws when it cannot be read,
+    /// because "nothing to undo" would be a wrong answer.
+    /// </summary>
+    public ActionRun? RunOf(Guid planId) => Rows("WHERE json_valid(plan) AND json_extract(plan, '$.Id') = $a ORDER BY started DESC LIMIT 1", planId.ToString()) is [var row] ? Read(row) : null;
+
+    private sealed record RunRow(string Id, string Plan, DateTimeOffset StartedAt, DateTimeOffset? FinishedAt, string Status);
+
+    private List<RunRow> Rows(string which, object value) =>
+        Query("SELECT id, plan, started, finished, status FROM run " + which,
+            r => new RunRow(
+                r.GetString(0),
+                r.GetString(1),
+                DateTimeOffset.FromUnixTimeMilliseconds(r.GetInt64(2)),
+                r.IsDBNull(3) ? null : DateTimeOffset.FromUnixTimeMilliseconds(r.GetInt64(3)),
+                r.GetString(4)),
+            value);
+
+    private ActionRun Read(RunRow row)
+    {
+        ActionPlan plan = JsonSerializer.Deserialize<ActionPlan>(row.Plan) ?? throw new JsonException("The plan is empty.");
+        return new ActionRun
+        {
+            Id = Guid.Parse(row.Id),
+            Plan = plan,
+            StartedAt = row.StartedAt,
+            FinishedAt = row.FinishedAt,
+            Status = Enum.Parse<RunStatus>(row.Status),
+            Steps = [.. Query("SELECT position, result FROM step WHERE run = $a ORDER BY position", r => (Position: r.GetInt32(0), Result: r.GetString(1)), row.Id)
+                .Select(s => new StepRecord(s.Position, plan.Steps[s.Position], JsonSerializer.Deserialize<StepResult>(s.Result) ?? throw new JsonException("A result is empty.")))],
+        };
+    }
+
+    /// <summary>The record itself stays as it is in the file, so the version that wrote it can still use it.</summary>
+    private static ActionRun Unreadable(RunRow row)
+    {
+        string? title = null;
+        try
+        {
+            using JsonDocument plan = JsonDocument.Parse(row.Plan);
+            title = plan.RootElement.GetProperty(nameof(ActionPlan.Title)).GetString();
+        }
+        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
+        {
+            // Damaged beyond its title.
+        }
+
+        return new ActionRun
+        {
+            Id = Guid.TryParse(row.Id, out Guid id) ? id : Guid.Empty,
+            Plan = new ActionPlan
+            {
+                Title = string.IsNullOrWhiteSpace(title) ? "A change that cannot be shown" : title,
+                Why = "",
+                Steps = [],
+                ExpectedBenefit = "",
+                SideEffects = [],
+                Reversibility = Reversibility.None,
+                HowToReverse = "",
+            },
+            StartedAt = row.StartedAt,
+            FinishedAt = row.FinishedAt,
+            Status = RunStatus.Interrupted,
+            Steps = [],
+            IsReadable = false,
+        };
     }
 
     private void Migrate()

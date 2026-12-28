@@ -10,6 +10,9 @@ namespace SystemLens.App.ViewModels;
 
 public sealed record RepositoryRow(RepositoryState State)
 {
+    /// <summary>What a screen reader calls the row.</summary>
+    public override string ToString() => Name;
+
     public string Name { get; } = Path.GetFileName(State.Folder) is { Length: > 0 } name ? name : State.Folder;
     public string FullPath => State.Folder;
     public string Uncommitted { get; } = RepositoryText.Uncommitted(State);

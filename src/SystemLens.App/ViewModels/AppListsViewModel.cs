@@ -12,6 +12,9 @@ public enum ListPhase { Ask, Reading, Ready }
 
 public sealed partial class ListRow : ObservableObject
 {
+    /// <summary>What a screen reader calls the row.</summary>
+    public override string ToString() => $"{Name}, {Status}";
+
     private readonly Action _choiceChanged;
 
     /// <summary>An installed app that could go into a new list.</summary>

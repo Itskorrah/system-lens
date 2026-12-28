@@ -137,20 +137,19 @@ public sealed class AppServices : IDisposable
         Monitor = Monitor,
     };
 
-    public static AppServices CreateReal(Dispatcher dispatcher)
+    /// <param name="mayStartAnew">Asked when the history file is damaged, with the name the old file would get.</param>
+    public static AppServices CreateReal(Dispatcher dispatcher, Func<string, bool> mayStartAnew)
     {
         string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SystemLens");
         Directory.CreateDirectory(folder);
-        var history = new HistoryStore(Path.Combine(folder, "history.db"));
-        history.MarkInterruptedRuns();
-        history.Prune(DateTimeOffset.UtcNow);
+        HistoryStore history = HistoryStore.Open(Path.Combine(folder, "history.db"), DateTimeOffset.UtcNow, mayStartAnew);
         var approvals = new RegistryStartupApprovals();
         var apps = new WinGetSource();
         var packages = new StorePackages();
         var settings = new WindowsSettings();
         var directories = new WindowsDirectoryReader();
         var content = new SharedFileContent();
-        IStepHandler[] handlers = [new RecycleStepHandler(RecycleStepHandler.CreateGuard()), new MoveStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new StartupStepHandler(approvals), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()), new SettingStepHandler(settings, SettingsCatalog.Load())];
+        IStepHandler[] handlers = [new RecycleStepHandler(RecycleStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new MoveStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new StartupStepHandler(approvals), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()), new SettingStepHandler(settings, SettingsCatalog.Load())];
         return new AppServices
         {
             IsDemo = false,

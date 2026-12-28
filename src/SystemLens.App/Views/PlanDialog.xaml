@@ -20,7 +20,7 @@
               <Button Content="Open Recycle Bin" Command="{Binding OpenRecycleBinCommand}" Margin="0,0,8,0" Visibility="{Binding OfferRecycleBin, Converter={StaticResource Visible}}" />
               <Button x:Name="CloseButton" Content="Close" Style="{StaticResource PrimaryButton}" Command="{Binding CancelCommand}" MinWidth="84" />
             </StackPanel>
-            <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0" AutomationProperties.LiveSetting="Assertive" />
+            <c:LiveText Text="{Binding Summary}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0" AutomationProperties.LiveSetting="Assertive" />
           </DockPanel>
         </Grid>
       </Border>

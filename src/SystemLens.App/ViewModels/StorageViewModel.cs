@@ -19,6 +19,9 @@ public enum StoragePhase { Choose, Scanning, Ready }
 
 public sealed record StorageItem(string Name, string FullPath, bool IsFolder, bool CanOpen, string Size, double Share, string Note, string Change, long Bytes)
 {
+    /// <summary>What a screen reader calls the row.</summary>
+    public override string ToString() => $"{Name}, {Size}";
+
     public string Icon => IsFolder ? "\uE8B7" : "\uE8A5";
 }
 
@@ -26,10 +29,17 @@ public sealed record Crumb(string Name, DirectoryNode Node);
 
 public sealed record CategoryShare(string Label, string BrushKey, string Size, double Share);
 
-public sealed record LargeFile(string Name, string Folder, string FullPath, string Kind, string Size, string Changed, long Bytes);
+public sealed record LargeFile(string Name, string Folder, string FullPath, string Kind, string Size, string Changed, long Bytes)
+{
+    /// <summary>What a screen reader calls the row.</summary>
+    public override string ToString() => $"{Name}, {Size}";
+}
 
 public sealed record DeveloperRow(DeveloperItem Item)
 {
+    /// <summary>What a screen reader calls the row.</summary>
+    public override string ToString() => $"{What}, {Owner}, {Size}";
+
     public string Owner { get; } = Path.GetFileName(Item.Owner) is { Length: > 0 } name ? name : Item.Owner;
     public string What { get; } = DeveloperStorage.Label(Item.Kind) + (Item.Kind == DeveloperKind.DotNetOutput ? $" ({Path.GetFileName(Item.FullPath)})" : "");
     public string Changed { get; } = Item.ProjectChangedTicks == 0 ? "" : new DateTimeOffset(Item.ProjectChangedTicks, TimeSpan.Zero).LocalDateTime.ToString("d MMM yyyy");
@@ -51,6 +61,9 @@ public sealed partial class DuplicateCopy(FoundFile file) : ObservableObject
 
 public sealed record DuplicateSet(DuplicateGroup Group, IReadOnlyList<DuplicateCopy> Copies)
 {
+    /// <summary>What a screen reader calls the row.</summary>
+    public override string ToString() => Title;
+
     public string Title { get; } = $"{Format.Count(Group.Files.Count)} copies of {Path.GetFileName(Group.Files[0].FullPath)}";
     public string Size { get; } = $"{Format.Bytes(Group.FileBytes)} each, {Format.Bytes(Group.ReclaimableBytes)} in extra copies";
 }

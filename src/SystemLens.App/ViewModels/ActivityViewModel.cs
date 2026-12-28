@@ -11,6 +11,9 @@ namespace SystemLens.App.ViewModels;
 
 public sealed partial class ProcessRow(string key, string name, bool isChild, string? topicId = null) : ObservableObject
 {
+    /// <summary>What a screen reader calls the row.</summary>
+    public override string ToString() => Name;
+
     public string? TopicId { get; } = topicId;
     public string Key { get; } = key;
     public string Name { get; } = name;

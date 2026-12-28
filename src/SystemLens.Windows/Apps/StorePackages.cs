@@ -21,28 +21,30 @@ public sealed class StorePackages : IStorePackages
 
     private const string StoreHint = Core.Actions.RemoveAppStep.StoreHint;
 
-    private readonly PackageManager _manager = new();
+    /// <summary>Made when it is needed, so that a Windows without this part can still start SystemLens.</summary>
+    private readonly Lazy<PackageManager> _manager = new(LazyThreadSafetyMode.PublicationOnly);
+    private PackageManager Manager => _manager.Value;
 
     public IReadOnlyList<StorePackage> Read()
     {
-        Package[] packages = [.. _manager.FindPackagesForUser(string.Empty)];
+        Package[] packages = [.. Manager.FindPackagesForUser(string.Empty)];
         ILookup<string, string> dependents = Dependents(packages, _ => true);
         return [.. packages.Select(p => Describe(p, dependents)).OfType<StorePackage>()];
     }
 
-    public StorePackage? Find(string familyName) => _manager.FindPackagesForUser(string.Empty, familyName).FirstOrDefault() is { } package
-        ? Describe(package, Dependents(_manager.FindPackagesForUser(string.Empty), f => string.Equals(f, familyName, StringComparison.OrdinalIgnoreCase)))
+    public StorePackage? Find(string familyName) => Manager.FindPackagesForUser(string.Empty, familyName).FirstOrDefault() is { } package
+        ? Describe(package, Dependents(Manager.FindPackagesForUser(string.Empty), f => string.Equals(f, familyName, StringComparison.OrdinalIgnoreCase)))
         : null;
 
-    public StoreVersion? Installed(string familyName) => _manager.FindPackagesForUser(string.Empty, familyName).FirstOrDefault()?.Id is { } id
+    public StoreVersion? Installed(string familyName) => Manager.FindPackagesForUser(string.Empty, familyName).FirstOrDefault()?.Id is { } id
         ? new StoreVersion(id.FullName, Text(id.Version))
         : null;
 
     public void Remove(string fullName, IProgress<string> activity) =>
-        Wait(_manager.RemovePackageAsync(fullName, RemovalOptions.None), "Removing", activity, Explain);
+        Wait(Manager.RemovePackageAsync(fullName, RemovalOptions.None), "Removing", activity, Explain);
 
     public void PutBack(string familyName, IProgress<string> activity) =>
-        Wait(_manager.RegisterPackageByFamilyNameAsync(familyName, [], DeploymentOptions.None, null, []), "Setting up", activity,
+        Wait(Manager.RegisterPackageByFamilyNameAsync(familyName, [], DeploymentOptions.None, null, []), "Setting up", activity,
             code => code switch
             {
                 NotFound => "Windows kept no copy of this app. ",
