@@ -4,6 +4,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.0-alpha.11] - 2026-12-28
+
+### Added
+
+- Profiles, a new page. Gaming, work, battery and quiet each change a few Windows settings together. You see what would change, how it is set now, what you gain and what it costs, and can take items out before the review.
+- Ending a profile puts back exactly what was there before, also if a setting was "not set". If you or another program changed a setting in the meantime, that newer choice stays and SystemLens says so.
+- The window always shows which profile is on and since when, also after a crash, a restart or an update. Going from one profile to another ends the first before the second starts.
+- For gaming, the page leads to a recording before and after and compares the two.
+- Four more Windows settings that can be changed: Game Mode, the colours of apps, the colours of the taskbar and Start, and transparency.
+- An explanation of what happens when a profile ends.
+
+Nothing switches by itself. Profiles use only documented settings of your own account, so they are small, and the page says what only Windows Settings can change.
+
+### Changed
+
+- What undo needs is now saved before each settings change instead of after it, so a crash in between no longer loses the earlier state.
+
 ## [0.1.0-alpha.10] - 2026-12-28
 
 ### Added

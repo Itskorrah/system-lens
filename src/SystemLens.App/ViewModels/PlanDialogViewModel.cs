@@ -318,6 +318,7 @@ public sealed partial class PlanDialogViewModel : ObservableObject
             RunStatus.Completed when _profileName is not null => $"{_profileName} is on. " + (run.Steps.Count == 1 ? "The setting was changed and checked." : $"All {Format.Count(run.Steps.Count)} settings were changed and checked."),
             RunStatus.Completed => run.Steps.Count == 1 ? "Done and checked." : $"All {Format.Count(run.Steps.Count)} changes were made and checked.",
             RunStatus.Cancelled => $"Stopped. {Format.Count(done)} of {Format.Count(run.Steps.Count)} changes were made before that.",
+            RunStatus.Failed when _profileName is not null => $"{_profileName} was not switched on. The reason is above.",
             RunStatus.Failed => "Nothing was changed. The reason is above.",
             _ => $"{Format.Count(done)} of {Format.Count(run.Steps.Count)} changes were made and checked. The others explain why above.",
         };

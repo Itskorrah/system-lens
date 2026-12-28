@@ -28,11 +28,13 @@ References only point downward. Core defines interfaces such as `IDirectoryReade
 
 **Gaming.** `GameRecorder` records one app from the outside. `FrameTrace` holds a live event tracing session and collects the time of each frame, while `WindowsTelemetrySource` reads the load once a second and `WindowNative` says whether the app is in front. `SessionBuilder` turns that into a `GameSession` with results and one line for each second. `LimitReport` works out what probably limited it, and `SessionComparison` sets two sessions side by side. Both are worked out again whenever they are shown, so better rules also apply to old sessions. See [ADR 10](adr/0010-frame-rates-from-windows-event-tracing.md).
 
+**Profiles.** `ProfileCatalog` reads `profiles.json`, and `ProfileItemState` compares a profile with the PC, or with how the PC will be once another profile has ended. `PlanFactory.SwitchOn` turns the chosen items into an ordinary plan of setting steps. `ProfileSwitch` runs it, ends it and works out from the journal whether a profile is on. `ProfileState` tells every page. See [ADR 11](adr/0011-profiles-are-reviewed-setting-changes.md).
+
 **Explanations.** `KnowledgeBase` loads topics from `topics.json`. Lines for "On this PC" contain placeholders such as `{memory.inUse}`. A line appears only when every value in it is known.
 
 ## Storage on disk
 
-`%LOCALAPPDATA%\SystemLens\history.db` is a SQLite database with minute summaries (30 days), daily free space (two years), folder totals (last 20 scans of each place), settings, the last seen list of apps, startup entries and Windows settings with the differences noticed (30 days), recorded gaming sessions (the newest 100, about 45 KB for half an hour), and the record of changes. It opens with `synchronous=FULL`, because the record of changes is what makes undo possible after a crash. A database written by a newer version is refused rather than changed.
+`%LOCALAPPDATA%\SystemLens\history.db` is a SQLite database with minute summaries (30 days), daily free space (two years), folder totals (last 20 scans of each place), settings, a mark that names the change of the profile that is on, the last seen list of apps, startup entries and Windows settings with the differences noticed (30 days), recorded gaming sessions (the newest 100, about 45 KB for half an hour), and the record of changes. It opens with `synchronous=FULL`, because the record of changes is what makes undo possible after a crash. A database written by a newer version is refused rather than changed.
 
 ## Threads
 
