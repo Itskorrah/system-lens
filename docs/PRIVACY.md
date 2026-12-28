@@ -1,0 +1,41 @@
+# Privacy
+
+SystemLens has no account, no telemetry and no advertising. Its developers receive nothing from your PC.
+
+**This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.**
+
+Last changed on 28 December 2026. The [history of this page](https://github.com/Itskorrah/system-lens/commits/main/docs/PRIVACY.md) shows every earlier version.
+
+## When it uses the internet
+
+Only after you press the button for it. Nothing is repeated in the background, and SystemLens does not look for a new version of itself.
+
+| What you do | Who is contacted | What they can see |
+|---|---|---|
+| Look for apps or updates, or open an app list | Microsoft, through WinGet, the package manager in Windows. It downloads its catalogue, and details of the apps in question. | Your internet address, and which details were asked for. What you type into the search stays on your PC. |
+| Install or update an app | The address that the publisher of the app gave to the catalogue | Your internet address, and that you download this app |
+| Put back a removed app | Nobody. Windows uses its own copy. | Nothing |
+| Test the connection | Your router, your name servers, Windows' own test page at Microsoft, and your proxy if one is set. Only if a step fails, also a public server of Cloudflare. | Your internet address and the time. The page lists every address and what it gets to see before you start. |
+| Click a link | Your browser, Windows Settings or the Microsoft Store opens it | What they see on any visit |
+
+These services have privacy policies of their own: the [Microsoft privacy statement](https://privacy.microsoft.com/privacystatement) covers WinGet, the Store and the test page, and the [Cloudflare privacy policy](https://www.cloudflare.com/privacypolicy/) the public server. WinGet is part of Windows and can send usage data to Microsoft by itself. An app that you install follows the policy of its publisher, not this one.
+
+## What stays on your PC
+
+Everything SystemLens saves is in `%LOCALAPPDATA%\SystemLens`:
+
+- each change it made, with the names and places of the items and what undo needs
+- readings of how busy the PC was, and free space over time
+- the names and versions of your apps, your startup entries and a list of Windows settings, to show what changed. Changes are kept for 30 days.
+- game recordings that you started, at most the newest 100
+- your choices in SystemLens
+
+You can turn off and erase the record of changes on the PC, and erase recordings, in Settings. Deleting the folder removes everything, including what undo needs.
+
+An app list is saved only where you choose. It holds package names and the date, so it shows which apps you use.
+
+SystemLens does not read serial numbers, the name of your Wi-Fi, window titles or web history. The [safety model](SAFETY_MODEL.md#privacy) says in detail what it reads and when it opens a file.
+
+## Questions
+
+Open an [issue](https://github.com/Itskorrah/system-lens/issues), without personal details, because everyone can read it. For something confidential, use the [private form](https://github.com/Itskorrah/system-lens/security/advisories/new).

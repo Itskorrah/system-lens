@@ -54,7 +54,7 @@ You need 64-bit Windows 11, or Windows 10 version 2004 or later. Administrator r
 
 3. Unzip it anywhere and run `SystemLens.exe`.
 
-The build is unsigned, so SmartScreen will warn you. If you would rather not trust a download, build it yourself.
+The build is unsigned, so SmartScreen will warn you. If you would rather not trust a download, build it yourself. [Code signing policy](#code-signing-policy) says what is planned.
 
 To look around without reading anything from your PC, run `SystemLens.exe --demo`.
 
@@ -71,6 +71,14 @@ dotnet run --project src/SystemLens.App -- --demo
 ```
 
 [CONTRIBUTING.md](CONTRIBUTING.md) has the details, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the parts fit together.
+
+## Code signing policy
+
+No release is signed yet. The project applied for free code signing by [SignPath Foundation](https://signpath.org/) and is waiting for an answer. The [code signing policy](docs/CODE_SIGNING_POLICY.md) says who may approve a release and what would be signed.
+
+## Privacy
+
+This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. The [privacy page](docs/PRIVACY.md) names each case, and what stays on your PC.
 
 ## Licence
 

@@ -19,4 +19,4 @@ SystemLens never asks for administrator rights. It does not defend against softw
 
 ## Downloads
 
-Releases are built by GitHub Actions from a tag and come with SHA-256 checksums. They are **not** digitally signed.
+Releases are built by GitHub Actions from a tag and come with SHA-256 checksums. They are **not** digitally signed. The [code signing policy](docs/CODE_SIGNING_POLICY.md) says what is planned.
