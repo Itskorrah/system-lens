@@ -6,10 +6,11 @@ Everything SystemLens cannot do, cannot know or has not been tried with. The [fe
 
 ## Files
 
-- **Keep a backup of files you cannot replace.** Moving between drives was tested with a disk image. Real USB drives, hard disks and power loss have not been tried.
+- **Keep a backup of files you cannot replace.** Moving between drives was tested with disk images, and once by a person with a FAT32 USB stick. Hard disks, pulling a drive out and power loss have not been tried by hand.
 - When you move something to another drive, the original does not go to the Recycle Bin. It is removed after the copy was compared with it.
 - If the PC loses power during such a move, an item named "SystemLens unfinished copy" can stay behind. The original is then still complete, and SystemLens does not delete the leftover by itself.
-- Drives with FAT32 or exFAT cannot keep Windows permissions or the mark that a file came from the internet. The review tells you when that applies.
+- Drives with FAT32 or exFAT cannot keep Windows permissions or the mark that a file came from the internet, and round the time of each file by less than 2 seconds. Undo does not bring these details back. The review tells you when that applies.
+- FAT32 stores local time. After the clocks change for summer or winter, undoing an older move from such a drive can refuse because the times look different. You can then move the item back from Storage yourself.
 - Alternate streams of files are copied to another drive, but not those attached to a folder itself. They are very rare.
 - Many small files are slow to move to another drive. 3,000 of them took about 11 seconds on one PC.
 - What you delete permanently is gone. SystemLens offers that only where Windows has no Recycle Bin, such as on a USB stick. It was tested on a disk image, not on a real stick.

@@ -14,6 +14,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Items that cannot go to the Recycle Bin are named before you confirm. Before, they failed afterwards.
 - If the PC or SystemLens stopped in the middle of a change, History looks at the item again and says what is left.
+- The review of a move to a FAT32 or exFAT drive says that file times are rounded, by less than 2 seconds.
+
+### Fixed
+
+- A move to a FAT32 or exFAT drive that was cut off by a crash can be undone. Undo took the rounded file times for a change and refused.
 
 ## [0.1.0-alpha.14] - 2026-12-28
 

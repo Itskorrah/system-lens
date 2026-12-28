@@ -253,6 +253,59 @@ public sealed class MoveTests : FixtureFolder
         Assert.All(SystemLens.Windows.Machine.InstalledAppsReader.ReadFolders(), a => Assert.NotEmpty(a.Folder));
     }
 
+    [Fact]
+    public void Rounding_explains_a_later_time_but_not_a_change()
+    {
+        const long unit = 2 * TimeSpan.TicksPerSecond;
+        static string Seen(string name, long bytes, long ticks) => new MoveStepHandler.Item([new(name, bytes, ticks), new("b", 1, unit)], [""], "").Version;
+        var item = new MoveStepHandler.Item([new("a", 5, unit + 1), new("b", 1, unit)], [""], "");
+        var info = new MoveStepHandler.RestoreInfo("f", "t", item.Version, [item.RoundedVersion(unit, up: true), item.RoundedVersion(unit, up: false)]);
+        Assert.All(new[] { Seen("a", 5, unit + 1), Seen("a", 5, 2 * unit), Seen("a", 5, unit) }, v => Assert.True(info.Fits(v)));
+        Assert.All(new[] { Seen("a", 5, 3 * unit), Seen("a", 5, 0), Seen("a", 5, unit + 2), Seen("a", 6, 2 * unit), Seen("c", 5, 2 * unit) }, v => Assert.False(info.Fits(v)));
+    }
+
+    /// <summary>
+    /// After a crash only what was saved before the move is there. Real drives round the times of the files, and undo must
+    /// recognise them all the same, but not a file that somebody changed.
+    /// </summary>
+    [DisposableMachineTheory]
+    [InlineData("fs=fat32 unit=512", "FAT32")]
+    [InlineData("fs=exfat", "exFAT")]
+    public void Undo_works_after_a_crash_on_a_drive_that_rounds_times(string format, string fileSystem)
+    {
+        using var disk = new DiskImage(Root, format, 100);
+        Assert.Equal(fileSystem, SystemLens.Windows.Native.Kernel32.FileSystemOf(disk.Root));
+        var handler = new MoveStepHandler(Nothing, () => []);
+        var written = new DateTime(2025, 3, 4, 5, 6, 0, DateTimeKind.Utc);
+        double[] seconds = [0, 0.001, 0.15, 0.996, 1, 1.0000001, 1.5, 1.999, 2, 3.7654321];
+        for (int i = 0; i < seconds.Length; i++)
+        {
+            File.SetLastWriteTimeUtc(Write(@$"Trip\deep\{i}", 10 + i), written.AddTicks((long)(seconds[i] * TimeSpan.TicksPerSecond)));
+        }
+
+        MoveStep step = Step(handler, At("Trip"), disk.Root + "Trip", true);
+        string prepared = handler.Prepare(step)!;
+        StepOutcome outcome = handler.Execute(step, new Listener(), default);
+        Assert.NotEqual(prepared, outcome.RestoreData);
+        string arrived = disk.Root + @"Trip\deep\";
+        double[] off = [.. seconds.Select((s, i) => (File.GetLastWriteTimeUtc(arrived + i) - written).TotalSeconds - s)];
+        Assert.All(off, o => Assert.InRange(o, -2, 2));
+        Assert.Contains(off, o => o != 0);
+
+        // A real change stays noticed, even of the same size and by one step of the clock.
+        DateTime time = File.GetLastWriteTimeUtc(arrived + "3");
+        File.SetLastWriteTimeUtc(arrived + "3", time.AddSeconds(2));
+        Assert.Contains("changed since", Assert.Throws<IOException>(() => handler.Restore(step, prepared, new Listener(), default)).Message);
+        Assert.True(File.Exists(arrived + "3"));
+        File.SetLastWriteTimeUtc(arrived + "3", time);
+
+        handler.Restore(step, prepared, new Listener(), default);
+        Assert.Equal(seconds.Length, Directory.GetFiles(At(@"Trip\deep")).Length);
+        Assert.False(Path.Exists(disk.Root + "Trip"));
+        handler.Restore(step, prepared, new Listener(), default); // Cut off once more, right after the undo.
+        Assert.Equal(seconds.Length, Directory.GetFiles(At(@"Trip\deep")).Length);
+    }
+
     /// <summary>A real second drive: a 64 MB exFAT disk image, which rounds times and cannot hold alternate streams.</summary>
     [DisposableMachineFact]
     public void Moving_to_a_real_other_drive_and_back()

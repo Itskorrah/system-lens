@@ -214,7 +214,7 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
             effects.Add("You can stop during the copy. The unfinished copy is then removed and the original stays.");
             if (!handler.KeepsDetails(folder))
             {
-                effects.Add($"{drive} cannot hold everything Windows stores with a file. Permissions and the mark that a file came from the internet are lost.");
+                effects.Add($"{drive} cannot hold everything Windows stores with a file. Permissions and the mark that a file came from the internet are lost, and the time of each file is rounded, by less than 2 seconds. Undo does not bring these details back.");
             }
         }
 
