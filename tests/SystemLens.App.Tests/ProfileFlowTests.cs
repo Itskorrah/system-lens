@@ -53,6 +53,37 @@ public class ProfileFlowTests
     });
 
     [Fact]
+    public Task A_damaged_record_of_the_profile_does_not_stop_other_undo() => WithPage("work", async (shell, services, page) =>
+    {
+        shell.WindowsSettings.Open("taskbar-alignment");
+        await Ui.Until(() => shell.WindowsSettings.Current?.Id == "taskbar-alignment");
+        shell.WindowsSettings.Current!.Options[1].IsChosen = true;
+        await shell.WindowsSettings.ReviewAsync();
+        await shell.Dialog!.ConfirmAsync();
+        shell.Dialog.Cancel();
+        await SwitchOn(shell, page);
+        using (var file = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={System.IO.Path.Combine(services.DataFolder, "history.db")};Pooling=False"))
+        {
+            file.Open();
+            using Microsoft.Data.Sqlite.SqliteCommand damage = file.CreateCommand();
+            damage.CommandText = "UPDATE run SET plan = substr(plan, 1, 200) WHERE started = (SELECT max(started) FROM run)";
+            Assert.Equal(1, damage.ExecuteNonQuery());
+        }
+
+        await shell.ProfileOn.RefreshAsync();
+        Assert.Contains("could not read whether a profile is on", shell.ProfileOn.Problem);
+        await page.ReviewAsync();
+        Assert.Null(shell.Dialog); // Another profile must not start on top of one that may be on.
+
+        HistoryViewModel history = shell.Pages.OfType<HistoryViewModel>().Single();
+        shell.SelectedPage = history;
+        Assert.Equal(["Cannot be read", "Done"], history.Runs.Select(r => r.Status));
+        history.Restore(history.Runs[1]);
+        await shell.Dialog!.ConfirmAsync();
+        Assert.Equal(StoredValue.NotSet, services.WindowsSettings.Read(services.Settings.Find("taskbar-alignment")!));
+    });
+
+    [Fact]
     public Task Switching_ends_the_first_and_keeps_a_newer_choice() => WithPage("work", async (shell, services, page) =>
     {
         await SwitchOn(shell, page);

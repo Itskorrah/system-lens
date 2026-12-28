@@ -253,17 +253,18 @@ public sealed class HistoryStore : IActionJournal, IDisposable
         {
             return Read(row);
         }
-        catch (Exception ex) when (ex is JsonException or NotSupportedException or FormatException or ArgumentException or InvalidOperationException or IndexOutOfRangeException)
+        catch (InvalidDataException)
         {
             return Unreadable(row);
         }
     })];
 
     /// <summary>
-    /// The newest run of one plan, however long ago, or null when it never started. Throws when it cannot be read,
-    /// because "nothing to undo" would be a wrong answer.
+    /// The newest run of one plan, however long ago, or null when it never started. Throws <see cref="InvalidDataException"/>
+    /// when it cannot be read, or when a record too damaged to say whose it is could be the one. "Nothing to undo" would be a wrong answer.
     /// </summary>
-    public ActionRun? RunOf(Guid planId) => Rows("WHERE json_valid(plan) AND json_extract(plan, '$.Id') = $a ORDER BY started DESC LIMIT 1", planId.ToString()) is [var row] ? Read(row) : null;
+    public ActionRun? RunOf(Guid planId) =>
+        Rows("WHERE CASE WHEN json_valid(plan) THEN json_extract(plan, '$.Id') = $a ELSE 1 END ORDER BY json_valid(plan) DESC, started DESC LIMIT 1", planId.ToString()) is [var row] ? Read(row) : null;
 
     private sealed record RunRow(string Id, string Plan, DateTimeOffset StartedAt, DateTimeOffset? FinishedAt, string Status);
 
@@ -278,6 +279,18 @@ public sealed class HistoryStore : IActionJournal, IDisposable
             value);
 
     private ActionRun Read(RunRow row)
+    {
+        try
+        {
+            return Parse(row);
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException or FormatException or ArgumentException or InvalidOperationException or IndexOutOfRangeException)
+        {
+            throw new InvalidDataException("A record in the history is damaged or comes from a later version.", ex);
+        }
+    }
+
+    private ActionRun Parse(RunRow row)
     {
         ActionPlan plan = JsonSerializer.Deserialize<ActionPlan>(row.Plan) ?? throw new JsonException("The plan is empty.");
         return new ActionRun

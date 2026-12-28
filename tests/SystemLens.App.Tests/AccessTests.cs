@@ -28,9 +28,11 @@ public class AccessTests
         nint handle = new WindowInteropHelper(window).Handle;
         var heard = new ConcurrentQueue<string>();
         AutomationEventHandler listener = (sender, _) => heard.Enqueue(((AutomationElement)sender).Current.Name);
+        await Idle(); // Windows cannot look into a window that is still being drawn for the first time.
+        AutomationElement seen = await Task.Run(() => AutomationElement.FromHandle(handle));
         try
         {
-            await Task.Run(() => Automation.AddAutomationEventHandler(AutomationElementIdentifiers.LiveRegionChangedEvent, AutomationElement.FromHandle(handle), TreeScope.Subtree, listener));
+            await Task.Run(() => Automation.AddAutomationEventHandler(AutomationElementIdentifiers.LiveRegionChangedEvent, seen, TreeScope.Subtree, listener));
             text.Text = "First";
             await Ui.Until(() => heard.Contains("First"));
 
@@ -52,7 +54,7 @@ public class AccessTests
         }
         finally
         {
-            await Task.Run(() => Automation.RemoveAutomationEventHandler(AutomationElementIdentifiers.LiveRegionChangedEvent, AutomationElement.FromHandle(handle), listener));
+            await Task.Run(() => Automation.RemoveAutomationEventHandler(AutomationElementIdentifiers.LiveRegionChangedEvent, seen, listener));
             window.Close();
         }
     });

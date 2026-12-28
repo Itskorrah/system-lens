@@ -133,13 +133,23 @@ public sealed class HistoryUpgradeTests : IDisposable
         Assert.Equal(10L, count.ExecuteScalar());
     }
 
-    [Fact]
-    public void An_unreadable_profile_change_is_not_taken_for_no_profile()
+    [Theory]
+    [InlineData("status = 'Paused'")]
+    [InlineData("plan = substr(plan, 1, 200)")]
+    [InlineData("plan = ''")]
+    public void An_unreadable_profile_change_is_not_taken_for_no_profile(string damage)
     {
         Write(13);
-        Sql("UPDATE run SET status = 'Paused' WHERE id LIKE '0000000a%'");
+        Sql($"UPDATE run SET {damage} WHERE id LIKE '0000000a%'");
         using HistoryStore store = Open();
-        Assert.ThrowsAny<Exception>(() => store.RunOf(new Guid(110, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)));
+        SettingsCatalog catalog = SettingsCatalog.Load();
+        var windows = new SettingsTests.FakeSettings();
+        using var executor = new ActionExecutor([new SettingStepHandler(windows, catalog)], store);
+        Assert.Throws<InvalidDataException>(() => new ProfileSwitch(store, executor, catalog, windows).Read());
+        Assert.NotNull(store.GetSetting("profile.on"));
+
+        // Another record that is fine is still found.
+        Assert.Equal("Change 2 Windows settings", store.RunOf(new Guid(109, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1))?.Plan.Title);
     }
 
     [Theory]

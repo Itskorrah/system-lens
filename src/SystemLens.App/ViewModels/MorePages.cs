@@ -10,6 +10,7 @@ using SystemLens.Core.Changes;
 using SystemLens.Core.Formatting;
 using SystemLens.Core.History;
 using SystemLens.Core.Machine;
+using SystemLens.Core.Profiles;
 
 namespace SystemLens.App.ViewModels;
 
@@ -266,7 +267,17 @@ public sealed partial class HistoryViewModel : PageViewModel
     [RelayCommand]
     public void Restore(RunViewModel run)
     {
-        if (_services.Profiles.Read() is { } active && active.Run.Id == run.Run.Id)
+        ActiveProfile? on = null;
+        try
+        {
+            on = _services.Profiles.Read();
+        }
+        catch (System.IO.InvalidDataException)
+        {
+            // The damaged record belongs to the profile. This change can be read, so it is another one and can still be undone.
+        }
+
+        if (on is { } active && active.Run.Id == run.Run.Id)
         {
             _shell.Profiles.End(active, _ => Load()); // Undoing the profile that is on is the same as ending it.
             return;
