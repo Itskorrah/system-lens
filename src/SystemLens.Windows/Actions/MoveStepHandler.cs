@@ -20,6 +20,7 @@ namespace SystemLens.Windows.Actions;
 public sealed class MoveStepHandler(PathGuard guard, Func<IReadOnlyList<AppFolder>> apps, Func<string, string, bool>? isOtherDrive = null) : IMoveHandler
 {
     private const long LargestFileOnFat32 = uint.MaxValue;
+    private static readonly JsonSerializerOptions WithoutEmpty = new() { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
 
     public Type StepType => typeof(MoveStep);
 
@@ -90,21 +91,34 @@ public sealed class MoveStepHandler(PathGuard guard, Func<IReadOnlyList<AppFolde
                 : CheckContent(move.Path, move.Destination, move.Copies));
     }
 
-    /// <summary>
-    /// An item arrives as it was reviewed. A drive that rounds times is the exception, and undo then leaves the item where it is.
-    /// </summary>
+    /// <summary>An item arrives as it was reviewed, except that some drives round its times. Undo has to recognise it then as well.</summary>
     public string? Prepare(PlanStep step)
     {
         var move = (MoveStep)step;
-        return Places.Parse(step.Before.Token).FromVersion is { } version ? JsonSerializer.Serialize(new RestoreInfo(move.Path, move.Destination, version)) : null;
+        if (Places.Parse(step.Before.Token).FromVersion is not { } version)
+        {
+            return null;
+        }
+
+        long unit = move.Copies ? TimeUnit(Kernel32.FileSystemOf(Path.GetDirectoryName(move.Destination)!)) : 1;
+        string[]? rounded = unit > 1 && Read(move.Path) is { } item && item.Version == version ? [item.RoundedVersion(unit, up: true), item.RoundedVersion(unit, up: false)] : null;
+        return Save(new RestoreInfo(move.Path, move.Destination, version, rounded));
     }
+
+    /// <summary>The steps in which a file system stores the time of a change. FAT32 keeps every second second, exFAT hundredths.</summary>
+    private static long TimeUnit(string fileSystem) =>
+        fileSystem.StartsWith("FAT", StringComparison.OrdinalIgnoreCase) ? 2 * TimeSpan.TicksPerSecond
+        : fileSystem.Equals("exFAT", StringComparison.OrdinalIgnoreCase) ? 10 * TimeSpan.TicksPerMillisecond
+        : 1;
+
+    private static string Save(RestoreInfo info) => JsonSerializer.Serialize(info, WithoutEmpty);
 
     public StepOutcome Execute(PlanStep step, IProgress<string> activity, CancellationToken cancellation)
     {
         var move = (MoveStep)step;
         string? note = Transfer(move.Path, move.Destination, move.Copies, activity, cancellation);
         string arrived = Read(move.Destination)?.Version ?? throw new IOException("Windows reported no error, but the item is not in the new place.");
-        return new StepOutcome(JsonSerializer.Serialize(new RestoreInfo(move.Path, move.Destination, arrived)), note);
+        return new StepOutcome(Save(new RestoreInfo(move.Path, move.Destination, arrived)), note);
     }
 
     public void Restore(PlanStep step, string restoreData, IProgress<string> activity, CancellationToken cancellation)
@@ -118,13 +132,13 @@ public sealed class MoveStepHandler(PathGuard guard, Func<IReadOnlyList<AppFolde
 
         Places now = Places.Parse(Observe(move).Token);
         Places before = Places.Parse(move.Before.Token);
-        if (now.ToVersion is null && now.FromVersion is not null && now.FromVersion == before.FromVersion)
+        if (now.ToVersion is null && now.FromVersion is not null && (now.FromVersion == before.FromVersion || info.Fits(now.FromVersion)))
         {
             return; // An earlier undo, or the user in File Explorer, already put it back.
         }
 
         string? problem = now.ToVersion is null ? "It is no longer in " + Path.GetDirectoryName(move.Destination) + "."
-            : now.ToVersion != info.Version ? "It has changed since the move, so it was left where it is. You can move it yourself from Storage."
+            : !info.Fits(now.ToVersion) ? "It has changed since the move, so it was left where it is. You can move it yourself from Storage."
             : now.FromVersion is not null ? "Something else is in the old place now. Move that first, then try again."
             : null;
         if (problem is null)
@@ -274,7 +288,11 @@ public sealed class MoveStepHandler(PathGuard guard, Func<IReadOnlyList<AppFolde
         };
     }
 
-    internal sealed record RestoreInfo(string From, string To, string Version);
+    /// <param name="Rounded">What the item looks like on a drive that rounds times. Only there until the move has finished, because then the real times are known.</param>
+    internal sealed record RestoreInfo(string From, string To, string Version, string[]? Rounded = null)
+    {
+        public bool Fits(string version) => version == Version || Rounded?.Contains(version) == true;
+    }
 
     /// <param name="Name">Path inside the moved folder, or empty when the item itself is a file.</param>
     internal readonly record struct ItemFile(string Name, long Bytes, long WrittenTicks);
@@ -292,6 +310,10 @@ public sealed class MoveStepHandler(PathGuard guard, Func<IReadOnlyList<AppFolde
 
         /// <summary>Names and sizes, which stay the same on every kind of drive.</summary>
         public string Shape { get; } = Fingerprint(Files, Folders, withTimes: false);
+
+        /// <summary>What <see cref="Version"/> becomes on a drive that stores times in larger steps.</summary>
+        public string RoundedVersion(long unit, bool up) =>
+            Fingerprint([.. Files.Select(f => f with { WrittenTicks = (f.WrittenTicks + (up ? unit - 1 : 0)) / unit * unit })], Folders, withTimes: true);
 
         private static string Fingerprint(IReadOnlyList<ItemFile> files, IReadOnlyList<string> folders, bool withTimes)
         {

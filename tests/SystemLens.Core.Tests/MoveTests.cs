@@ -142,6 +142,14 @@ public class MoveTests
         Assert.False(ScanEdits.Move(root, @"C:\b\y", @"D:\y"));
     }
 
+    [Fact]
+    public void The_review_names_what_a_simpler_drive_loses()
+    {
+        string Effects(string folder) => string.Join(" ", Move(new Disk(), folder, new MoveRequest(@"C:\d\x", false, 10)).Plan.SideEffects);
+        Assert.Contains("the time of each file is rounded, by less than 2 seconds", Effects(@"E:\"));
+        Assert.DoesNotContain("rounded", Effects(@"D:\"));
+    }
+
     private static ProposedPlan Move(Disk disk, string folder, params MoveRequest[] requests) => new PlanFactory([disk]).Move(folder, requests);
 
     private sealed class Disk : IMoveHandler
@@ -153,7 +161,7 @@ public class MoveTests
         public bool IsOtherDrive(string path, string folder) => path[0] != folder[0];
         public long SpaceNeeded(MoveStep step) => step.Bytes;
         public long FreeBytes(string folder) => Free;
-        public bool KeepsDetails(string folder) => true;
+        public bool KeepsDetails(string folder) => folder[0] != 'E';
         public string? WhyFixed(string path) => MoveRules.WhyFixed(path, Guard, []);
         public StepState Observe(PlanStep step) => new("there", "10 B");
         public bool IsSatisfied(PlanStep step, StepState state) => false;

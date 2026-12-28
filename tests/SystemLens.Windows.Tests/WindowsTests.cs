@@ -29,6 +29,14 @@ public sealed class DisposableMachineFactAttribute : FactAttribute
     }
 }
 
+public sealed class DisposableMachineTheoryAttribute : TheoryAttribute
+{
+    public DisposableMachineTheoryAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? file = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int line = -1)
+        : base(file, line) => Skip = new DisposableMachineFactAttribute().Skip;
+}
+
 public abstract class FixtureFolder : IDisposable
 {
     protected string Root { get; } = Directory.CreateTempSubdirectory("systemlens-test-").FullName;
