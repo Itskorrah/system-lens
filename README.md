@@ -74,7 +74,7 @@ dotnet run --project src/SystemLens.App -- --demo
 
 ## Code signing policy
 
-No release is signed yet. The project applied for free code signing by [SignPath Foundation](https://signpath.org/) and is waiting for an answer. The [code signing policy](docs/CODE_SIGNING_POLICY.md) says who may approve a release and what would be signed.
+No release is signed, and version 1.0 is planned without a signature. [SignPath Foundation](https://signpath.org/), which signs open-source programs for free, declined for now because the project is not widely known yet. It may apply again later. The [code signing policy](docs/CODE_SIGNING_POLICY.md) says who may approve a release and what would be signed.
 
 ## Privacy
 

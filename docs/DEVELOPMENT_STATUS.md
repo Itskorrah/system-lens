@@ -15,8 +15,8 @@ The app, action pipeline, storage tools, findings, explanations, history, demo, 
 Do these one at a time and in this order. A feature is finished when it is merged with green checks, this file is up to date, and a small alpha release is out. The [roadmap](ROADMAP.md) says more about each.
 
 1. Fix what testers find.
-2. Signing, once SignPath Foundation has answered, and then the WinGet catalogue. The [code signing policy](CODE_SIGNING_POLICY.md) says how.
-3. Version 1.0. [Before 1.0](BEFORE_1.0.md) says what is missing. Ask the owner before publishing it.
+2. Version 1.0, unsigned. [Before 1.0](BEFORE_1.0.md) says what is missing. Ask the owner before publishing it.
+3. Signing, once the project is better known and SignPath Foundation accepts it, and then the WinGet catalogue. The [code signing policy](CODE_SIGNING_POLICY.md) says how. They declined on 29 December 2026.
 
 Services and scheduled tasks have no place in this order yet.
 
