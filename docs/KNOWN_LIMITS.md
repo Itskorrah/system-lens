@@ -36,7 +36,7 @@ Everything SystemLens cannot do, cannot know or has not been tried with. The [fe
 - Turning off recently opened files may empty those lists. Undo turns them on again without the old entries.
 - Windows Backup may bring a changed setting to other PCs where you use the same account.
 - Settings have not been changed on a PC that is really managed by an employer or school. Someone can manage a PC by writing a user's settings directly, without a policy. Nothing marks that, so such a setting looks as if you had chosen it.
-- If you start SystemLens with another person's administrator account, it shows and changes the settings and startup apps of that account.
+- If you start SystemLens with another person's administrator account, it shows and changes the settings and startup apps of that account. A notice says so. If Windows cannot tell who is signed in, there is no notice.
 - If you choose for yourself exactly what a profile had set, SystemLens cannot tell. Ending the profile puts the earlier state back.
 - The battery profile has not been tried on a battery. Expect little, and mainly on an OLED display.
 - Nobody has seen the Game Mode switch in Windows Settings follow the stored value yet.
@@ -75,7 +75,7 @@ Everything SystemLens cannot do, cannot know or has not been tried with. The [fe
 - The build is not digitally signed, so SmartScreen warns you.
 - It does not update itself and does not say when a new version is out.
 - Changes that need administrator rights are left to Windows Settings.
-- History lists the newest 100 changes. Older ones stay in the file but are not shown.
+
 - Not tried on Windows 10, on a PC with an Arm processor by a person, on a laptop battery, or by someone who uses a screen reader. Tests check that a screen reader gets names and announcements.
-- The contrast themes of Windows are not followed.
+- In a contrast theme, the storage map still shows the kind of a file by colour. The list "Largest files" says it in words.
 - Software running as the same user can edit the history file. SystemLens does not defend against that. When restoring, it still checks paths and refuses to overwrite.

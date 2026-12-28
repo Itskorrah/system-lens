@@ -247,7 +247,7 @@ public sealed class HistoryStore : IActionJournal, IDisposable
         Execute("UPDATE run SET status = 'Interrupted' WHERE status = 'Running'");
 
     /// <summary>Newest first. One that cannot be read, for example from a later version, is listed as unreadable and hides no other.</summary>
-    public IReadOnlyList<ActionRun> Recent(int count) => [.. Rows("ORDER BY started DESC LIMIT $a", count).Select(row =>
+    public IReadOnlyList<ActionRun> Recent(int count) => [.. Rows("ORDER BY started DESC, id LIMIT $a", count).Select(row =>
     {
         try
         {

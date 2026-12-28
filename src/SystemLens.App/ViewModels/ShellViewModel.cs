@@ -101,6 +101,17 @@ public sealed partial class ShellViewModel : ObservableObject
     public SearchViewModel Search { get; }
     public bool IsDemo => _services.IsDemo;
 
+    /// <summary>Stays on screen, because every page shows and changes what belongs to the other account.</summary>
+    public string? AccountNotice => _services.OtherAccount is not { } other ? null
+        : $"SystemLens runs as {other.RunsAs}, but {other.SignedIn} is signed in to Windows. The settings, startup apps and Store apps you see and change here belong to {other.RunsAs}. "
+        + $"To change those of {other.SignedIn}, close SystemLens and start it without administrator rights.";
+
+    internal void SetAccount(Windows.Machine.OtherAccount? other)
+    {
+        _services.OtherAccount = other;
+        OnPropertyChanged(nameof(AccountNotice));
+    }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SelectedMain), nameof(SelectedFooter))]
     public partial PageViewModel? SelectedPage { get; set; }

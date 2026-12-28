@@ -35,6 +35,16 @@
           <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}" FontSize="20" />
           <TextBlock Text="{Binding Why}" Style="{StaticResource Muted}" Margin="0,6,0,16" />
 
+          <Border BorderBrush="{DynamicResource ButtonLine}" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,16" Visibility="{Binding AccountTitle, Converter={StaticResource NotEmpty}}">
+            <DockPanel>
+              <TextBlock Text="&#xE7BA;" Style="{StaticResource Icon}" FontSize="20" Foreground="{DynamicResource Attention}" Margin="0,1,14,0" VerticalAlignment="Top" AutomationProperties.Name="Warning" />
+              <StackPanel>
+                <TextBlock Text="{Binding AccountTitle}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding AccountNote}" TextWrapping="Wrap" Margin="0,3,0,0" />
+              </StackPanel>
+            </DockPanel>
+          </Border>
+
           <Border BorderBrush="{DynamicResource Attention}" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,16" Visibility="{Binding IsDeletion, Converter={StaticResource Visible}}">
             <DockPanel>
               <TextBlock Text="&#xE7BA;" Style="{StaticResource Icon}" FontSize="20" Foreground="{DynamicResource Attention}" Margin="0,1,14,0" VerticalAlignment="Top" AutomationProperties.Name="Warning" />

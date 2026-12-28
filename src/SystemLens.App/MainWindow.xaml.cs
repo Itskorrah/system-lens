@@ -14,13 +14,14 @@ public partial class MainWindow : Window
     private const int UseImmersiveDarkMode = 20;
     private const int CaptionColor = 35;
     private readonly Dictionary<UIElement, IInputElement?> _cameFrom = [];
-    private bool _dark;
+    private const uint ColorOfWindows = 0xFFFFFFFF;
+    private (bool Dark, bool OfWindows) _caption;
 
     public MainWindow()
     {
         InitializeComponent();
         FitTo(SystemParameters.WorkArea.Size);
-        SourceInitialized += (_, _) => ApplyCaption(_dark);
+        SourceInitialized += (_, _) => ApplyCaption(_caption.Dark, _caption.OfWindows);
         StateChanged += (_, _) => UpdateInView();
         IsVisibleChanged += (_, _) => UpdateInView();
         SizeChanged += (_, _) => PlaceExplain();
@@ -53,9 +54,10 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Colours the native title bar to match, which keeps Windows' own snap layouts and window menu.</summary>
-    public void ApplyCaption(bool dark)
+    /// <param name="ofWindows">Leaves the colour to Windows, as contrast themes need it.</param>
+    public void ApplyCaption(bool dark, bool ofWindows)
     {
-        _dark = dark;
+        _caption = (dark, ofWindows);
         nint handle = new WindowInteropHelper(this).Handle;
         if (handle == 0)
         {
@@ -66,7 +68,7 @@ public partial class MainWindow : Window
         _ = DwmSetWindowAttribute(handle, UseImmersiveDarkMode, ref mode, sizeof(int));
         if (TryFindResource("Window") is SolidColorBrush { Color: var c })
         {
-            int color = c.R | (c.G << 8) | (c.B << 16);
+            int color = ofWindows ? unchecked((int)ColorOfWindows) : c.R | (c.G << 8) | (c.B << 16);
             _ = DwmSetWindowAttribute(handle, CaptionColor, ref color, sizeof(int)); // Windows 10 ignores this.
         }
     }

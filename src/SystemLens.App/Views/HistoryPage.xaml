@@ -12,7 +12,8 @@
     <Grid Grid.Row="2" Visibility="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Changes}">
       <TextBlock Text="SystemLens has not changed anything yet. Every change it makes is listed here, with a way to undo it where Windows allows." Style="{StaticResource Muted}" MaxWidth="560" HorizontalAlignment="Left" Margin="0,18,0,0" Visibility="{Binding Runs, Converter={StaticResource Hidden}}" />
       <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Visibility="{Binding Runs, Converter={StaticResource NotEmpty}}">
-        <ItemsControl ItemsSource="{Binding Runs}" Focusable="False" Margin="0,0,12,20">
+        <StackPanel Margin="0,0,12,20">
+        <ItemsControl x:Name="RunList" ItemsSource="{Binding Runs}" Focusable="False">
           <ItemsControl.ItemTemplate>
             <DataTemplate>
               <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,12">
@@ -48,6 +49,8 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <Button Content="Show older changes" Click="OnShowOlder" HorizontalAlignment="Left" Margin="0,14,0,0" Visibility="{Binding HasOlder, Converter={StaticResource Visible}}" />
+        </StackPanel>
       </ScrollViewer>
     </Grid>
     <DockPanel Grid.Row="2" Visibility="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Problems}" Margin="0,14,0,0">

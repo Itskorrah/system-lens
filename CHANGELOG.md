@@ -9,10 +9,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A [code signing policy](docs/CODE_SIGNING_POLICY.md) and a [privacy page](docs/PRIVACY.md). The project applied for free code signing by SignPath Foundation. No build is signed yet.
 - Permanent deletion of items for which Windows has no Recycle Bin, such as on a USB stick. It has its own review with a warning and cannot be undone. It is never offered for anything that fits in the Recycle Bin, or for clean-up and duplicates.
 - Storage says when a selected item can never be moved, renamed or deleted, and why.
+- A notice on every page and in every review when SystemLens runs with another person's administrator account. It names both accounts and says whose settings would change.
+- History can show changes older than the newest 100, and undo them.
+- The contrast themes of Windows are followed, also when you switch one on while SystemLens is open.
 
 ### Changed
 
-- A new look: black and white with one indigo accent, in a dark and a light version. The green is gone. Text uses Inter and commands use Geist Mono. Both fonts come with SystemLens.
+- A new look: black and white with one indigo accent, in a dark and a light version. The green is gone. Text uses Segoe UI, the font of Windows, also for headings and numbers. Commands use Geist Mono, which comes with SystemLens.
 - On narrow windows, readings shrink instead of losing their unit, and tables hide a column sooner instead of cutting off values.
 - Items that cannot go to the Recycle Bin are named before you confirm. Before, they failed afterwards.
 - If the PC or SystemLens stopped in the middle of a change, History looks at the item again and says what is left.

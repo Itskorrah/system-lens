@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net.NetworkInformation;
+using System.Security.Principal;
 using SystemLens.Core.Actions;
 using SystemLens.Core.Machine;
 using SystemLens.Core.Storage;
@@ -11,30 +12,21 @@ using SystemLens.Windows.Telemetry;
 
 namespace SystemLens.Windows.Tests;
 
-/// <summary>
-/// Tests that change real system state run only where that state is thrown away afterwards. CI sets the
-/// variable on its virtual machines. Never set it on a computer someone uses.
-/// </summary>
-public sealed class DisposableMachineFactAttribute : FactAttribute
+public sealed class AccountTests
 {
-    public DisposableMachineFactAttribute(
-        [System.Runtime.CompilerServices.CallerFilePath] string? file = null,
-        [System.Runtime.CompilerServices.CallerLineNumber] int line = -1)
-        : base(file, line)
+    [Fact]
+    public void Another_account_is_noticed_and_an_unknown_one_is_not_guessed()
     {
-        if (Environment.GetEnvironmentVariable("SYSTEMLENS_DISPOSABLE_MACHINE") != "1")
-        {
-            Skip = "Changes real system state. Runs only on disposable machines.";
-        }
-    }
-}
+        string[] me = WindowsIdentity.GetCurrent().Name.Split('\\');
+        Assert.Null(AccountReader.Compare(me[0], me[1].ToUpperInvariant()));
+        Assert.Null(AccountReader.Compare("", ""));
+        Assert.Null(AccountReader.Compare("NOSUCHPLACE", "nobody-at-all"));
 
-public sealed class DisposableMachineTheoryAttribute : TheoryAttribute
-{
-    public DisposableMachineTheoryAttribute(
-        [System.Runtime.CompilerServices.CallerFilePath] string? file = null,
-        [System.Runtime.CompilerServices.CallerLineNumber] int line = -1)
-        : base(file, line) => Skip = new DisposableMachineFactAttribute().Skip;
+        // An account that every PC has, with the name it has in this language.
+        string[] service = ((NTAccount)new SecurityIdentifier(WellKnownSidType.LocalServiceSid, null).Translate(typeof(NTAccount))).Value.Split('\\');
+        Assert.Equal(new OtherAccount(me[1], service[1]), AccountReader.Compare(service[0], service[1]));
+        Assert.NotEqual("", AccountReader.Read()?.SignedIn);
+    }
 }
 
 public abstract class FixtureFolder : IDisposable

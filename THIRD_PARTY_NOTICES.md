@@ -12,12 +12,11 @@ SystemLens includes these components in its release builds.
 | [Windows Package Manager COM interop](https://github.com/microsoft/winget-cli) | 1.29.380 | MIT | Microsoft Corporation |
 | [SQLitePCLRaw](https://github.com/ericsink/SQLitePCL.raw) | 2.1.14 | Apache-2.0 | SourceGear, LLC |
 | [SQLite](https://www.sqlite.org/copyright.html) | bundled with SQLitePCLRaw | Public domain | |
-| [Inter](https://github.com/rsms/inter) font: Regular, Medium and SemiBold | 4.1 | [SIL Open Font License 1.1](src/SystemLens.App/Theme/Fonts/Inter-LICENSE.txt) | The Inter Project Authors |
 | [Geist Mono](https://github.com/vercel/geist-font) font: Regular | 1.10.0 | [SIL Open Font License 1.1](src/SystemLens.App/Theme/Fonts/GeistMono-LICENSE.txt) | The Geist Project Authors |
 
 Tests also use [xUnit.net](https://github.com/xunit/xunit) (Apache-2.0). It is not part of a release.
 
-The font files are unchanged copies from the official releases. In a download their licences are `Inter-LICENSE.txt` and `GeistMono-LICENSE.txt`.
+The font file is an unchanged copy from the official release. In a download its licence is `GeistMono-LICENSE.txt`.
 
 The interface also uses the Segoe UI, Segoe Fluent Icons and Consolas fonts that come with Windows. SystemLens does not include or redistribute them.
 

@@ -100,6 +100,10 @@ public sealed class AppServices : IDisposable
     public required ActionExecutor Executor { get; init; }
     public required PlanFactory Plans { get; init; }
     public required MonitorService Monitor { get; init; }
+
+    /// <summary>Set when SystemLens runs with another account than the one that is signed in to Windows.</summary>
+    public OtherAccount? OtherAccount { get; internal set; }
+
     public ChangeMemory Memory => field ??= new ChangeMemory(History);
     public ProfileSwitch Profiles => field ??= new ProfileSwitch(History, Executor, Settings, WindowsSettings);
     public KnowledgeBase Knowledge { get; } = KnowledgeBase.Load();
@@ -135,6 +139,7 @@ public sealed class AppServices : IDisposable
         Executor = Executor,
         Plans = Plans,
         Monitor = Monitor,
+        OtherAccount = OtherAccount,
     };
 
     /// <param name="mayStartAnew">Asked when the history file is damaged, with the name the old file would get.</param>
@@ -169,6 +174,7 @@ public sealed class AppServices : IDisposable
             Executor = new ActionExecutor(handlers, history),
             Plans = new PlanFactory(handlers),
             Monitor = new MonitorService(new WindowsTelemetrySource(), history, dispatcher),
+            OtherAccount = AccountReader.Read(),
         };
     }
 

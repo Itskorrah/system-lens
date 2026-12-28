@@ -20,6 +20,8 @@ Most of them run on Windows Server, which comes with almost no apps. The tests t
 
 Tests that need a second drive make one with `DiskImage`: a small virtual disk with its own letter and file system. A disk image does have a Recycle Bin, unlike a USB stick, so the deletion test switches it off for that one drive.
 
+`RealStartTests` starts the finished program there and uses it as a person would, through what Windows tells a screen reader: Windows wants to close during a move, the history file is damaged, a copy with administrator rights is open already, another person's administrator account runs it, and a contrast theme is switched on and off.
+
 Do not set that variable on a PC you care about.
 
 ## Frames

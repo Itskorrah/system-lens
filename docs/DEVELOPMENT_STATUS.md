@@ -51,7 +51,8 @@ Services and scheduled tasks have no place in this order yet.
 - Never write "caused by" on that page. `HappenedBefore` decides how well a change fits, and `Standout` when the headline may name one.
 - Kernel-General event 1 with reason 2 is the hardware clock after sleep, not a change by a person or program. There are dozens a month.
 - The tables `seen`, `noticed` and `session` came without a new database version, so that older versions can still open the file. Try the previous release against the new file whenever a table is added.
-- `--capture <folder>` takes `light`, `dark`, `small`, `large` or `highdpi` and then draws only that part, so several processes can draw at the same time.
+- `--capture <folder>` takes `light`, `dark`, `small`, `large`, `highdpi` or `contrast` and then draws only that part, so several processes can draw at the same time. If it fails, `failed.txt` in the folder says why.
+- `RealStartTests` starts the real program on GitHub's machines and uses it through UI Automation. To act out signing out, it lets Restart Manager ask the program to close, which sends the same messages.
 - Frames come from the providers named in [ADR 10](adr/0010-frame-rates-from-windows-event-tracing.md). `SystemLens.Bench -- --frames` listens on a real PC and prints counts and costs, without names. Run it after touching `FrameTrace`, because the demo hides faults there.
 - Turning on a provider takes effect a moment later, so the first frames of a program can be missed. Tests wait until frames arrive and count from there.
 - `profiles.json` may name only entries of `windows-settings.json`. [ADR 11](adr/0011-profiles-are-reviewed-setting-changes.md) says how a profile is remembered. `SystemLens.Bench -- --profiles` reads how each would find a real PC and prints counts only.

@@ -51,7 +51,13 @@
 
       <Border Grid.Column="1" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1,1,0,0" CornerRadius="8,0,0,0">
         <DockPanel>
-          <Border DockPanel.Dock="Top" Visibility="{Binding Notice, Converter={StaticResource NotEmpty}}" Background="{DynamicResource Note}" CornerRadius="7,0,0,0" Padding="28,6,12,6">
+          <Border DockPanel.Dock="Top" Visibility="{Binding AccountNotice, Converter={StaticResource NotEmpty}}" Background="{DynamicResource Note}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" CornerRadius="7,0,0,0" Padding="28,10,24,10">
+            <DockPanel>
+              <TextBlock Text="&#xE7BA;" Style="{StaticResource Icon}" FontSize="16" Foreground="{DynamicResource Attention}" Margin="0,1,12,0" VerticalAlignment="Top" AutomationProperties.Name="Warning" />
+              <TextBlock Text="{Binding AccountNotice}" TextWrapping="Wrap" />
+            </DockPanel>
+          </Border>
+          <Border DockPanel.Dock="Top" Visibility="{Binding Notice, Converter={StaticResource NotEmpty}}" Background="{DynamicResource Note}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" CornerRadius="7,0,0,0" Padding="28,6,12,5">
             <DockPanel>
               <Button DockPanel.Dock="Right" Content="&#xE711;" Style="{StaticResource IconButton}" Command="{Binding DismissNoticeCommand}" AutomationProperties.Name="Dismiss" />
               <c:LiveText Text="{Binding Notice}" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />

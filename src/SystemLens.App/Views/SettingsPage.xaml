@@ -3,6 +3,7 @@
     <StackPanel Margin="28,24,24,32" MaxWidth="680" HorizontalAlignment="Left">
       <TextBlock Text="Settings" Style="{StaticResource PageTitle}" Margin="0,0,0,22" />
       <TextBlock Text="Appearance" Style="{StaticResource SectionTitle}" />
+      <TextBlock Text="A contrast theme is on in Windows. SystemLens uses its colours, whatever is chosen here." Style="{StaticResource Muted}" Margin="0,6,0,0" Visibility="{Binding Path=(SystemParameters.HighContrast), Converter={StaticResource Visible}}" />
       <StackPanel Orientation="Horizontal" Margin="0,6,0,24">
         <RadioButton Content="Same as Windows" Style="{StaticResource ViewTab}" GroupName="Theme" IsChecked="{Binding Theme, Converter={StaticResource Matches}, ConverterParameter=System}" />
         <RadioButton Content="Light" Style="{StaticResource ViewTab}" GroupName="Theme" IsChecked="{Binding Theme, Converter={StaticResource Matches}, ConverterParameter=Light}" />

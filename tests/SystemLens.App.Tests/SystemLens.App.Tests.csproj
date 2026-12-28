@@ -3,9 +3,11 @@
     <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
     <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
     <UseWPF>true</UseWPF>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\SystemLens.App\SystemLens.App.csproj" />
+    <Compile Include="..\SystemLens.Windows.Tests\DisposableMachine.cs;..\SystemLens.Windows.Tests\DiskImage.cs" LinkBase="Shared" />
     <AssemblyMetadata Include="ViewsFolder" Value="$(MSBuildThisFileDirectory)..\..\src\SystemLens.App\Views" />
   </ItemGroup>
 </Project>

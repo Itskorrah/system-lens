@@ -14,7 +14,7 @@ public sealed class ShareBar : FrameworkElement
     {
         Height = 6;
         SetResourceReference(FillProperty, "Measure");
-        SetResourceReference(TrackProperty, "Line");
+        SetResourceReference(TrackProperty, "Track");
     }
 
     public double Share { get => (double)GetValue(ShareProperty); set => SetValue(ShareProperty, value); }
