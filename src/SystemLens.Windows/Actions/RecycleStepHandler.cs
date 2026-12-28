@@ -13,7 +13,7 @@ namespace SystemLens.Windows.Actions;
 
 /// <summary>Moves files and folders to the Recycle Bin, and back.</summary>
 /// <param name="apps">Where installed apps are. Taking one away by hand breaks it and leaves its entry behind.</param>
-public sealed class RecycleStepHandler(PathGuard guard, Func<IReadOnlyList<AppFolder>> apps) : IStepHandler
+public sealed class RecycleStepHandler(PathGuard guard, Func<IReadOnlyList<AppFolder>> apps) : IRecycleHandler
 {
     private static readonly StepState Missing = new("missing", "Not there");
 
@@ -104,6 +104,21 @@ public sealed class RecycleStepHandler(PathGuard guard, Func<IReadOnlyList<AppFo
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return "Windows did not say where this really is, so SystemLens will not move it.";
+        }
+    }
+
+    public bool? GoesToBin(string path) => AsksForBin(path);
+
+    /// <summary>Windows decides this for each item, from the drive, the size limit of its bin and the settings of the user.</summary>
+    public static bool? AsksForBin(string path)
+    {
+        try
+        {
+            return OnStaThread(() => Shell32.WouldRecycle(path));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or COMException)
+        {
+            return null;
         }
     }
 

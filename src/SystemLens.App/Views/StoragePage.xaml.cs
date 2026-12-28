@@ -155,6 +155,15 @@ public sealed class IsBrowsing : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
 }
 
+public sealed class IsNot : IValueConverter
+{
+    public static IsNot Instance { get; } = new();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is not true;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
+}
+
 public sealed class IsNotScanning : IValueConverter
 {
     public static IsNotScanning Instance { get; } = new();

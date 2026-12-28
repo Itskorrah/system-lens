@@ -14,9 +14,11 @@ The repository tests need Git, version 2.45 or later, on the `PATH`. They make t
 
 ## Tests that change a real system
 
-Some behaviour can only be proven by doing it: moving a file to the real Recycle Bin and back, meeting a locked file, switching a real registry value, removing a real app, changing a Windows setting, and writing entries to an event log. Those tests use `[DisposableMachineFact]`. They are skipped unless `SYSTEMLENS_DISPOSABLE_MACHINE=1` is set, and the CI workflow sets it on GitHub's temporary machines.
+Some behaviour can only be proven by doing it: moving a file to the real Recycle Bin and back, deleting files for good, meeting a locked file, switching a real registry value, removing a real app, changing a Windows setting, and writing entries to an event log. Those tests use `[DisposableMachineFact]`. They are skipped unless `SYSTEMLENS_DISPOSABLE_MACHINE=1` is set, and the CI workflow sets it on GitHub's temporary machines.
 
 Most of them run on Windows Server, which comes with almost no apps. The tests that remove preinstalled apps and put them back, those that change Windows settings, those that switch every profile on and off, those that read what changed, those that record frames, and those that test a connection and read devices, also run on a Windows 11 machine with an Arm processor.
+
+Tests that need a second drive make one with `DiskImage`: a small virtual disk with its own letter and file system. A disk image does have a Recycle Bin, unlike a USB stick, so the deletion test switches it off for that one drive.
 
 Do not set that variable on a PC you care about.
 

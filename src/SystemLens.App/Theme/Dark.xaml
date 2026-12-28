@@ -12,6 +12,7 @@
   <SolidColorBrush x:Key="OnAccent" Color="#04211F" />
   <SolidColorBrush x:Key="AccentSoft" Color="#1D3A39" />
   <SolidColorBrush x:Key="Attention" Color="#F2906C" />
+  <SolidColorBrush x:Key="OnAttention" Color="#1F0B04" />
   <SolidColorBrush x:Key="Opportunity" Color="#DDB455" />
   <SolidColorBrush x:Key="Scrim" Color="#99000000" />
   <SolidColorBrush x:Key="Kind.Applications" Color="#338CED" />

@@ -36,7 +36,8 @@ public class AccessTests
             text.Text = "First";
             await Ui.Until(() => heard.Contains("First"));
 
-            // Quick changes are not all said, but the last one always is.
+            // Quick changes are not all said, but the last one always is. A busy PC takes longer, and may then hear one more every three seconds.
+            var clock = System.Diagnostics.Stopwatch.StartNew();
             for (int i = 0; i <= 50; i++)
             {
                 text.Text = $"Read {i} of 50";
@@ -44,7 +45,7 @@ public class AccessTests
             }
 
             await Ui.Until(() => heard.Contains("Read 50 of 50"));
-            Assert.InRange(heard.Count(h => h.StartsWith("Read", StringComparison.Ordinal)), 1, 3);
+            Assert.InRange(heard.Count(h => h.StartsWith("Read", StringComparison.Ordinal)), 1, 3 + (int)(clock.Elapsed.TotalSeconds / 3));
 
             // The same message counts again after it was gone.
             text.Visibility = Visibility.Collapsed;

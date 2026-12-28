@@ -70,20 +70,9 @@ internal sealed class DriveCopy(MoveStepHandler.Item item, string from, string t
         string? reason = null;
         foreach (ItemFile file in item.Files)
         {
-            var original = new FileInfo(Inside(from, file.Name));
             try
             {
-                if (!original.Exists)
-                {
-                    continue;
-                }
-
-                if (original.Length != file.Bytes || original.LastWriteTimeUtc.Ticks != file.WrittenTicks)
-                {
-                    throw new IOException("A file changed after it was copied.");
-                }
-
-                Remove(original);
+                Removal.RemoveUnchanged(Inside(from, file.Name), file);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -96,7 +85,7 @@ internal sealed class DriveCopy(MoveStepHandler.Item item, string from, string t
         {
             try
             {
-                Remove(new DirectoryInfo(Inside(from, folder)));
+                Removal.Remove(new DirectoryInfo(Inside(from, folder)));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -105,7 +94,8 @@ internal sealed class DriveCopy(MoveStepHandler.Item item, string from, string t
             }
         }
 
-        return !Path.Exists(from) ? null
+        return !Directory.Exists(Path.GetPathRoot(from)) ? $"The copy is complete, but the drive of the original was no longer there. {from} may still be on it."
+            : !Path.Exists(from) ? null
             : (kept > 0 ? $"The copy is complete, but {Format.Plural(kept, "file", "files")} could not be removed from {from}. " : $"The copy is complete, but {from} could not be removed. ") + reason;
     }
 
@@ -195,7 +185,7 @@ internal sealed class DriveCopy(MoveStepHandler.Item item, string from, string t
         {
             if (File.Exists(_unfinished))
             {
-                Remove(new FileInfo(_unfinished));
+                Removal.Remove(new FileInfo(_unfinished));
             }
             else if (IsFolder && Directory.Exists(_unfinished))
             {
@@ -214,27 +204,6 @@ internal sealed class DriveCopy(MoveStepHandler.Item item, string from, string t
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return ex.Message;
-        }
-    }
-
-    /// <summary>Windows refuses to delete a read-only item, so the mark is taken off first and put back when that fails.</summary>
-    private static void Remove(FileSystemInfo info)
-    {
-        FileAttributes attributes = info.Attributes;
-        bool isReadOnly = (attributes & FileAttributes.ReadOnly) != 0;
-        if (isReadOnly)
-        {
-            info.Attributes = attributes & ~FileAttributes.ReadOnly;
-        }
-
-        try
-        {
-            info.Delete(); // For a folder this fails unless it is empty.
-        }
-        catch when (isReadOnly)
-        {
-            info.Attributes = attributes;
-            throw;
         }
     }
 }

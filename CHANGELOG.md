@@ -7,6 +7,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - A [code signing policy](docs/CODE_SIGNING_POLICY.md) and a [privacy page](docs/PRIVACY.md). The project applied for free code signing by SignPath Foundation. No build is signed yet.
+- Permanent deletion of items for which Windows has no Recycle Bin, such as on a USB stick. It has its own review with a warning and cannot be undone. It is never offered for anything that fits in the Recycle Bin, or for clean-up and duplicates.
+- Storage says when a selected item can never be moved, renamed or deleted, and why.
+
+### Changed
+
+- Items that cannot go to the Recycle Bin are named before you confirm. Before, they failed afterwards.
+- If the PC or SystemLens stopped in the middle of a change, History looks at the item again and says what is left.
 
 ## [0.1.0-alpha.14] - 2026-12-28
 

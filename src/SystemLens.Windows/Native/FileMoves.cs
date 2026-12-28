@@ -10,6 +10,7 @@ internal static partial class Kernel32
     private const uint GenericRead = 0x8000_0000;
     private const uint Delete = 0x0001_0000;
     private const uint ShareReadAndDelete = 0x5;
+    private const uint ShareReadAndWrite = 0x3;
     private const uint MoveWriteThrough = 0x8;
     private const uint CopyFailIfExists = 0x1;
     private const uint ProgressContinue = 0;
@@ -61,6 +62,14 @@ internal static partial class Kernel32
     public static SafeFileHandle HoldForMove(string path)
     {
         SafeFileHandle handle = CreateFile(LongPath(path), GenericRead | Delete, ShareReadAndDelete, 0, OpenExisting, 0, 0);
+        return handle.IsInvalid ? throw Failure(Marshal.GetLastPInvokeError()) : handle;
+    }
+
+    /// <summary>Opens a file or folder without letting anyone delete, move or rename it.</summary>
+    public static SafeFileHandle HoldInPlace(string path)
+    {
+        // Reading data and listing a folder are the same right.
+        SafeFileHandle handle = CreateFile(LongPath(path), FileListDirectory, ShareReadAndWrite, 0, OpenExisting, BackupSemantics, 0);
         return handle.IsInvalid ? throw Failure(Marshal.GetLastPInvokeError()) : handle;
     }
 

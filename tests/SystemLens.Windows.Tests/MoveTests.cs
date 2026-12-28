@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using SystemLens.Core.Actions;
 using SystemLens.Windows.Actions;
 
@@ -258,49 +257,30 @@ public sealed class MoveTests : FixtureFolder
     [DisposableMachineFact]
     public void Moving_to_a_real_other_drive_and_back()
     {
-        char letter = "STUVWXY".First(c => !Directory.Exists(c + @":\"));
-        string image = At("disk.vhd");
-        DiskPart($"create vdisk file=\"{image}\" maximum=64 type=fixed", $"select vdisk file=\"{image}\"", "attach vdisk", "create partition primary", "format fs=exfat quick label=SLTEST", $"assign letter={letter}");
-        try
-        {
-            var handler = new MoveStepHandler(Nothing, () => []);
-            string drive = letter + @":\";
-            Assert.True(handler.IsOtherDrive(Root, drive));
-            Assert.False(handler.KeepsDetails(drive));
-            Assert.InRange(handler.FreeBytes(drive), 1, 64 << 20);
-            Write(@"Trip\deep\a.bin", 2_500_000);
-            Write(@"Trip\b.txt", 11);
-            var plans = new PlanFactory([handler]);
+        using var disk = new DiskImage(Root, "fs=exfat");
+        var handler = new MoveStepHandler(Nothing, () => []);
+        string drive = disk.Root;
+        Assert.True(handler.IsOtherDrive(Root, drive));
+        Assert.False(handler.KeepsDetails(drive));
+        Assert.InRange(handler.FreeBytes(drive), 1, 64 << 20);
+        Write(@"Trip\deep\a.bin", 2_500_000);
+        Write(@"Trip\b.txt", 11);
+        var plans = new PlanFactory([handler]);
 
-            // Too large for the drive.
-            string big = Write("big.bin", 70_000_000);
-            Assert.Contains("only", Assert.Single(plans.Move(drive, [new MoveRequest(big, false, 70_000_000)]).LeftOut).Reason);
+        // Too large for the drive.
+        string big = Write("big.bin", 70_000_000);
+        Assert.Contains("only", Assert.Single(plans.Move(drive, [new MoveRequest(big, false, 70_000_000)]).LeftOut).Reason);
 
-            MoveStep step = Assert.IsType<MoveStep>(Assert.Single(plans.Move(drive, [new MoveRequest(At("Trip"), true, 2_500_011)]).Plan.Steps));
-            Assert.True(step.Copies);
-            StepOutcome outcome = handler.Execute(step, new Listener(), default);
-            Assert.True(handler.IsSatisfied(step, handler.Observe(step)), outcome.Note);
-            Assert.False(Directory.Exists(At("Trip")));
-            Assert.Equal(2_500_000, new FileInfo(drive + @"Trip\deep\a.bin").Length);
-            Assert.Empty(Directory.EnumerateDirectories(drive, "SystemLens*"));
+        MoveStep step = Assert.IsType<MoveStep>(Assert.Single(plans.Move(drive, [new MoveRequest(At("Trip"), true, 2_500_011)]).Plan.Steps));
+        Assert.True(step.Copies);
+        StepOutcome outcome = handler.Execute(step, new Listener(), default);
+        Assert.True(handler.IsSatisfied(step, handler.Observe(step)), outcome.Note);
+        Assert.False(Directory.Exists(At("Trip")));
+        Assert.Equal(2_500_000, new FileInfo(drive + @"Trip\deep\a.bin").Length);
+        Assert.Empty(Directory.EnumerateDirectories(drive, "SystemLens*"));
 
-            handler.Restore(step, outcome.RestoreData!, new Listener(), default);
-            Assert.Equal((2_500_000L, 11L), (new FileInfo(At(@"Trip\deep\a.bin")).Length, new FileInfo(At(@"Trip\b.txt")).Length));
-            Assert.False(Directory.Exists(drive + "Trip"));
-        }
-        finally
-        {
-            DiskPart($"select vdisk file=\"{image}\"", "detach vdisk");
-        }
-    }
-
-    private void DiskPart(params string[] lines)
-    {
-        string script = At("diskpart.txt");
-        File.WriteAllLines(script, lines);
-        using Process process = Process.Start(new ProcessStartInfo("diskpart.exe", ["/s", script]) { CreateNoWindow = true, RedirectStandardOutput = true })!;
-        string output = process.StandardOutput.ReadToEnd();
-        process.WaitForExit();
-        Assert.True(process.ExitCode == 0, output);
+        handler.Restore(step, outcome.RestoreData!, new Listener(), default);
+        Assert.Equal((2_500_000L, 11L), (new FileInfo(At(@"Trip\deep\a.bin")).Length, new FileInfo(At(@"Trip\b.txt")).Length));
+        Assert.False(Directory.Exists(drive + "Trip"));
     }
 }

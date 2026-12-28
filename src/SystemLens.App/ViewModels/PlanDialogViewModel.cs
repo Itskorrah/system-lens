@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SystemLens.App.Services;
@@ -28,7 +29,7 @@ public sealed partial class PlanStepViewModel(int index, PlanStep step, string b
     public partial string? Detail { get; private set; } = step switch
     {
         RecycleStep { KeptCopyPath: { } kept } => "Keeping " + kept,
-        MoveStep move => isUndo ? "Back from " + move.Destination : move.IsRename ? "New name: " + System.IO.Path.GetFileName(move.Destination) : "To " + move.Destination,
+        MoveStep move => isUndo ? "Back from " + move.Destination : move.IsRename ? "New name: " + Path.GetFileName(move.Destination) : "To " + move.Destination,
         StartupStep startup => startup.Command,
         UpdateStep => "From the WinGet catalogue",
         RemoveAppStep remove => isUndo ? "Without the settings and data it had" : "By " + remove.Maker + ". " + remove.Consequence,
@@ -93,6 +94,20 @@ public sealed partial class PlanDialogViewModel : ObservableObject
     private readonly Profile? _profile;
     private readonly string? _profileName;
     private ActionRun? _endedBefore;
+    private readonly Action? _reviewDeletion;
+
+    /// <summary>The review of a move to the Recycle Bin. For items that Windows has no bin for, it leads to a review of its own.</summary>
+    public PlanDialogViewModel(AppServices services, ProposedPlan proposed, string confirmLabel, Action<ActionRun?> closed, Action<IReadOnlyList<RecycleRequest>> reviewDeletion)
+        : this(services, proposed, confirmLabel, closed)
+    {
+        if (proposed.OnlyDeletable is { Count: > 0 } items)
+        {
+            _reviewDeletion = () => reviewDeletion(items);
+            NoBinNote = $"Windows has no Recycle Bin for {(items.Count == 1 ? Path.GetFileName(items[0].Path) : Format.Plural(items.Count, "item", "items"))}. That is normal on USB sticks, and for something larger than the bin. You can keep {(items.Count == 1 ? "it" : "them")}, or delete {(items.Count == 1 ? "it" : "them")} for good after a separate review.";
+            Title = CanConfirm ? Title : "Windows has no Recycle Bin for this";
+            Why = CanConfirm ? Why : "So nothing was moved, and nothing has changed.";
+        }
+    }
 
     /// <summary>The review of a profile. One that is on already ends first, and that is shown as well.</summary>
     public PlanDialogViewModel(AppServices services, ProposedPlan proposed, string confirmLabel, Profile profile, ActiveProfile? ending, Action<ActionRun?> closed)
@@ -131,6 +146,9 @@ public sealed partial class PlanDialogViewModel : ObservableObject
         Title = CanConfirm ? Plan.Title : "Nothing here can be changed";
         Why = CanConfirm ? Plan.Why : "SystemLens left out everything you chose, for the reasons below.";
         Total = Steps.Count;
+        DeleteStep[] deleted = [.. Plan.Steps.OfType<DeleteStep>()];
+        IsDeletion = deleted.Length > 0;
+        Warning = IsDeletion ? $"{Format.Plural(deleted.Sum(d => d.Files), "file", "files")}, {Format.Bytes(deleted.Sum(d => d.Bytes))}, will be deleted for good. They do not go to the Recycle Bin." : "";
     }
 
     public PlanDialogViewModel(AppServices services, ActionRun restoring, Action<ActionRun?> closed)
@@ -159,6 +177,15 @@ public sealed partial class PlanDialogViewModel : ObservableObject
     public string? FirstTitle { get; }
     public IReadOnlyList<string> First { get; } = [];
     public ObservableCollection<PlanStepViewModel> Steps { get; }
+
+    /// <summary>Deletes for good. The review then warns, and its button is not the usual one.</summary>
+    public bool IsDeletion { get; }
+    public string Warning { get; } = "";
+
+    /// <summary>Why some items cannot go to the Recycle Bin, or null.</summary>
+    public string? NoBinNote { get; }
+    public bool OffersDeletion => _reviewDeletion is not null && Phase != PlanPhase.Running;
+    public bool ConfirmsNormally => CanConfirm && !IsDeletion;
     public bool IsRestore => _restoring is not null;
     public bool CanConfirm => Steps.Count > 0;
     public bool ShowsDetails => !IsRestore && CanConfirm;
@@ -169,9 +196,10 @@ public sealed partial class PlanDialogViewModel : ObservableObject
         ? "Uses the internet. " + (Plan.RequiresAdmin ? "Windows may ask you to approve an installer as administrator. SystemLens itself does not get those rights." : "Does not need administrator rights.")
         : Plan.RequiresAdmin ? "Needs administrator rights." : "Does not need administrator rights.";
     public string Restart => Plan.RequiresRestart ? "Takes effect after a restart." : Plan.UsesInternet ? "An installer may ask for a restart to finish." : "No restart needed.";
-    public string StopLabel => Plan.UsesInternet || RemovesApps ? "Stop after this app" : Plan.Steps.Any(s => s is MoveStep { Copies: true }) ? "Stop" : "Stop after this item";
+    public string StopLabel => Plan.UsesInternet || RemovesApps ? "Stop after this app" : Plan.Steps.Any(s => s is MoveStep { Copies: true } or DeleteStep) ? "Stop" : "Stop after this item";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OffersDeletion))]
     public partial PlanPhase Phase { get; private set; }
 
     [ObservableProperty]
@@ -267,6 +295,17 @@ public sealed partial class PlanDialogViewModel : ObservableObject
         }
     }
 
+    /// <summary>Closes this review and opens the one for deleting. Nothing is deleted here.</summary>
+    [RelayCommand]
+    public void ReviewDeletion()
+    {
+        if (OffersDeletion)
+        {
+            _closed(_finished);
+            _reviewDeletion!();
+        }
+    }
+
     [RelayCommand]
     public void OpenRecycleBin() => WindowsLinks.OpenRecycleBin();
 
@@ -316,8 +355,14 @@ public sealed partial class PlanDialogViewModel : ObservableObject
 
         int done = run.Steps.Count(s => s.Result.Status == StepStatus.Succeeded);
         string before = _endedBefore is null ? "" : FirstTitle!["First, ".Length..].Replace(" ends", " has ended", StringComparison.Ordinal) + (Newer(_endedBefore) > 0 ? ", except for what was changed since. " : ". ");
+        if (IsDeletion && run.Steps.Any(s => s.Result.Status == StepStatus.Unverified))
+        {
+            return "Not everything was deleted. What is gone and what is left is above.";
+        }
+
         return before + run.Status switch
         {
+            RunStatus.Completed when IsDeletion => run.Steps.Count == 1 ? "Deleted for good and checked." : $"All {Format.Count(run.Steps.Count)} items were deleted for good and checked.",
             RunStatus.Completed when _profileName is not null => $"{_profileName} is on. " + (run.Steps.Count == 1 ? "The setting was changed and checked." : $"All {Format.Count(run.Steps.Count)} settings were changed and checked."),
             RunStatus.Completed => run.Steps.Count == 1 ? "Done and checked." : $"All {Format.Count(run.Steps.Count)} changes were made and checked.",
             RunStatus.Cancelled => $"Stopped. {Format.Count(done)} of {Format.Count(run.Steps.Count)} changes were made before that.",

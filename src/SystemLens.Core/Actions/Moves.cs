@@ -22,6 +22,9 @@ public interface IMoveHandler : IStepHandler
 
     /// <summary>False for drives such as FAT32 and exFAT, which cannot hold everything Windows stores with a file.</summary>
     bool KeepsDetails(string folder);
+
+    /// <summary>Why the item has to stay where it is, whatever the destination. Null when it may go.</summary>
+    string? WhyFixed(string path);
 }
 
 /// <summary>Rules for a move that need only names, so every handler applies the same ones.</summary>
@@ -47,7 +50,7 @@ public static class MoveRules
     /// <summary>Returns why the item may not go there, or null when the names allow it.</summary>
     public static string? Check(MoveStep step, PathGuard guard, IEnumerable<AppFolder> apps)
     {
-        if (guard.Check(step.Path) is { } from)
+        if (WhyFixed(step.Path, guard, apps) is { } from)
         {
             return from;
         }
@@ -72,10 +75,15 @@ public static class MoveRules
             return "A folder cannot go inside itself.";
         }
 
-        return AppAt(step.Path, guard, apps) is { } app
-            ? $"{app} is installed here and would stop working. To move an app, use Windows Settings or the app's own launcher, or install it again elsewhere."
-            : null;
+        return null;
     }
+
+    /// <summary>Returns why the item has to stay where it is, or null.</summary>
+    public static string? WhyFixed(string path, PathGuard guard, IEnumerable<AppFolder> apps) =>
+        guard.Check(path)
+        ?? (AppAt(path, guard, apps) is { } app
+            ? $"{app} is installed here and would stop working. To move an app, use Windows Settings or the app's own launcher, or install it again elsewhere."
+            : null);
 
     /// <summary>The name of an installed app that the path is, holds or belongs to, or null.</summary>
     public static string? AppAt(string path, PathGuard guard, IEnumerable<AppFolder> apps)

@@ -228,11 +228,14 @@
               <StackPanel x:Name="SelectionButtons" DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" Margin="16,0,0,0">
                 <Button Content="Open" ToolTip="Open this folder here (Enter)" Command="{Binding OpenSelectionCommand}" Margin="0,0,8,0" Visibility="{Binding CanOpenSelection, Converter={StaticResource Visible}}" />
                 <Button Content="Show in File Explorer" Command="{Binding RevealSelectionCommand}" Margin="0,0,8,0" Visibility="{Binding IsSingleSelection, Converter={StaticResource Visible}}" />
-                <Button Content="Rename" ToolTip="F2" Command="{Binding RenameSelectionCommand}" Margin="0,0,8,0" Visibility="{Binding CanRenameSelection, Converter={StaticResource Visible}}" />
-                <Button Content="Move" Command="{Binding MoveSelectionCommand}" Margin="0,0,8,0" Visibility="{Binding CanMoveSelection, Converter={StaticResource Visible}}" />
-                <Button Content="Move to Recycle Bin" ToolTip="Delete" Command="{Binding RecycleSelectionCommand}" Visibility="{Binding CanRecycleSelection, Converter={StaticResource Visible}}" />
+                <Button Content="Rename" ToolTip="F2" Command="{Binding RenameSelectionCommand}" Margin="0,0,8,0" IsEnabled="{Binding IsSelectionFixed, Converter={x:Static v:IsNot.Instance}}" Visibility="{Binding CanRenameSelection, Converter={StaticResource Visible}}" />
+                <Button Content="Move" Command="{Binding MoveSelectionCommand}" Margin="0,0,8,0" IsEnabled="{Binding IsSelectionFixed, Converter={x:Static v:IsNot.Instance}}" Visibility="{Binding CanMoveSelection, Converter={StaticResource Visible}}" />
+                <Button Content="Move to Recycle Bin" ToolTip="Delete" Command="{Binding RecycleSelectionCommand}" IsEnabled="{Binding IsSelectionKept, Converter={x:Static v:IsNot.Instance}}" Visibility="{Binding CanRecycleSelection, Converter={StaticResource Visible}}" />
               </StackPanel>
-              <TextBlock Text="{Binding SelectionText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding SelectionText}" />
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{Binding SelectionText}" TextTrimming="CharacterEllipsis" ToolTip="{Binding SelectionText}" />
+                <c:LiveText Text="{Binding SelectionNote}" Style="{StaticResource Small}" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="{Binding SelectionNote, Converter={StaticResource NotEmpty}}" AutomationProperties.LiveSetting="Polite" />
+              </StackPanel>
             </DockPanel>
           </Grid>
           <DockPanel Visibility="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Duplicates}">

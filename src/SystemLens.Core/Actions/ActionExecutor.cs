@@ -49,6 +49,9 @@ public sealed record ActionRun
 /// <summary>Someone changed the target after SystemLens did, so it is left as it is.</summary>
 public sealed class ChangedSinceException(string message) : InvalidOperationException(message);
 
+/// <summary>A step was cut off after it had changed something. The message says what is done and what is not.</summary>
+public sealed class StoppedHalfwayException(string message, Exception? cause = null) : IOException(message, cause);
+
 /// <param name="RestoreData">What the handler needs to undo the step, or null when it cannot be undone.</param>
 /// <param name="Note">Something the user still has to know, such as a restart that finishes the change.</param>
 public sealed record StepOutcome(string? RestoreData, string? Note = null);
@@ -75,6 +78,7 @@ public interface IStepHandler
 
     /// <summary>
     /// Makes the change. Throws on failure, and throws <see cref="OperationCanceledException"/> only when nothing was changed.
+    /// Throws <see cref="StoppedHalfwayException"/> when it knows exactly which part was done.
     /// Long steps say what they are doing through <paramref name="activity"/>.
     /// </summary>
     StepOutcome Execute(PlanStep step, IProgress<string> activity, CancellationToken cancellation);
@@ -84,6 +88,20 @@ public interface IStepHandler
     /// <see cref="OperationCanceledException"/> only when nothing was put back.
     /// </summary>
     void Restore(PlanStep step, string restoreData, IProgress<string> activity, CancellationToken cancellation);
+}
+
+/// <summary>Knows before the move whether Windows would use the Recycle Bin.</summary>
+public interface IRecycleHandler : IStepHandler
+{
+    /// <summary>Asks Windows without changing anything. Null when Windows gives no answer.</summary>
+    bool? GoesToBin(string path);
+}
+
+/// <summary>Looks at an item once, so that its state and its numbers in the review belong together.</summary>
+public interface IDeleteHandler : IStepHandler
+{
+    /// <summary>The step for this item as it is now, or null when nothing is there.</summary>
+    DeleteStep? Look(string path);
 }
 
 /// <summary>Durable record of runs. Every call must be on disk before it returns.</summary>
@@ -144,6 +162,9 @@ public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJo
         }
     }
 
+    /// <summary>How the target of a step is now. Changes nothing.</summary>
+    public StepState Observe(PlanStep step) => HandlerFor(step).Observe(step);
+
     private ActionRun Run(ActionPlan plan, IProgress<StepRecord>? progress, CancellationToken cancellation)
     {
         var records = plan.Steps.Select((s, i) => new StepRecord(i, s, new StepResult(StepStatus.NotRun, "Not started"))).ToArray();
@@ -190,6 +211,10 @@ public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJo
         catch (OperationCanceledException)
         {
             return new StepResult(StepStatus.NotRun, "Stopped before anything was changed.");
+        }
+        catch (StoppedHalfwayException ex)
+        {
+            return new StepResult(StepStatus.Unverified, ex.Message, prepared);
         }
         catch (Exception ex) when (ex is not (OutOfMemoryException or StackOverflowException))
         {

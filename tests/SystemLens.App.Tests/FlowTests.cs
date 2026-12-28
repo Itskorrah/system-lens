@@ -59,7 +59,7 @@ public class FlowTests
         await storage.MoveSelectionAsync();
         PlacePromptViewModel prompt = shell.Prompt!;
         Assert.True(shell.HasLayer);
-        Assert.Equal(@"D:\", Assert.Single(prompt.Drives).Root);
+        Assert.Equal([@"D:\", @"E:\"], prompt.Drives.Select(d => d.Root));
 
         // Each reason stays with the text that caused it, and nothing opens.
         foreach ((string text, string reason) in new[] { ("", "full path"), ("Archive", "full path"), (@"D:\Missing", "is not there"), (edits + @"\Old", "inside itself"), (DemoDisk.Profile + @"\Videos", "already in that folder"), (@"C:\Windows", "cannot go to") })
@@ -527,6 +527,99 @@ public class FlowTests
         set.Copies[1].IsSelected = false;
         await shell.Storage.ReviewDuplicatesAsync();
         Assert.All(shell.Dialog!.Steps, s => Assert.Equal("Keeping " + set.Copies[1].FullPath, s.Detail));
+    });
+
+    [Fact]
+    public Task What_has_no_recycle_bin_is_deleted_only_after_a_review_of_its_own() => Ui.WithDemo(async (shell, services) =>
+    {
+        StorageViewModel storage = shell.Storage;
+        await storage.StartScanAsync(@"E:\");
+        long before = storage.Scan!.Root.AllocatedBytes, free = services.Machine.ReadVolumes()[2].FreeBytes;
+        storage.Selection = [(@"E:\Old backup", true, 1), (@"E:\presentation.pptx", false, 1)];
+        await storage.RecycleSelectionAsync();
+        PlanDialogViewModel first = shell.Dialog!;
+        Assert.Equal((false, true, false), (first.CanConfirm, first.OffersDeletion, first.IsDeletion));
+        Assert.Equal("Windows has no Recycle Bin for this", first.Title);
+        Assert.Equal(2, first.LeftOut.Count);
+
+        // Leading to the other review changes nothing.
+        first.ReviewDeletion();
+        await Ui.Until(() => shell.Dialog is not null && shell.Dialog != first);
+        PlanDialogViewModel second = shell.Dialog!;
+        Assert.Empty(services.History.Recent(10));
+        Assert.Equal((PlanPhase.Review, true, false, "Delete permanently"), (second.Phase, second.IsDeletion, second.OffersDeletion, second.ConfirmLabel));
+        Assert.StartsWith("25 files, 13.4 GB, will be deleted for good.", second.Warning);
+
+        await second.ConfirmAsync();
+        Assert.Equal("All 2 items were deleted for good and checked.", second.Summary);
+        Assert.False(second.CanUndo || second.OfferRecycleBin);
+        second.Cancel();
+        Assert.True(storage.Scan.Root.AllocatedBytes < before / 2 && services.Machine.ReadVolumes()[2].FreeBytes > free);
+
+        HistoryViewModel history = shell.Pages.OfType<HistoryViewModel>().Single();
+        shell.SelectedPage = history;
+        Assert.Equal(("Done", false), (Assert.Single(history.Runs).Status, history.Runs[0].CanRestore));
+    });
+
+    [Fact]
+    public Task Duplicates_without_a_recycle_bin_are_left_alone() => Ui.WithDemo(async (shell, services) =>
+    {
+        ProposedPlan plan = services.Plans.Recycle("t", "w", [], [new RecycleRequest(@"E:\presentation.pptx", false, 1)]);
+        var dialog = new PlanDialogViewModel(services, plan, "x", _ => { }, _ => Assert.Fail("Never offered here."));
+        Assert.False(dialog.OffersDeletion);
+        dialog.ReviewDeletion();
+        await Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task A_deletion_that_a_crash_cut_off_says_what_is_left() => Ui.WithDemo(async (shell, services) =>
+    {
+        ActionPlan plan = services.Plans.Delete([new RecycleRequest(@"E:\Old backup", true, 1)]).Plan;
+        DeleteStep step = (DeleteStep)plan.Steps[0];
+        foreach ((StepState before, string expected) in new[]
+        {
+            (step.Before, "before anything was deleted. Everything is still there."),
+            (new StepState("other", "40 files, 20 GB"), "Before: 40 files, 20 GB. Still there: 24 files, 13.4 GB. The rest was deleted for good."),
+        })
+        {
+            var run = new ActionRun
+            {
+                Id = Guid.NewGuid(),
+                Plan = plan with { Id = Guid.NewGuid(), Steps = [step with { Before = before }] },
+                StartedAt = DateTimeOffset.Now,
+                Status = RunStatus.Interrupted,
+                Steps = [new StepRecord(0, step with { Before = before }, new StepResult(StepStatus.Started, "Started"))],
+            };
+            var row = new RunViewModel(run);
+            await row.LookAsync(services.Executor.Observe);
+            Assert.Contains(expected, row.Steps[0].Outcome);
+        }
+    });
+
+    [Fact]
+    public Task An_item_that_can_never_move_says_so_when_it_is_selected() => Ui.WithDemo(async (shell, _) =>
+    {
+        StorageViewModel storage = shell.Storage;
+        await storage.StartScanAsync(@"C:\");
+        storage.Selection = [(@"C:\pagefile.sys", false, 1)];
+        await Ui.Until(() => storage.SelectionNote.Length > 0);
+        Assert.Equal((true, true, "This cannot be moved, renamed or deleted. Windows manages this itself, so SystemLens will not move it."), (storage.IsSelectionFixed, storage.IsSelectionKept, storage.SelectionNote));
+        await storage.MoveSelectionAsync();
+        storage.RenameSelection();
+        await storage.RecycleSelectionAsync();
+        Assert.False(shell.HasLayer);
+
+        // An app may still go to the Recycle Bin of the demo, and one item among others is only left out.
+        storage.Selection = [(@"C:\Games\Star Courier", true, 1)];
+        await Ui.Until(() => storage.SelectionNote.Length > 0);
+        Assert.StartsWith("This cannot be moved or renamed. Star Courier is installed here", storage.SelectionNote);
+        Assert.False(storage.IsSelectionKept);
+        storage.Selection = [(@"C:\pagefile.sys", false, 1), (DemoDisk.Profile + @"\Music", true, 1)];
+        await Ui.Until(() => storage.SelectionNote.Length > 0);
+        Assert.StartsWith("1 of these cannot be moved or renamed and will be left out.", storage.SelectionNote);
+        Assert.False(storage.IsSelectionFixed);
+        storage.Selection = [(DemoDisk.Profile + @"\Music", true, 1)];
+        Assert.Empty(storage.SelectionNote);
     });
 
     [Fact]

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.IO;
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -207,6 +208,37 @@ public sealed partial class RunViewModel(ActionRun run) : ObservableObject
     [ObservableProperty]
     public partial bool IsOpen { get; set; }
 
+    /// <summary>For something that was being deleted for good when SystemLens stopped, says what is gone and what is left now.</summary>
+    public async Task LookAsync(Func<PlanStep, StepState> look)
+    {
+        foreach (PlanStepViewModel row in Steps.Where(_ => Run.Status == RunStatus.Interrupted))
+        {
+            if (Run.Steps.First(s => s.Index == row.Index) is { Step: DeleteStep step, Result.Status: StepStatus.Started } record)
+            {
+                string message = await Task.Run(() => Compare(step, look));
+                row.Result = record.Result with { Message = message };
+            }
+        }
+    }
+
+    private static string Compare(DeleteStep step, Func<PlanStep, StepState> look)
+    {
+        StepState now;
+        try
+        {
+            now = look(step);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return "SystemLens stopped while deleting this. What is left could not be checked: " + ex.Message;
+        }
+
+        return now.Token == step.Before.Token ? "SystemLens stopped before anything was deleted. Everything is still there."
+            : now.Token != "missing" ? $"SystemLens stopped in the middle. Before: {step.Before.Description}. Still there: {now.Description}. The rest was deleted for good."
+            : Directory.Exists(Path.GetPathRoot(step.Path)) ? $"SystemLens stopped here, and nothing is left. {step.Before.Description} were deleted for good."
+            : "SystemLens stopped while deleting this. The drive is not connected, so what is left cannot be checked.";
+    }
+
     private static bool IsLeftAlone(StepResult result) => result.Message.StartsWith(ActionExecutor.LeftAlone, StringComparison.Ordinal);
 
     private static StepResult Told(ActionRun run, StepResult result) => run.Status == RunStatus.Interrupted && result.Status == StepStatus.Started && !result.Message.StartsWith(ActionExecutor.UndoFailed, StringComparison.Ordinal)
@@ -272,7 +304,7 @@ public sealed partial class HistoryViewModel : PageViewModel
         {
             on = _services.Profiles.Read();
         }
-        catch (System.IO.InvalidDataException)
+        catch (InvalidDataException)
         {
             // The damaged record belongs to the profile. This change can be read, so it is another one and can still be undone.
         }
@@ -303,6 +335,11 @@ public sealed partial class HistoryViewModel : PageViewModel
     {
         HashSet<Guid> open = [.. Runs.Where(r => r.IsOpen).Select(r => r.Run.Id)];
         Runs = [.. _services.History.Recent(100).Select(r => new RunViewModel(r) { IsOpen = open.Contains(r.Id) })];
+        foreach (RunViewModel run in Runs)
+        {
+            _ = run.LookAsync(_services.Executor.Observe);
+        }
+
         Problems = [.. (_state.Stability ?? []).Take(300).Select(e => new StabilityRow(
             When.Text(e.At),
             TimelineBuilder.Title(e),
