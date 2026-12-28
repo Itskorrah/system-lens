@@ -40,6 +40,9 @@ public sealed record ActionRun
     /// <summary>Set when a change happened but its record could not be saved. Undo then only works from this object.</summary>
     public string? RecordProblem { get; init; }
 
+    /// <summary>False when the record is damaged or comes from another version. Then only its title and time are known.</summary>
+    public bool IsReadable { get; init; } = true;
+
     public bool CanRestore => Steps.Any(s => s.Result.CanRestore);
 }
 

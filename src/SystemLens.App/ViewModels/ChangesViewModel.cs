@@ -17,6 +17,9 @@ public enum TimelineFilter { All, Problems, Changes }
 /// <param name="SortedAt">For sorting only. A date without a time counts as the end of that day.</param>
 public sealed record TimelineRow(string When, DateTimeOffset SortedAt, string What, string Kind, Change? Change, Problem? Problem, IReadOnlyList<Occurrence> Occurrences)
 {
+    /// <summary>What a screen reader calls the row.</summary>
+    public override string ToString() => $"{What}, {When}";
+
     public bool IsProblem => Problem is not null;
     public DateOnly Day => DateOnly.FromDateTime(SortedAt.LocalDateTime);
 

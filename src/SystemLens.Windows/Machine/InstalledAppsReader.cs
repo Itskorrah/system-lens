@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
@@ -23,8 +24,24 @@ public static class InstalledAppsReader
         return [.. apps.Values.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)];
     }
 
-    /// <summary>Only where desktop apps are. Store apps live in folders that Windows protects itself.</summary>
+    private static readonly TimeSpan FoldersStayFresh = TimeSpan.FromSeconds(10);
+    private static Tuple<long, IReadOnlyList<AppFolder>>? _folders;
+
+    /// <summary>
+    /// Only where desktop apps are. Store apps live in folders that Windows protects itself. A plan asks once for each item
+    /// and can have hundreds, so the answer is used again for a few seconds.
+    /// </summary>
     public static IReadOnlyList<AppFolder> ReadFolders()
+    {
+        if (_folders is not { } known || Stopwatch.GetElapsedTime(known.Item1) > FoldersStayFresh)
+        {
+            _folders = known = Tuple.Create(Stopwatch.GetTimestamp(), FindFolders());
+        }
+
+        return known.Item2;
+    }
+
+    private static IReadOnlyList<AppFolder> FindFolders()
     {
         var apps = new Dictionary<string, InstalledApp>(StringComparer.OrdinalIgnoreCase);
         ReadUninstall(Registry.LocalMachine, UninstallKey, apps);

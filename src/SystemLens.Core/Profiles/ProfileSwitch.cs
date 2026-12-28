@@ -114,7 +114,7 @@ public sealed class ProfileSwitch(HistoryStore store, ActionExecutor executor, S
                 store.RemoveSetting(OnSetting);
             }
         }
-        catch (Microsoft.Data.Sqlite.SqliteException)
+        catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or InvalidDataException)
         {
             // A mark that is left over says nothing, because Read looks at the run. It must not hide how the run went.
         }

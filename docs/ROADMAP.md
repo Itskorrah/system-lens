@@ -8,7 +8,7 @@ Overview, activity, storage, clean-up, moving and renaming files, developer fold
 
 ## Next, in this order
 
-1. **Version 1.0.** Fixes for what testers find, and a signed installer if a certificate is paid for.
+1. **Version 1.0.** What is still missing is in [Before 1.0](BEFORE_1.0.md), sorted by the harm it could do. The next step is a round of tests by people, and fixes for what they find.
 
 ## Without a place yet
 

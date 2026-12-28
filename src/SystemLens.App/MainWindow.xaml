@@ -54,7 +54,7 @@
           <Border DockPanel.Dock="Top" Visibility="{Binding Notice, Converter={StaticResource NotEmpty}}" Background="{DynamicResource AccentSoft}" CornerRadius="7,0,0,0" Padding="28,6,12,6">
             <DockPanel>
               <Button DockPanel.Dock="Right" Content="&#xE711;" Style="{StaticResource IconButton}" Command="{Binding DismissNoticeCommand}" AutomationProperties.Name="Dismiss" />
-              <TextBlock Text="{Binding Notice}" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+              <c:LiveText Text="{Binding Notice}" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
             </DockPanel>
           </Border>
           <ContentControl x:Name="PageHost" Content="{Binding SelectedPage}" Focusable="False" />

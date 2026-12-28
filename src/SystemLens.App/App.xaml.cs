@@ -19,7 +19,11 @@ public partial class App : Application
     private ShellViewModel? _shell;
     private ThemeChoice _theme;
 
-    static App() => Controls.TableKeys.Register();
+    static App()
+    {
+        Controls.TableKeys.Register();
+        Controls.KeyboardScrolling.Register();
+    }
 
     public App() => ExplainCommand = new RelayCommand<string>(id => _shell?.Explain.Open(id!), id => id is not null);
 
@@ -52,8 +56,7 @@ public partial class App : Application
         if (!demo && captureFolder is null)
         {
             // Two copies would record history twice and could run two changes at once.
-            _instance = new Mutex(true, InstanceName, out bool first);
-            if (!first)
+            if (!TryClaimInstance())
             {
                 MessageBox.Show("SystemLens is already open.", "SystemLens", MessageBoxButton.OK, MessageBoxImage.Information);
                 Shutdown();
@@ -63,7 +66,7 @@ public partial class App : Application
 
         try
         {
-            _services = demo ? DemoMachine.Create(Dispatcher) : AppServices.CreateReal(Dispatcher);
+            _services = demo ? DemoMachine.Create(Dispatcher) : AppServices.CreateReal(Dispatcher, MayStartAnew);
         }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)
         {
@@ -108,6 +111,17 @@ public partial class App : Application
         e.Handled = true;
     }
 
+    /// <summary>Signing out or shutting down waits until a running change has come to a safe end. Windows shows that it is waiting for SystemLens.</summary>
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        if (_shell?.StopRunningChange() == true)
+        {
+            e.Cancel = true;
+        }
+
+        base.OnSessionEnding(e);
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
         SystemEvents.UserPreferenceChanged -= OnPreferenceChanged;
@@ -127,6 +141,25 @@ public partial class App : Application
         _instance?.Dispose();
         base.OnExit(e);
     }
+
+    private bool TryClaimInstance()
+    {
+        try
+        {
+            _instance = new Mutex(true, InstanceName, out bool first);
+            return first;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false; // A copy with administrator rights is open. It does not share the mutex with this one.
+        }
+    }
+
+    private static bool MayStartAnew(string keptAs) => MessageBox.Show(
+        "The history file is damaged and cannot be read. SystemLens can start with a new one.\n\n"
+        + "Your PC stays as it is, but the list of earlier changes starts empty, so SystemLens cannot undo those changes. "
+        + $"The damaged file is kept beside the new one as \"{keptAs}\".\n\nStart with a new history?",
+        "SystemLens", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
 
     private static bool WindowsUsesDark() =>
         Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0;

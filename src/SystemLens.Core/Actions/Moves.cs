@@ -72,14 +72,22 @@ public static class MoveRules
             return "A folder cannot go inside itself.";
         }
 
+        return AppAt(step.Path, guard, apps) is { } app
+            ? $"{app} is installed here and would stop working. To move an app, use Windows Settings or the app's own launcher, or install it again elsewhere."
+            : null;
+    }
+
+    /// <summary>The name of an installed app that the path is, holds or belongs to, or null.</summary>
+    public static string? AppAt(string path, PathGuard guard, IEnumerable<AppFolder> apps)
+    {
         foreach (AppFolder app in apps)
         {
             string folder = Path.TrimEndingDirectorySeparator(app.Folder.Replace('/', '\\'));
 
             // Some installers register a whole drive or the profile. Such an entry says nothing about where the app is.
-            if (guard.Check(folder) is null && (PathGuard.IsSameOrInside(step.Path, folder) || PathGuard.IsSameOrInside(folder, step.Path)))
+            if (guard.Check(folder) is null && (PathGuard.IsSameOrInside(path, folder) || PathGuard.IsSameOrInside(folder, path)))
             {
-                return $"{app.Name} is installed here and would stop working. To move an app, use Windows Settings or the app's own launcher, or install it again elsewhere.";
+                return app.Name;
             }
         }
 

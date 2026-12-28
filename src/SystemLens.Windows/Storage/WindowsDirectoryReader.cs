@@ -153,6 +153,8 @@ public static class KnownFolders
         string roaming = Folder(Environment.SpecialFolder.ApplicationData);
         return
         [
+            Path.Combine(SystemDrive, "inetpub"), // Windows creates it as part of a security update.
+            Path.Combine(SystemDrive, "PerfLogs"),
             profile,
             .. Children(Path.GetDirectoryName(profile)),
             .. Children(shared),

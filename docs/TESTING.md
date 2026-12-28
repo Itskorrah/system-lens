@@ -28,6 +28,14 @@ Do not set that variable on a PC you care about.
 
 `ConnectionProbeTests` starts a small server on this PC and talks only to that, so it needs no network. One test asks the real router, name server and test page, and runs only on temporary machines. Every kind of fault is tested in `ConnectionTests` with made-up answers. Each run there also checks that nobody was contacted who is not on the list that the user sees.
 
+## Histories of older versions
+
+`tests/SystemLens.Core.Tests/Histories` holds one history for each released alpha, as SQL text. Each was written by the code of that version, with made-up content and every kind of change it knew. `HistoryUpgradeTests` opens them with the current code, reads every record and undoes the settings and app changes. When a release changes what the history holds, add a file for it: build `SystemLens.Core` at its tag, let it write such runs with fake handlers, and save the tables as SQL.
+
+## Keyboard and screen reader
+
+`AccessTests` listens to the window through Windows, as a screen reader does, and checks that a new message arrives. `ScreenTests` fails if a control or row on any screen has no name, or has the name of a type.
+
 ## What tests do not cover
 
 - Real Wi-Fi, VPNs, proxies, networks with a sign-in page and lines with a fault. GitHub's machines have a cable and a working connection.
@@ -37,5 +45,5 @@ Do not set that variable on a PC you care about.
 - What a profile gains. Neither of GitHub's machines has a battery, and nobody has compared a game with and without the gaming profile.
 - Whether a slow period feels slow. Tests use made-up series, and the limits were compared with one real PC.
 - Windows on Arm beyond the removal of apps, the settings, reading what changed and recording frames, Windows 10, laptops with batteries, several graphics cards, and drives that report problems. The code handles them, but nobody has checked it on real hardware.
-- A real screen reader. Tests check names and roles only.
+- A real screen reader. Tests check names, roles and announcements, not whether they make sense to someone who listens.
 - Full disks and power loss during a change. The journal is designed for the second, and tests imitate it by reopening the database.

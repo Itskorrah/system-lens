@@ -448,7 +448,7 @@ public partial class ScreenTests
             }
 
             bool part = child is FrameworkElement { TemplatedParent: ScrollBar or DataGrid or DataGridColumnHeader or Expander };
-            if (child is not DataGridColumnHeader { Column: null } && child is ButtonBase or TextBox or DataGrid or ListBox or ListBoxItem && !part && UIElementAutomationPeer.CreatePeerForElement((UIElement)child) is { } peer && peer.GetName().Length == 0)
+            if (child is not DataGridColumnHeader { Column: null } && child is ButtonBase or TextBox or DataGrid or DataGridRow or ListBox or ListBoxItem or ScrollViewer { Focusable: true, TemplatedParent: null } && !part && UIElementAutomationPeer.CreatePeerForElement((UIElement)child) is { } peer && peer.GetName() is var name && (name.Length == 0 || TypeName().IsMatch(name)))
             {
                 yield return child.GetType().Name + " " + ((FrameworkElement)child).DataContext?.GetType().Name;
             }
@@ -459,6 +459,10 @@ public partial class ScreenTests
             }
         }
     }
+
+    /// <summary>What a row is called when nobody gave it a name: its type, or everything in its record.</summary>
+    [GeneratedRegex(@"SystemLens\.(App|Core)\.|System\.[A-Z]|ViewModel| \{ ")]
+    private static partial Regex TypeName();
 
     /// <summary>Text that is hard to read against the background it was really drawn on. Disabled text is exempt.</summary>
     private static IEnumerable<string> Faint(DependencyObject parent, Color behind)

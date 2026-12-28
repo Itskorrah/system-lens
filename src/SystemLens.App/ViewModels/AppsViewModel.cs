@@ -15,6 +15,9 @@ public enum UpdatesPhase { Ask, Checking, Ready }
 
 public sealed record AppRow(InstalledApp App)
 {
+    /// <summary>What a screen reader calls the row.</summary>
+    public override string ToString() => Name;
+
     public string Name => App.Name;
     public string Publisher => App.Publisher ?? "";
     public string Version => App.Version ?? "";
@@ -27,6 +30,9 @@ public sealed record AppRow(InstalledApp App)
 
 public sealed partial class UpdateRow(AppUpdate update, Action selectionChanged) : ObservableObject
 {
+    /// <summary>What a screen reader calls the row.</summary>
+    public override string ToString() => $"{Name}, {InstalledVersion} to {NewVersion}";
+
     public AppUpdate Update { get; } = update;
     public string Name => Update.Name;
     public string Publisher => Update.Publisher;

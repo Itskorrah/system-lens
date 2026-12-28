@@ -37,6 +37,9 @@ public sealed class StartupStepHandler(IStartupApprovals approvals, TimeProvider
                 : null;
     }
 
+    /// <summary>What <see cref="Observe"/> saw starts with the exact record, so the reviewed state is what undo needs.</summary>
+    public string? Prepare(PlanStep step) => step.Before.Token.Split('|')[0];
+
     public StepOutcome Execute(PlanStep step, IProgress<string> activity, CancellationToken cancellation)
     {
         var startup = (StartupStep)step;
@@ -48,7 +51,13 @@ public sealed class StartupStepHandler(IStartupApprovals approvals, TimeProvider
     public void Restore(PlanStep step, string restoreData, IProgress<string> activity, CancellationToken cancellation)
     {
         var startup = (StartupStep)step;
-        if (!IsSatisfied(step, Observe(step)))
+        StepState now = Observe(step);
+        if (now.Token == step.Before.Token)
+        {
+            return; // It never changed, for example because SystemLens was cut off just before, or someone was faster.
+        }
+
+        if (!IsSatisfied(step, now))
         {
             throw new InvalidOperationException("The entry was changed or removed after SystemLens changed it.");
         }

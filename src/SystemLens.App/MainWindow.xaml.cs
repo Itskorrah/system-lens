@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        FitTo(SystemParameters.WorkArea.Size);
         SourceInitialized += (_, _) => ApplyCaption(_dark);
         StateChanged += (_, _) => UpdateInView();
         IsVisibleChanged += (_, _) => UpdateInView();
@@ -42,6 +43,13 @@ public partial class MainWindow : Window
                 }
             };
         };
+    }
+
+    /// <summary>On a small or strongly enlarged screen the usual size would put the title bar out of reach.</summary>
+    internal void FitTo(Size screen)
+    {
+        (MinWidth, MinHeight) = (Math.Min(MinWidth, screen.Width), Math.Min(MinHeight, screen.Height));
+        (Width, Height) = (Math.Min(Width, screen.Width), Math.Min(Height, screen.Height));
     }
 
     /// <summary>Colours the native title bar to match, which keeps Windows' own snap layouts and window menu.</summary>

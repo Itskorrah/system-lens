@@ -53,7 +53,7 @@
 
       <Grid Visibility="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Updates}">
         <StackPanel Visibility="{Binding Phase, Converter={StaticResource Matches}, ConverterParameter=Ask}" MaxWidth="600" HorizontalAlignment="Left" Margin="0,20,0,0">
-          <TextBlock Text="{Binding CheckProblem}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,14" Visibility="{Binding CheckProblem, Converter={StaticResource NotEmpty}}" AutomationProperties.LiveSetting="Assertive" />
+          <c:LiveText Text="{Binding CheckProblem}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,14" Visibility="{Binding CheckProblem, Converter={StaticResource NotEmpty}}" AutomationProperties.LiveSetting="Assertive" />
           <TextBlock Text="See which apps have a newer version" Style="{StaticResource SectionTitle}" />
           <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" Text="This uses the internet. WinGet, the package manager in Windows, downloads its catalogue from Microsoft and looks up the apps that match. Nothing is installed by checking." />
           <StackPanel Orientation="Horizontal" Margin="0,16,0,0">

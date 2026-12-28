@@ -94,6 +94,8 @@ public sealed class RemoveAppStepHandler(IStorePackages packages, PreinstalledCa
         ? PreinstalledCheck.WhyNot(package, catalog)
         : "It is not installed for your account.";
 
+    public string? Prepare(PlanStep step) => ((RemoveAppStep)step).FamilyName;
+
     public StepOutcome Execute(PlanStep step, IProgress<string> activity, CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();

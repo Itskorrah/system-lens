@@ -278,10 +278,21 @@ public sealed class WinGetSource(TimeProvider? time = null) : IAppSource
         {
             throw new AppSourceException("Windows Package Manager is not available on this PC. It comes with App Installer from the Microsoft Store.", ex);
         }
-        catch (Exception ex) when (Unwrap(ex) is COMException or InvalidCastException)
+        catch (Exception ex) when (Unwrap(ex) is not (AppSourceException or OperationCanceledException or OutOfMemoryException))
         {
-            throw new AppSourceException("WinGet reported a problem: " + Unwrap(ex).Message.Trim(), ex);
+            // .NET turns some of the codes into exceptions of its own, such as "access denied". All of them come from WinGet here.
+            throw new AppSourceException(Reported(Unwrap(ex)), ex);
         }
+    }
+
+    /// <summary>Always with the code, because Windows has no text for many of them.</summary>
+    internal static string Reported(Exception ex)
+    {
+        string text = ex.Message.Trim();
+        string code = $"0x{ex.HResult:X8}";
+        return "WinGet reported a problem" + (text.Length == 0 ? $" without a description ({code}). Try again in a moment."
+            : text.Contains(code, StringComparison.OrdinalIgnoreCase) ? ": " + text
+            : $" ({code}): " + text);
     }
 
     private static Exception Unwrap(Exception ex) => ex is AggregateException { InnerException: { } inner } ? inner : ex;

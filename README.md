@@ -4,7 +4,7 @@ SystemLens shows you what your Windows PC is doing, explains it in plain languag
 
 It runs entirely on your PC. There is no account and no telemetry. It uses the internet only when you look for apps or updates, use an app list, install something, or test your connection.
 
-> **Status: early alpha.** It works and is tested, but it is new software that can move your files. Read [what is verified and what is not](docs/FEATURE_MATRIX.md) before you rely on it. The builds are not digitally signed.
+> **Status: early alpha.** It works and is tested, but it is new software that can move your files. Read [what is verified](docs/FEATURE_MATRIX.md) and [what it cannot do](docs/KNOWN_LIMITS.md) before you rely on it. The builds are not digitally signed.
 
 ![The overview page, with findings, live readings, the busiest apps and drives](docs/images/overview-light.png)
 

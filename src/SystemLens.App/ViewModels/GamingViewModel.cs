@@ -15,6 +15,9 @@ public enum GamingTab { Sessions, Compare, Method }
 
 public sealed record AppChoice(RunningApp App)
 {
+    /// <summary>What a screen reader calls the row.</summary>
+    public override string ToString() => Name;
+
     public string Name => App.Name;
     public string Detail => App.GraphicsPercent >= 1 ? $"uses {Format.Percent(App.GraphicsPercent)} of the graphics card" : "";
 }

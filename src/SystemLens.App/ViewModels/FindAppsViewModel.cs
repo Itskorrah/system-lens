@@ -11,6 +11,9 @@ public enum FindPhase { Ask, Searching, Ready }
 
 public sealed partial class FoundAppRow(FoundApp app, bool isChosen, Action<FoundAppRow> choiceChanged) : ObservableObject
 {
+    /// <summary>What a screen reader calls the row.</summary>
+    public override string ToString() => Name;
+
     public FoundApp App { get; } = app;
     public string Name => App.Name;
     public string PackageId => App.PackageId;

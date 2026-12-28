@@ -1,4 +1,4 @@
-<UserControl x:Class="SystemLens.App.Views.PreinstalledView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<UserControl x:Class="SystemLens.App.Views.PreinstalledView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="clr-namespace:SystemLens.App.Controls">
   <DockPanel>
     <DockPanel DockPanel.Dock="Top" Margin="0,12,0,8">
       <Button DockPanel.Dock="Right" Content="What comes back?" Style="{StaticResource Term}" CommandParameter="preinstalled-apps" Margin="20,0,0,0" VerticalAlignment="Center" />
@@ -8,8 +8,8 @@
         <RadioButton Content="{Binding RemovedLabel}" Style="{StaticResource ViewChoice}" GroupName="PreinstalledList" IsChecked="{Binding List, Converter={StaticResource Matches}, ConverterParameter=Removed}" />
       </StackPanel>
     </DockPanel>
-    <TextBlock DockPanel.Dock="Top" Text="{Binding Problem}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,8" Visibility="{Binding Problem, Converter={StaticResource NotEmpty}}" AutomationProperties.LiveSetting="Assertive" />
-    <TextBlock DockPanel.Dock="Top" Text="{Binding Status}" Style="{StaticResource Muted}" MaxWidth="760" HorizontalAlignment="Left" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite" />
+    <c:LiveText DockPanel.Dock="Top" Text="{Binding Problem}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,8" Visibility="{Binding Problem, Converter={StaticResource NotEmpty}}" AutomationProperties.LiveSetting="Assertive" />
+    <c:LiveText DockPanel.Dock="Top" Text="{Binding Status}" Style="{StaticResource Muted}" MaxWidth="760" HorizontalAlignment="Left" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite" />
     <TextBlock DockPanel.Dock="Top" Text="{Binding EmptyText}" Margin="0,8,0,0" Visibility="{Binding EmptyText, Converter={StaticResource NotEmpty}}" />
 
     <Grid>

@@ -195,7 +195,7 @@ public class NetworkRateTests
 public sealed class RecycleTests : FixtureFolder
 {
     private static readonly IProgress<string> Silent = new Progress<string>();
-    private readonly RecycleStepHandler _handler = new(RecycleStepHandler.CreateGuard());
+    private readonly RecycleStepHandler _handler = new(RecycleStepHandler.CreateGuard(), () => []);
 
     private static RecycleStep Step(string path) => new(path, Directory.Exists(path), 0) { Before = RecycleStepHandler.Observe(path) };
 
@@ -227,6 +227,21 @@ public sealed class RecycleTests : FixtureFolder
         Link("/J", Path.Combine(Root, "alias"), Path.Combine(Root, "real"));
         string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(new byte[5]));
         Assert.Contains("link", _handler.Refuse(Step(extra) with { KeptCopyPath = Path.Combine(Root, @"alias\a"), ContentSha256 = hash }));
+    }
+
+    [Fact]
+    public void An_installed_app_and_what_belongs_to_it_are_refused()
+    {
+        string program = Write(@"tools\Painter\painter.exe", 5);
+        string other = Write(@"tools\notes.txt", 5);
+        string app = Path.GetDirectoryName(program)!;
+        var handler = new RecycleStepHandler(new PathGuard([], []), () => [new AppFolder("Painter", app)]);
+        foreach (string path in new[] { program, app, Path.GetDirectoryName(app)! })
+        {
+            Assert.Contains("Painter is installed here", handler.Refuse(Step(path)));
+        }
+
+        Assert.Null(handler.Refuse(Step(other)));
     }
 
     [Fact]
@@ -390,6 +405,23 @@ public class StartupHandlerTests
         Assert.False(StartupApproval.IsEnabled(approvals.Value));
         handler.Restore(step, data, Silent, default);
         Assert.Null(approvals.Value);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void What_undo_needs_is_known_before_the_change(bool hadRecord)
+    {
+        var approvals = new FakeApprovals { Value = hadRecord ? Original : null };
+        var handler = new StartupStepHandler(approvals);
+        StartupStep step = Step(hadRecord, hadRecord ? Convert.ToHexString(Original) : "none");
+        step = step with { Before = handler.Observe(step) };
+        string prepared = handler.Prepare(step)!;
+        handler.Restore(step, prepared, Silent, default); // Cut off just before the change: there is nothing to put back.
+        Assert.Equal(hadRecord ? Original : null, approvals.Value);
+        Assert.Equal(prepared, handler.Execute(step, Silent, default).RestoreData);
+        handler.Restore(step, prepared, Silent, default);
+        Assert.Equal(hadRecord ? Original : null, approvals.Value);
     }
 
     [Fact]

@@ -1,8 +1,8 @@
-<UserControl x:Class="SystemLens.App.Views.PackageCachesView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<UserControl x:Class="SystemLens.App.Views.PackageCachesView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="clr-namespace:SystemLens.App.Controls">
   <DockPanel>
-    <TextBlock DockPanel.Dock="Top" Text="{Binding Status}" Style="{StaticResource Muted}" MaxWidth="720" HorizontalAlignment="Left" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite" />
+    <c:LiveText DockPanel.Dock="Top" Text="{Binding Status}" Style="{StaticResource Muted}" MaxWidth="720" HorizontalAlignment="Left" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite" />
     <ProgressBar DockPanel.Dock="Top" IsIndeterminate="True" Width="320" HorizontalAlignment="Left" Margin="0,4,0,8" Visibility="{Binding IsReading, Converter={StaticResource Visible}}" AutomationProperties.Name="Measuring package caches" />
-    <TextBlock DockPanel.Dock="Bottom" Text="{Binding Details}" TextWrapping="Wrap" LineHeight="19" MaxWidth="860" HorizontalAlignment="Left" Margin="0,10" Visibility="{Binding Details, Converter={StaticResource NotEmpty}}" AutomationProperties.LiveSetting="Polite" />
+    <c:LiveText DockPanel.Dock="Bottom" Text="{Binding Details}" TextWrapping="Wrap" LineHeight="19" MaxWidth="860" HorizontalAlignment="Left" Margin="0,10" Visibility="{Binding Details, Converter={StaticResource NotEmpty}}" AutomationProperties.LiveSetting="Polite" />
     <DataGrid x:Name="CacheTable" ItemsSource="{Binding Rows}" SelectedItem="{Binding Current}" Visibility="{Binding Rows, Converter={StaticResource NotEmpty}}" AutomationProperties.Name="Package caches">
       <DataGrid.Columns>
         <DataGridTextColumn Header="Cache" Binding="{Binding Title}" Width="190" ElementStyle="{StaticResource CellText}" />

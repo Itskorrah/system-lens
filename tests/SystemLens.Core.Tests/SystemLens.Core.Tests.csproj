@@ -3,6 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Histories\*.sql" LogicalName="%(Filename)" />
     <ProjectReference Include="..\..\src\SystemLens.Core\SystemLens.Core.csproj" />
   </ItemGroup>
 </Project>

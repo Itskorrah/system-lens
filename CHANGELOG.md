@@ -4,6 +4,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.0-alpha.14] - 2026-12-28
+
+### Added
+
+- A question at the start if the history file is damaged. SystemLens can begin a new one and keeps the damaged file. Before, it could not start.
+
+### Changed
+
+- The Recycle Bin step refuses the folder of an installed app and everything in it, as moving already did. `inetpub` and `PerfLogs` on the system drive are protected as well.
+- The known limits are in one document, and the release notes name only the most important ones.
+
+### Fixed
+
+- What undo needs is saved before a move, a startup change and the removal of an app, so a crash or power cut in between no longer loses it.
+- Signing out or shutting down no longer cuts off a running change. Windows waits, and the change stops after its current step.
+- A drive letter that stands for a protected folder no longer hides that folder from the Recycle Bin step.
+- A change in History that cannot be read no longer hides all others.
+- SystemLens no longer closes with an error if a copy with administrator rights is open, or if Windows lacks the part that manages Store apps.
+- The window no longer opens larger than a small or strongly enlarged screen.
+- Screen readers are told about results, problems and notices, and get readable names for the rows of tables and lists.
+- Pages, details and reviews that are longer than the window can be scrolled from the keyboard.
+- A problem reported by WinGet always comes with its code. Some had no text at all.
+
 ## [0.1.0-alpha.13] - 2026-12-28
 
 ### Added

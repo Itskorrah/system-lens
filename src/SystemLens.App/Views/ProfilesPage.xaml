@@ -1,4 +1,4 @@
-<UserControl x:Class="SystemLens.App.Views.ProfilesPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<UserControl x:Class="SystemLens.App.Views.ProfilesPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="clr-namespace:SystemLens.App.Controls">
   <UserControl.Resources>
     <!-- From one state to another, as in the review. -->
     <Style x:Key="State" TargetType="TextBlock" BasedOn="{StaticResource Small}">
@@ -24,7 +24,7 @@
             <Button Content="{Binding EndLabel}" Style="{StaticResource PrimaryButton}" Command="{Binding EndCommand}" />
           </StackPanel>
           <StackPanel VerticalAlignment="Center">
-            <TextBlock Text="{Binding ActiveTitle}" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            <c:LiveText Text="{Binding ActiveTitle}" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
             <TextBlock Text="{Binding ActiveDetail}" TextWrapping="Wrap" Margin="0,2,0,0" />
           </StackPanel>
         </DockPanel>
@@ -39,12 +39,12 @@
         </ItemsControl>
       </Border>
 
-      <TextBlock DockPanel.Dock="Top" Text="{Binding Problem}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,12,0,0" Visibility="{Binding Problem, Converter={StaticResource NotEmpty}}" AutomationProperties.LiveSetting="Assertive" />
+      <c:LiveText DockPanel.Dock="Top" Text="{Binding Problem}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,12,0,0" Visibility="{Binding Problem, Converter={StaticResource NotEmpty}}" AutomationProperties.LiveSetting="Assertive" />
 
       <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,10" Visibility="{Binding IsCurrentOff, Converter={StaticResource Visible}}">
         <DockPanel>
           <Button DockPanel.Dock="Right" Content="{Binding ReviewLabel}" Style="{StaticResource PrimaryButton}" Command="{Binding ReviewCommand}" IsEnabled="{Binding CanReview}" Margin="16,0,0,0" VerticalAlignment="Center" />
-          <TextBlock Text="{Binding ChosenText}" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+          <c:LiveText Text="{Binding ChosenText}" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
         </DockPanel>
       </Border>
 
