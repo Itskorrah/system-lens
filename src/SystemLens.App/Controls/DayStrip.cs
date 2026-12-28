@@ -25,7 +25,7 @@ public sealed class DayStrip : FrameworkElement
         Height = 56;
         Cursor = Cursors.Hand;
         SetResourceReference(ProblemBrushProperty, "Attention");
-        SetResourceReference(ChangeBrushProperty, "Accent");
+        SetResourceReference(ChangeBrushProperty, "Measure");
         SetResourceReference(LineBrushProperty, "ControlLine");
         SetResourceReference(SelectionBrushProperty, "Hover");
     }

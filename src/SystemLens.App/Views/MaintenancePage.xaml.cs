@@ -6,7 +6,11 @@ namespace SystemLens.App.Views;
 
 public partial class MaintenancePage : UserControl
 {
-    public MaintenancePage() => InitializeComponent();
+    public MaintenancePage()
+    {
+        InitializeComponent();
+        Controls.TableKeys.HideWhenNarrow(DriverTable, 700, KindColumn, FromColumn);
+    }
 
     /// <summary>Leaves half of a small window to the table. What needs more room above it scrolls.</summary>
     private void OnDriversResized(object sender, SizeChangedEventArgs e) => Needs.MaxHeight = Math.Max(80, e.NewSize.Height * 0.5);

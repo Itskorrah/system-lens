@@ -419,9 +419,9 @@ public partial class ScreenTests
     {
         var colours = new ResourceDictionary { Source = new Uri($"/SystemLens;component/Theme/{theme}.xaml", UriKind.Relative) };
         Color Of(string key) => ((SolidColorBrush)colours[key]).Color;
-        foreach (string back in new[] { "Window", "Surface", "Raised", "Hover", "AccentSoft" })
+        foreach (string back in new[] { "Window", "Surface", "Raised", "Note", "Hover", "AccentSoft" })
         {
-            foreach (string text in new[] { "Ink", "InkMuted", "InkFaint", "Accent", "Attention", "Opportunity" })
+            foreach (string text in new[] { "Ink", "InkMuted", "InkFaint", "AccentInk", "Attention", "Opportunity" })
             {
                 double ratio = Contrast(Of(text), Of(back));
                 double needed = back is "Hover" or "AccentSoft" && text is ("InkFaint" or "Opportunity") ? 3 : 4.5;
@@ -430,7 +430,51 @@ public partial class ScreenTests
         }
 
         Assert.True(Contrast(Of("OnAccent"), Of("Accent")) >= 4.5);
-        Assert.True(Contrast(Of("ControlLine"), Of("Surface")) >= 3);
+        Assert.True(Contrast(Of("OnAttention"), Of("Attention")) >= 4.5);
+        Assert.All(new[] { "ControlLine", "Accent", "Measure", "Done" }, mark => Assert.True(Contrast(Of(mark), Of("Surface")) >= 3, mark));
+
+        // The neutral colours have no tint, and nothing but the small mark for "Done" is green.
+        Assert.All(new[] { "Window", "Surface", "Raised", "Note", "Hover", "Line", "ButtonLine", "ControlLine", "Ink", "InkMuted", "InkFaint", "Measure" }, grey =>
+        {
+            Color c = Of(grey);
+            Assert.True(Math.Abs(c.R - c.G) <= 2 && c.B >= c.G && c.B - c.G <= 9, grey);
+        });
+        foreach (string key in colours.Keys.Cast<string>().Where(k => k != "Done"))
+        {
+            Color c = Of(key);
+            Assert.False(c.G > c.R + 10 && c.G > c.B + 10, key + " is green");
+        }
+
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task The_bundled_fonts_are_used_and_keep_digits_in_line() => Ui.Run(() =>
+    {
+        static GlyphTypeface Glyphs(string key, FontWeight weight)
+        {
+            var family = (FontFamily)Application.Current.FindResource(key);
+            Assert.True(new Typeface(family, FontStyles.Normal, weight, FontStretches.Normal).TryGetGlyphTypeface(out GlyphTypeface glyphs), key);
+            return glyphs;
+        }
+
+        Assert.All(new[] { FontWeights.Normal, FontWeights.Medium, FontWeights.SemiBold }, w =>
+        {
+            GlyphTypeface glyphs = Glyphs("TextFont", w);
+            Assert.Equal(("Inter", w), (glyphs.Win32FamilyNames.Values.First()[..5], glyphs.Weight));
+        });
+        Assert.StartsWith("Geist Mono", Glyphs("CodeFont", FontWeights.Normal).Win32FamilyNames.Values.First());
+        Assert.True(Controls.AppFont.Text.TryGetGlyphTypeface(out GlyphTypeface drawn));
+        Assert.StartsWith("Inter", drawn.Win32FamilyNames.Values.First());
+
+        static double Width(string style, string text)
+        {
+            var block = new TextBlock { Text = text, Style = (Style)Application.Current.FindResource(style), FontFamily = (FontFamily)Application.Current.FindResource("TextFont") };
+            block.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            return block.DesiredSize.Width;
+        }
+
+        Assert.All(new[] { "Reading", "CellNumber" }, style => Assert.Equal(Width(style, "1111"), Width(style, "8048"), 0.01));
         return Task.CompletedTask;
     });
 

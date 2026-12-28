@@ -57,7 +57,7 @@
       </DockPanel>
       <DataGrid ItemsSource="{Binding Problems}" Visibility="{Binding Problems, Converter={StaticResource NotEmpty}}" AutomationProperties.Name="Problems Windows recorded">
         <DataGrid.Columns>
-          <DataGridTextColumn Header="When" Binding="{Binding When}" Width="150" ElementStyle="{StaticResource CellMuted}" CanUserSort="False" />
+          <DataGridTextColumn Header="When" Binding="{Binding When}" Width="180" ElementStyle="{StaticResource CellMuted}" CanUserSort="False" />
           <DataGridTextColumn Header="What happened" Binding="{Binding What}" Width="2*" ElementStyle="{StaticResource CellText}" />
           <DataGridTextColumn Header="Detail" Binding="{Binding Detail}" Width="3*" ElementStyle="{StaticResource CellMuted}" />
         </DataGrid.Columns>

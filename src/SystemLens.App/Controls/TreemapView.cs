@@ -24,7 +24,7 @@ public sealed class TreemapView : FrameworkElement
     public static readonly DependencyProperty SurfaceProperty = ThemeBrush(nameof(Surface));
     public static readonly DependencyProperty AccentProperty = ThemeBrush(nameof(Accent));
 
-    private static readonly Typeface Face = new("Segoe UI");
+    private static readonly Typeface Face = AppFont.Text;
     private readonly DrawingVisual _map = new();
     private readonly DrawingVisual _hover = new();
     private readonly System.Windows.Controls.ToolTip _tip = new() { Placement = System.Windows.Controls.Primitives.PlacementMode.Relative };
@@ -38,7 +38,7 @@ public sealed class TreemapView : FrameworkElement
         ClipToBounds = true;
         SetResourceReference(InkProperty, "Ink");
         SetResourceReference(SurfaceProperty, "Surface");
-        SetResourceReference(AccentProperty, "Accent");
+        SetResourceReference(AccentProperty, "AccentInk");
         _tip.PlacementTarget = this;
         SizeChanged += (_, _) => Rebuild();
         Unloaded += (_, _) => _tip.IsOpen = false;

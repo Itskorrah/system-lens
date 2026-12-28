@@ -1,5 +1,8 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -567,11 +570,41 @@ internal static class Capture
         element.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
         var bitmap = new RenderTargetBitmap((int)(width * scale), (int)(height * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
         bitmap.Render(element);
+        File.AppendAllLines(Path.Combine(Path.GetDirectoryName(path)!, "cut-off-" + Path.GetFileNameWithoutExtension(path) + ".txt"), CutOff(element).Distinct());
         element.Width = double.NaN;
         element.Height = double.NaN;
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
         using FileStream file = File.Create(path);
         encoder.Save(file);
+    }
+
+    /// <summary>Text that does not fit in its place, so that nobody has to spot every "..." in hundreds of pictures.</summary>
+    private static IEnumerable<string> CutOff(DependencyObject parent)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(parent, i);
+            if (child is UIElement { IsVisible: false })
+            {
+                continue;
+            }
+
+            if (child is TextBlock { ActualWidth: > 0 } text)
+            {
+                var free = new TextBlock { Text = text.Text, FontFamily = text.FontFamily, FontSize = text.FontSize, FontWeight = text.FontWeight, TextWrapping = text.TextWrapping, LineHeight = text.LineHeight };
+                Typography.SetNumeralAlignment(free, Typography.GetNumeralAlignment(text));
+                free.Measure(new Size(text.TextWrapping == TextWrapping.NoWrap ? double.PositiveInfinity : text.ActualWidth + 0.5, double.PositiveInfinity));
+                if (free.DesiredSize.Width > text.ActualWidth + 1 || free.DesiredSize.Height > text.ActualHeight + 1 || LayoutInformation.GetLayoutClip(text) is not null)
+                {
+                    yield return text.Text;
+                }
+            }
+
+            foreach (string found in CutOff(child))
+            {
+                yield return found;
+            }
+        }
     }
 }

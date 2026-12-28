@@ -20,6 +20,7 @@
     <ProjectReference Include="..\SystemLens.Windows\SystemLens.Windows.csproj" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <Resource Include="Assets\SystemLens.ico" />
+    <Resource Include="Theme\Fonts\*.ttf" />
     <InternalsVisibleTo Include="SystemLens.App.Tests" />
     <PackageReference Include="Microsoft.WindowsPackageManager.ComInterop" />
   </ItemGroup>

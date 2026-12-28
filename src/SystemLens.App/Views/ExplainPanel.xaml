@@ -10,7 +10,7 @@
         <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}" FontSize="20" />
         <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" LineHeight="20" Margin="0,8,0,0" />
 
-        <Border Visibility="{Binding DataContext.OnThisPc, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource NotEmpty}}" Background="{DynamicResource AccentSoft}" CornerRadius="4" Padding="12,10" Margin="0,16,0,0">
+        <Border Visibility="{Binding DataContext.OnThisPc, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource NotEmpty}}" Background="{DynamicResource Note}" CornerRadius="8" Padding="12,10" Margin="0,16,0,0">
           <StackPanel>
             <TextBlock Text="On this PC" Style="{StaticResource SectionTitle}" FontSize="13" />
             <ItemsControl ItemsSource="{Binding DataContext.OnThisPc, RelativeSource={RelativeSource AncestorType=UserControl}}" Focusable="False">
@@ -44,7 +44,7 @@
                 <DataTemplate>
                   <Button Style="{StaticResource QuietButton}" Padding="0,3" MinHeight="0" HorizontalAlignment="Left" ToolTip="{Binding Url}"
                           Command="{Binding DataContext.OpenSourceCommand, RelativeSource={RelativeSource AncestorType=UserControl, AncestorLevel=2}}" CommandParameter="{Binding Url}">
-                    <TextBlock Text="{Binding Title}" Foreground="{DynamicResource Accent}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Title}" Foreground="{DynamicResource AccentInk}" TextWrapping="Wrap" />
                   </Button>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
