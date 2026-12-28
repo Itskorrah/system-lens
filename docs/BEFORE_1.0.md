@@ -4,12 +4,9 @@ What stands between the current alpha and a version that strangers can rely on, 
 
 ## Is it ready?
 
-**Not yet.** No fault that could cost someone a file or a setting is known and open. Two things are missing, and code cannot supply either:
+**Not yet.** No fault that could cost someone a file or a setting is known and open. One thing is missing, and code cannot supply it: **an hour with a real PC.** Most kinds of change have only ever been made on GitHub's fresh machines. Someone has to make each one on a PC that has been used for years, and undo it. The list is [below](#what-only-a-person-can-test), and points 1 to 3 are the ones that count.
 
-1. **A signature.** The project applied to SignPath Foundation on 28 December 2026 and waits for an answer.
-2. **An hour with a real PC.** Most kinds of change have only ever been made on GitHub's fresh machines. Someone has to make each one on a PC that has been used for years, and undo it. The list is [below](#what-only-a-person-can-test), and points 1 to 3 are the ones that count.
-
-If SignPath refuses or does not answer, 1.0 can still come out unsigned, with the checksum and a clear word about the warning. That is for the owner to decide. The hour with a real PC should not be skipped.
+A signature is no longer awaited. SignPath Foundation declined for now, so 1.0 is planned [without one](#signing), with the checksum and a clear word about the warning.
 
 ## Still open
 
@@ -18,13 +15,13 @@ If SignPath refuses or does not answer, 1.0 can still come out unsigned, with th
 | 1 | Most kinds of change have never been made on a personal PC by hand | A PC that has been used for years differs from GitHub's fresh ones. A review could be wrong, or an undo could fail. | A person who tries every kind of change and its undo |
 | 2 | Moving to another drive has not met a hard disk, a pulled-out drive or a power cut by hand | A file is lost or incomplete. The copy is compared before the original goes, so this is unlikely. | A person with a spare drive and files that do not matter |
 | 3 | Permanent deletion has not met a real USB stick | It refuses, or names a wrong count. What it deletes is what the review listed. | The same person |
-| 4 | The build is not signed | Someone could pass on a changed copy, and nothing would show it. Every user has to click past a warning. | An answer from SignPath |
+| 4 | The build is not signed | Someone could pass on a changed copy, and nothing would show it. Every user has to click past a warning. | A project that is better known, and then a new application to SignPath. Accepted for 1.0, and named in its release notes. |
 | 5 | The connection test, the game recording and the battery profile have not met the real thing | Wrong advice. Nothing is damaged. | A person with Wi-Fi, a VPN, a game and a laptop |
 | 6 | Windows 10 has never been tried | Something may not work or look wrong | A person, or a virtual machine |
 | 7 | Nobody has used it with a screen reader | Some people cannot use it | A person who uses one every day |
 | 8 | No word of a new version | People stay on an old version with known faults | The WinGet catalogue, once the build is signed |
 
-Numbers 1 to 4 should be closed before 1.0. The others can be named in the release notes if they are still open then.
+Numbers 1 to 3 should be closed before 1.0. The others can be named in the release notes if they are still open then.
 
 ## Tried by a person
 
@@ -58,17 +55,17 @@ A history from each released alpha, from alpha.2 to alpha.13, is now opened, rea
 
 ### Signing
 
-**Decided:** SignPath Foundation, applied for on 28 December 2026. The table stays in case they refuse. Before the first signed release, the accounts on GitHub and SignPath need multi-factor authentication.
+**Decided:** 1.0 comes out unsigned. SignPath Foundation declined on 29 December 2026, because the project does not have enough public visibility yet. They look for stars, forks, contributors, articles and independent discussions, and welcome a new application once there are more. Before a first signed release, the accounts on GitHub and SignPath need multi-factor authentication.
 
 A certificate does two things: Windows shows who made the program, and a changed copy no longer passes. It does not end the SmartScreen warning at once. That goes only after enough people have downloaded a version.
 
 | Way | Cost | Name shown | Catch |
 |---|---|---|---|
-| [SignPath Foundation](https://signpath.org/terms) | Free for open source | SignPath Foundation | Wants a project with a reputation it can check, and may say no. Signs from GitHub. |
+| [SignPath Foundation](https://signpath.org/terms) | Free for open source | SignPath Foundation | Declined for now. Wants a project that is widely known. Signs from GitHub. |
 | [Microsoft Artifact Signing](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart) | A monthly fee. See the [price page](https://azure.microsoft.com/en-us/pricing/details/artifact-signing/), because it depends on country and contract. | Your legal name | Individuals only in the United States and Canada. Needs a paid Azure subscription and an identity check. Signs from GitHub. |
 | [Certum Open Source](https://shop.certum.eu/open-source-code-signing-on-simplysign.html) | €49 in their shop on 28 December 2026 | "Open Source Developer" and your name | Needs an identity check and a phone app for signing, so a person signs each release. A certificate lasts at most 459 days. |
 
-If SignPath refuses, take Microsoft's service in the United States or Canada, and Certum elsewhere. All but the first put a real name in every copy.
+If a signature is wanted sooner, take Microsoft's service in the United States or Canada, and Certum elsewhere. Both cost money and put a real name in every copy.
 
 ### Installer
 

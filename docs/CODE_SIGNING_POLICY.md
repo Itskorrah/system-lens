@@ -1,6 +1,6 @@
 # Code signing policy
 
-**Today no release of SystemLens is digitally signed.** The project applied to [SignPath Foundation](https://signpath.org/), which signs open-source programs for free, on 28 December 2026 and is waiting for an answer. This page says how signing will work if they accept.
+**Today no release of SystemLens is digitally signed.** The project applied to [SignPath Foundation](https://signpath.org/), which signs open-source programs for free, on 28 December 2026. They declined for now, because the project is not widely known yet, and said that it may apply again. Version 1.0 is therefore planned without a signature. This page says how signing would work if they accept later.
 
 SignPath asks for this line on the page of every project it signs. It will be true for SystemLens only from the first signed release on:
 
