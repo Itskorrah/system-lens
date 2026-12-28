@@ -23,6 +23,39 @@ public class DiagnosticsTests
         Volumes = [new VolumeInfo(@"C:\", "", "NTFS", 1000 * GB, 400 * GB, true)],
     };
 
+    [Fact]
+    public void A_hidden_finding_comes_back_when_something_newer_happens_or_it_gets_worse()
+    {
+        string folder = Directory.CreateTempSubdirectory("systemlens-test-").FullName;
+        using var history = new HistoryStore(Path.Combine(folder, "history.db"));
+        var hidden = new HiddenFindings(history);
+        var finding = new Finding
+        {
+            RuleId = "rule",
+            Subject = "C:",
+            LatestEvent = Now,
+            Level = FindingLevel.Opportunity,
+            Confidence = Confidence.Measured,
+            Title = "8 times",
+            Meaning = "",
+            Evidence = [],
+            Limits = "",
+            HowToCheck = "",
+        };
+
+        hidden.Hide(finding);
+
+        Assert.True(new HiddenFindings(history).Hides(finding));
+        Assert.True(hidden.Hides(finding with { Title = "7 times" })); // Old events drop out of the count.
+        Assert.True(hidden.Hides(finding with { LatestEvent = Now.AddSeconds(5) })); // The start time moves a little.
+        Assert.False(hidden.Hides(finding with { LatestEvent = Now.AddHours(1) }));
+        Assert.False(hidden.Hides(finding with { Level = FindingLevel.Attention }));
+        Assert.False(hidden.Hides(finding with { Subject = "D:" }));
+
+        hidden.Show(finding);
+        Assert.False(hidden.Hides(finding));
+    }
+
     private static IReadOnlyList<Finding> Evaluate(SystemFacts facts) => DiagnosticEngine.CreateDefault().Evaluate(facts);
 
     private static SystemFacts Facts(MachineProfile? machine = null) => new() { Now = Now, Machine = machine ?? Healthy };

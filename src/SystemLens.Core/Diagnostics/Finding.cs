@@ -32,6 +32,10 @@ public sealed record Finding
     public required FindingLevel Level { get; init; }
     public required Confidence Confidence { get; init; }
     public required string Title { get; init; }
+    /// <summary>Tells apart findings of one rule, so that hiding one leaves the others.</summary>
+    public string Subject { get; init; } = "";
+    /// <summary>When the newest thing behind the finding happened, for findings that rest on events.</summary>
+    public DateTimeOffset? LatestEvent { get; init; }
     public required string Meaning { get; init; }
     /// <summary>The observations behind the finding, as shown to the user.</summary>
     public required IReadOnlyList<string> Evidence { get; init; }

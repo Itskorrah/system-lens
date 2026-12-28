@@ -32,6 +32,7 @@ public sealed class LowDiskSpaceRule : IDiagnosticRule
             yield return new Finding
             {
                 RuleId = Id,
+                Subject = drive,
                 Level = urgent ? FindingLevel.Attention : FindingLevel.Opportunity,
                 Confidence = Confidence.Measured,
                 Title = $"{drive} has {Format.Bytes(volume.FreeBytes)} left",
@@ -60,6 +61,7 @@ public sealed class DriveHealthRule : IDiagnosticRule
             .Select(d => new Finding
             {
                 RuleId = Id,
+                Subject = $"{d.Model}|{d.Health}",
                 Level = FindingLevel.Attention,
                 Confidence = Confidence.Measured,
                 Title = $"{d.Model} reports a problem",
@@ -106,6 +108,7 @@ public sealed class UnexpectedShutdownRule : IDiagnosticRule
         yield return new Finding
         {
             RuleId = Id,
+            LatestEvent = shutdowns.Concat(crashes).Max(e => e.At),
             Level = FindingLevel.Attention,
             Confidence = crashes.Count > 0 ? Confidence.Measured : Confidence.Inferred,
             Title = crashes.Count > 0
@@ -145,6 +148,8 @@ public sealed class RepeatedAppFailureRule : IDiagnosticRule
             .Select(g => new Finding
             {
                 RuleId = Id,
+                Subject = g.Key.ToUpperInvariant(),
+                LatestEvent = g.Max(e => e.At),
                 Level = FindingLevel.Notice,
                 Confidence = Confidence.Measured,
                 Title = $"{g.Key} failed {Format.Count(g.Count())} times in two weeks",
@@ -190,6 +195,7 @@ public sealed class MemoryPressureRule : IDiagnosticRule
         yield return new Finding
         {
             RuleId = Id,
+            LatestEvent = facts.Machine.OperatingSystem.BootedAt,
             Level = FindingLevel.Attention,
             Confidence = Confidence.Measured,
             Title = "Memory is nearly exhausted",
@@ -219,6 +225,7 @@ public sealed class RefreshRateRule : IDiagnosticRule
             .Select(d => new Finding
             {
                 RuleId = Id,
+                Subject = d.Name,
                 Level = FindingLevel.Opportunity,
                 Confidence = Confidence.Measured,
                 Title = $"{d.Name} runs at {d.RefreshHertz} Hz and can do {d.HighestRefreshHertzAtResolution} Hz",
@@ -329,6 +336,7 @@ public sealed class RestartPendingRule : IDiagnosticRule
         yield return new Finding
         {
             RuleId = Id,
+            LatestEvent = facts.Machine.OperatingSystem.BootedAt,
             Level = FindingLevel.Notice,
             Confidence = Confidence.Measured,
             Title = "Windows is waiting for a restart to finish an update",
@@ -357,6 +365,7 @@ public sealed class MissingStartupTargetRule : IDiagnosticRule
         yield return new Finding
         {
             RuleId = Id,
+            Subject = string.Join(';', broken.Select(e => e.Name).Order(StringComparer.Ordinal)),
             Level = FindingLevel.Notice,
             Confidence = Confidence.Measured,
             Title = $"{Format.Plural(broken.Length, "startup entry points", "startup entries point")} to a program that is gone",
@@ -417,6 +426,7 @@ public sealed class DeviceProblemRule : IDiagnosticRule
         yield return new Finding
         {
             RuleId = Id,
+            Subject = string.Join(';', rows.Select(r => $"{r.Device.Name}|{r.Problem.State}").Order(StringComparer.Ordinal)),
             Level = FindingLevel.Opportunity,
             Confidence = Confidence.Measured,
             Title = onlyDrivers ? Format.Plural(count, "device has no driver", "devices have no driver") : Format.Plural(count, "device reports a problem", "devices report a problem"),
