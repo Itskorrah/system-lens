@@ -35,6 +35,7 @@ Do these one at a time and in this order. A feature is finished when it is merge
 - `PackageStatus.VerifyIsOK` says no for nearly every app on a new Windows 11, without a reason. `StorePackages` looks at the named states instead.
 - When Windows has no copy of an app to put back, Windows Server answers 0x80073CF1 and Windows 11 the general 0x80073CF9. Do not claim more than that in a message.
 - Windows clears the copy of a removed app by itself at a moment of its own choosing. A test that takes the copy away must expect to be refused, or to find it gone.
+- The task that `AsTask` or `await` makes from a Windows operation does not hold on to the operation. If .NET clears its memory while Windows works, the answer never arrives, although Windows finishes. Keep the operation with `GC.KeepAlive` until after the answer. Only optimised code shows this, so the Windows tests run without tiered compilation and `EagerMemoryCleanup` clears memory all the time.
 - Asking every package what it depends on takes about 0.3 seconds for 130 packages. `IStorePackages.Installed` avoids it, so use that where only the version matters.
 - `windows-settings.json` decides which settings may be changed. [ADR 8](adr/0008-change-listed-settings-for-one-user.md) gives the rule for adding one, and a test lists every registry value that can be written. `SystemLens.Bench -- --settings` reads the real settings of a PC and prints counts only.
 - Most settings are not stored at all until someone chooses. "Not set" is a state of its own that undo must bring back, not a missing reading.
