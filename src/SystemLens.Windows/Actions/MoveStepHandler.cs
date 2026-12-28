@@ -105,11 +105,11 @@ public sealed class MoveStepHandler(PathGuard guard, Func<IReadOnlyList<AppFolde
         return Save(new RestoreInfo(move.Path, move.Destination, version, rounded));
     }
 
-    /// <summary>The steps in which a file system stores the time of a change. FAT32 keeps every second second, exFAT hundredths.</summary>
-    private static long TimeUnit(string fileSystem) =>
-        fileSystem.StartsWith("FAT", StringComparison.OrdinalIgnoreCase) ? 2 * TimeSpan.TicksPerSecond
-        : fileSystem.Equals("exFAT", StringComparison.OrdinalIgnoreCase) ? 10 * TimeSpan.TicksPerMillisecond
-        : 1;
+    /// <summary>
+    /// The steps in which Windows stores the time of a change. On FAT32 and exFAT it keeps only every second second,
+    /// although exFAT has room for hundredths.
+    /// </summary>
+    private static long TimeUnit(string fileSystem) => fileSystem.Contains("FAT", StringComparison.OrdinalIgnoreCase) ? 2 * TimeSpan.TicksPerSecond : 1;
 
     private static string Save(RestoreInfo info) => JsonSerializer.Serialize(info, WithoutEmpty);
 

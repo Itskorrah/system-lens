@@ -269,9 +269,9 @@ public sealed class MoveTests : FixtureFolder
     /// recognise them all the same, but not a file that somebody changed.
     /// </summary>
     [DisposableMachineTheory]
-    [InlineData("fs=fat32 unit=512", "FAT32", 2.0)]
-    [InlineData("fs=exfat", "exFAT", 0.01)]
-    public void Undo_works_after_a_crash_on_a_drive_that_rounds_times(string format, string fileSystem, double unit)
+    [InlineData("fs=fat32 unit=512", "FAT32")]
+    [InlineData("fs=exfat", "exFAT")]
+    public void Undo_works_after_a_crash_on_a_drive_that_rounds_times(string format, string fileSystem)
     {
         using var disk = new DiskImage(Root, format, 100);
         Assert.Equal(fileSystem, SystemLens.Windows.Native.Kernel32.FileSystemOf(disk.Root));
@@ -289,7 +289,7 @@ public sealed class MoveTests : FixtureFolder
         Assert.NotEqual(prepared, outcome.RestoreData);
         string arrived = disk.Root + @"Trip\deep\";
         double[] off = [.. seconds.Select((s, i) => (File.GetLastWriteTimeUtc(arrived + i) - written).TotalSeconds - s)];
-        Assert.All(off, o => Assert.InRange(o, -unit, unit));
+        Assert.All(off, o => Assert.InRange(o, -2, 2));
         Assert.Contains(off, o => o != 0);
 
         // A real change stays noticed, even of the same size and by one step of the clock.
