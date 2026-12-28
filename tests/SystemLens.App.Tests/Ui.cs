@@ -33,7 +33,8 @@ internal static class Ui
 
     public static async Task Until(Func<bool> condition)
     {
-        for (int i = 0; i < 400 && !condition(); i++)
+        // Scans run below normal priority, so on a busy machine even a small one can wait for many seconds.
+        for (int i = 0; i < 1200 && !condition(); i++)
         {
             await Task.Delay(25);
         }

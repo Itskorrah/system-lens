@@ -171,10 +171,14 @@ public partial class ScreenTests
         }
     });
 
-    [Theory]
-    [InlineData(ThemeChoice.Light)]
-    [InlineData(ThemeChoice.Dark)]
-    public Task Every_screen_loads_without_binding_errors_and_names_its_controls(ThemeChoice theme) => Ui.WithDemo(async (shell, _) =>
+    // Two facts instead of a theory, so that two processes can run them at the same time.
+    [Fact]
+    public Task Every_screen_loads_without_binding_errors_and_names_its_controls_in_light() => LoadEveryScreen(ThemeChoice.Light);
+
+    [Fact]
+    public Task Every_screen_loads_without_binding_errors_and_names_its_controls_in_dark() => LoadEveryScreen(ThemeChoice.Dark);
+
+    private static Task LoadEveryScreen(ThemeChoice theme) => Ui.WithDemo(async (shell, _) =>
     {
         var errors = new Collector();
         PresentationTraceSources.Refresh();
@@ -210,7 +214,31 @@ public partial class ScreenTests
             await Check("changes, change");
             changes.Tab = ChangesTab.Sources;
             await Check("changes, sources");
+            GamingViewModel gaming = shell.Gaming;
+            shell.SelectedPage = gaming;
+            await Ui.Until(() => gaming.Rows.Count > 0);
+            foreach (SessionRow row in gaming.Rows)
+            {
+                gaming.Current = row;
+                await Check("gaming session " + row.Label);
+            }
+
+            gaming.AskErase();
+            await Check("gaming, erase");
+            await gaming.StartAsync();
+            await Check("gaming, recording");
+            gaming.Discard();
+            gaming.IsChoosing = true;
+            await Check("gaming, choosing an app");
+            gaming.IsChoosing = false;
+            gaming.Current = gaming.Rows.First(r => r.Name == "New driver");
+            gaming.ShowComparison();
+            await Check("gaming, compare");
+            gaming.Tab = GamingTab.Method;
+            await Check("gaming, method");
+            gaming.Tab = GamingTab.Sessions;
             shell.SelectedPage = shell.Settings;
+            shell.Settings.AskEraseSessions();
             shell.Settings.AskForget();
             await Check("settings, erase what was remembered");
             shell.SelectedPage = shell.Storage;

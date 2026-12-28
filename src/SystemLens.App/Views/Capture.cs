@@ -11,13 +11,14 @@ namespace SystemLens.App.Views;
 
 /// <summary>
 /// Draws each screen to a PNG for design review and documentation. Only the --capture argument starts it.
-/// Followed by "light" or "dark" it draws only that theme, so that two copies can share the work.
+/// Followed by light, dark, small, large or highdpi it draws only those pictures, so that several copies can share the work.
 /// The window is placed off screen, so what is captured never includes anything else on the desktop.
 /// </summary>
 internal static class Capture
 {
-    public static async Task RunAsync(MainWindow window, ShellViewModel shell, AppServices services, string folder, ThemeChoice? only)
+    public static async Task RunAsync(MainWindow window, ShellViewModel shell, AppServices services, string folder, string? only)
     {
+        string part = "";
         Directory.CreateDirectory(folder);
         window.ShowInTaskbar = false;
         window.ShowActivated = false;
@@ -36,6 +37,11 @@ internal static class Capture
         string root = services.IsDemo ? @"C:\" : Path.GetDirectoryName(Environment.ProcessPath)!;
         async Task Shoot(string name, double width, double height, double scale = 1)
         {
+            if (only is not null && only != part)
+            {
+                return;
+            }
+
             await Settle(window);
             Save(window.Root, Path.Combine(folder, name + ".png"), width, height, scale);
         }
@@ -156,8 +162,55 @@ internal static class Capture
             view.Tab = ChangesTab.Timeline;
         }
 
-        foreach (ThemeChoice theme in new[] { ThemeChoice.Light, ThemeChoice.Dark }.Where(t => only is null || t == only))
+        async Task ShootGaming(string before, string after, double width, double height, double scale)
         {
+            GamingViewModel view = shell.Gaming;
+            shell.SelectedPage = view;
+            await Settle(window);
+            while (view.Rows.Count == 0)
+            {
+                await Task.Delay(20);
+            }
+
+            view.Tab = GamingTab.Sessions;
+            foreach (string name in new[] { "New driver", "Vertical sync on" })
+            {
+                view.Current = view.Rows.First(r => r.Name == name);
+                await Shoot(before + "gaming-" + name.Split(' ')[0].ToLowerInvariant() + after, width, height, scale);
+            }
+
+            view.Current = view.Rows.First(r => r.App == "OldQuest");
+            view.AskErase();
+            await Shoot(before + "gaming-processor" + after, width, height, scale);
+            view.Current = view.Rows.First(r => r.Session.Frames is null);
+            await Shoot(before + "gaming-missing" + after, width, height, scale);
+            view.First = view.Rows.First(r => r.Name == "Old driver");
+            view.Second = view.Rows.First(r => r.Name == "New driver");
+            view.Tab = GamingTab.Compare;
+            await Shoot(before + "gaming-better" + after, width, height, scale);
+            view.First = view.Second;
+            view.Second = view.Rows.First(r => r.Name == "Fine textures");
+            await Shoot(before + "gaming-same" + after, width, height, scale);
+            view.Tab = GamingTab.Method;
+            await Shoot(before + "gaming-method" + after, width, height, scale);
+            view.Tab = GamingTab.Sessions;
+            var recorder = (Demo.DemoGameRecorder)services.GameRecorder;
+            recorder.Access = new Core.Gaming.FrameAccess(false, SystemLens.Windows.Gaming.FrameTrace.NeedsRight);
+            shell.SelectedPage = shell.Settings;
+            shell.SelectedPage = view;
+            await Shoot(before + "gaming-refused" + after, width, height, scale);
+            recorder.Access = new Core.Gaming.FrameAccess(true);
+            shell.SelectedPage = shell.Settings;
+            shell.SelectedPage = view;
+            await view.StartAsync();
+            await Task.Delay(700);
+            await Shoot(before + "gaming-recording" + after, width, height, scale);
+            view.Discard();
+        }
+
+        foreach (ThemeChoice theme in new[] { ThemeChoice.Light, ThemeChoice.Dark }.Where(t => t == ThemeChoice.Light ? only != "dark" : only is null or "dark"))
+        {
+            part = theme.ToString().ToLowerInvariant();
             string suffix = theme == ThemeChoice.Light ? "-light" : "-dark";
             ((App)Application.Current).ApplyTheme(theme);
             foreach (PageViewModel page in shell.Pages.Append(shell.Settings))
@@ -173,6 +226,11 @@ internal static class Capture
             }
 
             await ShootChanges("", suffix, 1280, 820, 1);
+            if (services.IsDemo)
+            {
+                await ShootGaming("", suffix, 1280, 820, 1);
+            }
+
             shell.SelectedPage = storage;
             foreach (StorageTab tab in Enum.GetValues<StorageTab>())
             {
@@ -297,14 +355,20 @@ internal static class Capture
             }
         }
 
-        if (only == ThemeChoice.Dark)
+        if (only is "light" or "dark")
         {
-            return; // The other sizes are drawn in the light theme.
+            return; // The other sizes are drawn in the light theme, and need what it left behind.
         }
 
         ((App)Application.Current).ApplyTheme(ThemeChoice.Light);
         foreach ((string label, double width, double height, double scale) in new[] { ("small", 820.0, 560.0, 1.0), ("large", 1900.0, 1000.0, 1.0), ("highdpi", 1100.0, 720.0, 2.0) })
         {
+            part = label;
+            if (only is not null && only != part)
+            {
+                continue;
+            }
+
             foreach (PageViewModel page in shell.Pages.Append(shell.Settings))
             {
                 shell.SelectedPage = page;
@@ -315,6 +379,7 @@ internal static class Capture
 
             if (services.IsDemo)
             {
+                await ShootGaming(label + "-", "", width, height, scale);
                 shell.SelectedPage = storage;
                 storage.Tab = StorageTab.Developer;
                 storage.DeveloperSelection = [.. storage.DeveloperRows.Take(1)];

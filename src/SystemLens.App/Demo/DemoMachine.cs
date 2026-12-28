@@ -41,6 +41,7 @@ internal static class DemoMachine
         }
 
         history.Batch(() => FillHistory(history));
+        DemoGameRecorder.Fill(history, DateTimeOffset.Now);
         return new AppServices
         {
             IsDemo = true,
@@ -53,6 +54,7 @@ internal static class DemoMachine
             StorePackages = packages,
             WindowsSettings = settings,
             ListPlaces = new DemoListPlaces(folder),
+            GameRecorder = new DemoGameRecorder(telemetry),
             KnownFolders = PackageCaches.WithToolFolders(new Dictionary<string, string> { ["LocalAppData"] = DemoDisk.LocalAppData, ["UserProfile"] = DemoDisk.Profile, ["Windows"] = @"C:\Windows", ["SystemDrive"] = "C:" }, _ => null),
             History = history,
             Executor = new ActionExecutor(handlers, history),
@@ -453,6 +455,7 @@ internal sealed class DemoTelemetry : ITelemetrySource
         Add("explorer.exe", 1, 0.03, 264, 0.01);
         Add("MsMpEng.exe", 1, 0.06, 296, 0.02);
         Add("GameLauncher.exe", 4, 0.02, 498);
+        Add("StarCourier.exe", 1, 0.02, 1420, 0, 6);
         Add("SearchIndexer.exe", 1, 0.01, 74);
         Add("Registry", 1, 0, 148);
         Add("System", 1, 0.03, 1);

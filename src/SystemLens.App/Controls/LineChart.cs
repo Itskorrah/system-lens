@@ -12,7 +12,11 @@ public readonly record struct ChartPoint(DateTimeOffset At, double? Value);
 
 /// <param name="MaximumGap">A longer pause between points is drawn as a break, never bridged with a line.</param>
 /// <param name="Maximum">Top of the scale. Null fits the data.</param>
-public sealed record ChartData(IReadOnlyList<ChartPoint> Points, DateTimeOffset From, DateTimeOffset To, TimeSpan MaximumGap, double? Maximum, ValueKind Kind);
+public sealed record ChartData(IReadOnlyList<ChartPoint> Points, DateTimeOffset From, DateTimeOffset To, TimeSpan MaximumGap, double? Maximum, ValueKind Kind)
+{
+    /// <summary>How the readout names a moment. Null uses the time of day.</summary>
+    public Func<DateTimeOffset, string>? Moment { get; init; }
+}
 
 /// <summary>One measure over time, with a value readout under the pointer.</summary>
 public sealed class LineChart : FrameworkElement
@@ -186,7 +190,8 @@ public sealed class LineChart : FrameworkElement
 
         drawingContext.DrawLine(new Pen(TextBrush, 1), new Point(Math.Round(px) + 0.5, top), new Point(Math.Round(px) + 0.5, bottom));
         drawingContext.DrawEllipse(Stroke, new Pen(Surface, 2), new Point(px, y(nearest.Value!.Value)), 4.5, 4.5);
-        string when = data.To - data.From > TimeSpan.FromMinutes(10)
+        string when = data.Moment is { } moment ? moment(nearest.At)
+            : data.To - data.From > TimeSpan.FromMinutes(10)
             ? nearest.At.LocalDateTime.ToString("ddd HH:mm", CultureInfo.CurrentCulture)
             : Format.Ago(nearest.At, data.To) is "just now" or null ? nearest.At.LocalDateTime.ToString("HH:mm:ss", CultureInfo.CurrentCulture) : Format.Ago(nearest.At, data.To);
         FormattedText text = Label(Describe(nearest.Value.Value, data.Kind) + "  " + when);

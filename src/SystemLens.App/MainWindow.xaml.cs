@@ -97,10 +97,15 @@ public partial class MainWindow : Window
 
             e.Handled = true;
         }
-        else if (!shell.HasLayer && Keyboard.Modifiers == ModifierKeys.Control && e.Key is >= Key.D1 and <= Key.D9 && e.Key - Key.D1 < shell.Pages.Count)
+        else if (!shell.HasLayer && Keyboard.Modifiers == ModifierKeys.Control && e.Key is >= Key.D0 and <= Key.D9)
         {
-            shell.SelectedPage = shell.Pages[e.Key - Key.D1];
-            e.Handled = true;
+            // 0 follows 9 on the keyboard, so it stands for the tenth page.
+            int page = e.Key == Key.D0 ? 9 : e.Key - Key.D1;
+            if (page < shell.Pages.Count)
+            {
+                shell.SelectedPage = shell.Pages[page];
+                e.Handled = true;
+            }
         }
     }
 
@@ -111,6 +116,10 @@ public partial class MainWindow : Window
         {
             e.Cancel = true;
             shell.Notice = "A change is still running. Stop it or let it finish before closing.";
+        }
+        else
+        {
+            (DataContext as ShellViewModel)?.Gaming.FinishBeforeExit();
         }
     }
 
