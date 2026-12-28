@@ -4,10 +4,10 @@ using System.Text.Json.Serialization;
 
 namespace SystemLens.Core.Settings;
 
-public enum SettingGroup { Taskbar, Explorer, Privacy, Notifications, Power }
+public enum SettingGroup { Taskbar, Explorer, Privacy, Notifications, Power, Other }
 
 /// <summary>Which part of Windows has to be told about a change before it shows.</summary>
-public enum SettingListener { None, Taskbar, Explorer }
+public enum SettingListener { None, Taskbar, Explorer, Colours }
 
 public enum PowerReading { Screen, Sleep }
 
@@ -61,6 +61,8 @@ public sealed record WindowsSetting
 
     /// <summary>What Windows uses when nothing is stored.</summary>
     public int? Default { get; init; }
+
+    /// <summary>How a new Windows is set. Only needed where that is stored and differs from what "not set" means, or where nothing is known about the values.</summary>
     public string? DefaultText { get; init; }
 
     /// <summary>The oldest build on which SystemLens changes it.</summary>

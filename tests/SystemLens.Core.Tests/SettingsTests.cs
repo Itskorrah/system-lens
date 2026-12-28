@@ -76,6 +76,7 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal(
             [
                 "Control Panel\\International\\User Profile\\HttpAcceptLanguageOptOut",
+                "Software\\Microsoft\\GameBar\\AutoGameModeEnabled",
                 "Software\\Microsoft\\Shell\\USB\\NotifyOnUsbErrors",
                 "Software\\Microsoft\\Shell\\USB\\NotifyOnWeakCharger",
                 "Software\\Microsoft\\Speech_OneCore\\Settings\\OnlineSpeechPrivacy\\HasAccepted",
@@ -91,6 +92,9 @@ public sealed class SettingsTests : IDisposable
                 Advanced + "TaskbarFlashing",
                 Advanced + "TaskbarGlomLevel",
                 "Software\\Microsoft\\Windows\\CurrentVersion\\Search\\SearchboxTaskbarMode",
+                "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize\\AppsUseLightTheme",
+                "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize\\EnableTransparency",
+                "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize\\SystemUsesLightTheme",
             ],
             Catalog.Settings.Where(s => s.Key is not null).Select(s => s.Key + "\\" + s.Value).Order(StringComparer.Ordinal));
     }
@@ -306,6 +310,8 @@ public sealed class SettingsTests : IDisposable
             UnreadablePolicies ? throw new System.Security.SecurityException("No access.") : PolicyValues.GetValueOrDefault(policy.Mdm ?? policy.Value!, []);
 
         public PowerTimes ReadPower(PowerReading reading) => Power;
+
+        public IReadOnlyList<string> MissingKeys(WindowsSetting setting) => MakesKeys;
 
         public IReadOnlyList<string> Write(WindowsSetting setting, int number)
         {

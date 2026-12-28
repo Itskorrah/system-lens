@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace SystemLens.Core.Actions;
 
 public enum StepStatus
@@ -15,7 +17,12 @@ public enum StepStatus
 }
 
 /// <param name="RestoreData">Opaque data the same handler needs to undo the step. Null when it cannot be undone.</param>
-public sealed record StepResult(StepStatus Status, string Message, string? RestoreData = null, StepState? After = null);
+public sealed record StepResult(StepStatus Status, string Message, string? RestoreData = null, StepState? After = null)
+{
+    /// <summary>Includes a step that a crash cut off, if its undo data was written down before the change.</summary>
+    [JsonIgnore]
+    public bool CanRestore => RestoreData is not null && Status is StepStatus.Succeeded or StepStatus.Unverified or StepStatus.Started;
+}
 
 public sealed record StepRecord(int Index, PlanStep Step, StepResult Result);
 
@@ -33,8 +40,11 @@ public sealed record ActionRun
     /// <summary>Set when a change happened but its record could not be saved. Undo then only works from this object.</summary>
     public string? RecordProblem { get; init; }
 
-    public bool CanRestore => Steps.Any(s => s.Result is { RestoreData: not null, Status: StepStatus.Succeeded or StepStatus.Unverified });
+    public bool CanRestore => Steps.Any(s => s.Result.CanRestore);
 }
+
+/// <summary>Someone changed the target after SystemLens did, so it is left as it is.</summary>
+public sealed class ChangedSinceException(string message) : InvalidOperationException(message);
 
 /// <param name="RestoreData">What the handler needs to undo the step, or null when it cannot be undone.</param>
 /// <param name="Note">Something the user still has to know, such as a restart that finishes the change.</param>
@@ -53,6 +63,12 @@ public interface IStepHandler
 
     /// <summary>Checks that belong to the step beyond its own state. Returns a reason to refuse, or null.</summary>
     string? Refuse(PlanStep step);
+
+    /// <summary>
+    /// The undo data as far as it is known before the change. It is written to the journal first, so that a crash in the
+    /// middle of the step does not lose the earlier state. Null when only the change itself produces it.
+    /// </summary>
+    string? Prepare(PlanStep step) => null;
 
     /// <summary>
     /// Makes the change. Throws on failure, and throws <see cref="OperationCanceledException"/> only when nothing was changed.
@@ -82,6 +98,9 @@ public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJo
     /// <summary>How the message of a step begins when it was changed and an undo could not put it back.</summary>
     public const string UndoFailed = "Undo did not finish. ";
 
+    /// <summary>How the message of a step begins when a newer choice was kept instead of putting back the earlier state.</summary>
+    public const string LeftAlone = "Not put back. ";
+
     private readonly Dictionary<Type, IStepHandler> _handlers = handlers.ToDictionary(h => h.StepType);
     private readonly TimeProvider _time = time ?? TimeProvider.System;
     private readonly SemaphoreSlim _oneAtATime = new(1, 1);
@@ -108,12 +127,13 @@ public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJo
     }
 
     /// <summary>Undoes the steps of an earlier run that recorded how, newest first. Other steps are untouched.</summary>
-    public async Task<ActionRun> RestoreAsync(ActionRun run, IProgress<StepRecord>? progress, CancellationToken cancellation)
+    /// <param name="settle">A step whose target was changed since is settled as it is, instead of being kept for another try.</param>
+    public async Task<ActionRun> RestoreAsync(ActionRun run, IProgress<StepRecord>? progress, CancellationToken cancellation, bool settle = false)
     {
         await _oneAtATime.WaitAsync(cancellation).ConfigureAwait(false);
         try
         {
-            return await Task.Run(() => Restore(run, progress, cancellation), CancellationToken.None).ConfigureAwait(false);
+            return await Task.Run(() => Restore(run, progress, settle, cancellation), CancellationToken.None).ConfigureAwait(false);
         }
         finally
         {
@@ -145,6 +165,7 @@ public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJo
     private StepResult RunStep(Guid runId, StepRecord record, IStepHandler handler, IProgress<StepRecord>? progress, CancellationToken cancellation)
     {
         PlanStep step = record.Step;
+        string? prepared = null;
         try
         {
             StepState now = handler.Observe(step);
@@ -158,7 +179,8 @@ public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJo
                 return new StepResult(StepStatus.SkippedChanged, reason, After: now);
             }
 
-            journal.RecordStep(runId, record with { Result = new StepResult(StepStatus.Started, "Started") });
+            prepared = handler.Prepare(step);
+            journal.RecordStep(runId, record with { Result = new StepResult(StepStatus.Started, "Started", prepared) });
             var activity = new Relay(text => progress?.Report(record with { Result = new StepResult(StepStatus.Started, text) }));
             return Verify(step, handler, handler.Execute(step, activity, cancellation));
         }
@@ -168,24 +190,24 @@ public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJo
         }
         catch (Exception ex) when (ex is not (OutOfMemoryException or StackOverflowException))
         {
-            return AfterFailure(step, handler, ex);
+            return AfterFailure(step, handler, ex, prepared);
         }
     }
 
     /// <summary>An error does not prove that nothing happened, so look before saying so.</summary>
-    private static StepResult AfterFailure(PlanStep step, IStepHandler handler, Exception failure)
+    private static StepResult AfterFailure(PlanStep step, IStepHandler handler, Exception failure, string? prepared)
     {
         try
         {
             StepState after = handler.Observe(step);
             if (after.Token != step.Before.Token)
             {
-                return new StepResult(StepStatus.Unverified, $"There was an error, but something did change. It is now: {after.Description}. {failure.Message}", After: after);
+                return new StepResult(StepStatus.Unverified, $"There was an error, but something did change. It is now: {after.Description}. {failure.Message}", prepared, after);
             }
         }
         catch (Exception ex) when (ex is not (OutOfMemoryException or StackOverflowException))
         {
-            return new StepResult(StepStatus.Unverified, "There was an error, and the result could not be checked. " + failure.Message);
+            return new StepResult(StepStatus.Unverified, "There was an error, and the result could not be checked. " + failure.Message, prepared);
         }
 
         return new StepResult(StepStatus.Failed, failure.Message);
@@ -207,14 +229,14 @@ public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJo
         }
     }
 
-    private ActionRun Restore(ActionRun run, IProgress<StepRecord>? progress, CancellationToken cancellation)
+    private ActionRun Restore(ActionRun run, IProgress<StepRecord>? progress, bool settle, CancellationToken cancellation)
     {
         StepRecord[] records = [.. run.Steps];
         string? recordProblem = null;
         for (int i = records.Length - 1; i >= 0 && !cancellation.IsCancellationRequested; i--)
         {
             StepRecord record = records[i];
-            if (record.Result is not { RestoreData: { } data, Status: StepStatus.Succeeded or StepStatus.Unverified })
+            if (record.Result is not { CanRestore: true, RestoreData: { } data })
             {
                 continue;
             }
@@ -229,6 +251,10 @@ public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJo
             catch (OperationCanceledException)
             {
                 result = record.Result with { Message = "Stopped before anything was put back." };
+            }
+            catch (ChangedSinceException ex) when (settle)
+            {
+                result = record.Result with { Message = LeftAlone + ex.Message, RestoreData = null };
             }
             catch (Exception ex) when (ex is not (OutOfMemoryException or StackOverflowException))
             {

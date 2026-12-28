@@ -303,6 +303,7 @@ public sealed class ChangeMemoryTests : IDisposable
         public StoredValue Read(WindowsSetting setting) => Stored.TryGetValue(setting.Id, out int number) ? new StoredValue(StoredKind.Number, number) : StoredValue.NotSet;
         public IReadOnlyList<StoredValue> ReadPolicy(SettingPolicy policy) => [];
         public PowerTimes ReadPower(PowerReading reading) => new(600, 300, 600, 300, true, false);
+        public IReadOnlyList<string> MissingKeys(WindowsSetting setting) => [];
         public IReadOnlyList<string> Write(WindowsSetting setting, int number) => throw new NotSupportedException();
         public void Clear(WindowsSetting setting, IReadOnlyList<string> madeKeys) => throw new NotSupportedException();
     }

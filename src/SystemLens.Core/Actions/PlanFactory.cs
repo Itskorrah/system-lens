@@ -1,6 +1,7 @@
 using SystemLens.Core.Apps;
 using SystemLens.Core.Formatting;
 using SystemLens.Core.Machine;
+using SystemLens.Core.Profiles;
 using SystemLens.Core.Settings;
 using SystemLens.Core.Storage;
 
@@ -328,6 +329,60 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
 
     public ProposedPlan ChangeSettings(IReadOnlyList<SettingRequest> requests)
     {
+        (List<PlanStep> steps, List<WindowsSetting> changed, List<(string, string)> leftOut) = SettingSteps(requests, null);
+        string[] notes = [.. changed.Select(s => s.UndoNote).OfType<string>().Distinct()];
+        return new ProposedPlan(
+            new ActionPlan
+            {
+                Title = steps.Count == 1 ? "Change a Windows setting" : $"Change {Format.Count(steps.Count)} Windows settings",
+                Why = "You chose " + (steps.Count == 1 ? "this" : "these") + ". Which choice is better depends on you, so SystemLens does not recommend one.",
+                Steps = steps,
+                ExpectedBenefit = "Windows works the way you chose. Do not expect the PC to become faster.",
+                SideEffects = SettingSideEffects(changed),
+                Reversibility = notes.Length == 0 ? Reversibility.Full : Reversibility.Conditional,
+                HowToReverse = "Undo it here or in History. That puts back exactly what was stored before, or nothing if it was not set." + string.Concat(notes.Select(n => " " + n)),
+            },
+            leftOut);
+    }
+
+    /// <summary>Switches several settings together, to be put back together later.</summary>
+    /// <param name="chosen">The parts of the profile that the user left in.</param>
+    /// <param name="ending">The profile that ends first, or null. The review then starts from how things are after that.</param>
+    public ProposedPlan SwitchOn(Profile profile, IReadOnlyList<ProfileItemState> chosen, ActiveProfile? ending)
+    {
+        Dictionary<string, StepState> after = (ending?.Items ?? []).Where(i => i.Status == ActiveItemStatus.On).ToDictionary(i => i.Step.SettingId, i => i.Step.Before);
+        (List<PlanStep> steps, List<WindowsSetting> changed, List<(string, string)> leftOut) = SettingSteps([.. chosen.Select(i => new SettingRequest(i.State.Setting, i.Choice))], after);
+        ProfileItem[] items = [.. chosen.Select(i => i.Item).Where(i => changed.Any(c => c.Id == i.Setting))];
+        return new ProposedPlan(
+            new ActionPlan
+            {
+                Title = $"Switch on the profile {profile.Name}",
+                Why = (ending is null ? "" : $"{ending.Name} ends first. ") + $"These settings change together and stay that way until you end {profile.Name}, also after a restart and when SystemLens is closed.",
+                Steps = steps,
+                ExpectedBenefit = string.Join(" ", items.Select(i => i.Gain)),
+                SideEffects = [.. items.Select(i => i.Loss), .. SettingSideEffects(changed)],
+                Reversibility = Reversibility.Full,
+                HowToReverse = "End the profile on the page Profiles, or undo it here. That puts back exactly what was stored before, or nothing if it was not set. If you change one of these settings in the meantime, your newer choice stays." + (ending is null ? "" : $" {ending.Name} does not come back."),
+            },
+            leftOut);
+    }
+
+    private static string[] SettingSideEffects(List<WindowsSetting> changed)
+    {
+        string[] later = [.. changed.Where(s => !s.ShowsAtOnce).Select(s => s.Name)];
+        return
+        [
+            later.Length == 0 ? "You see the change straight away."
+                : later.Length == changed.Count ? "Windows uses the change the next time it looks at the setting. If nothing seems to happen, sign out and in again."
+                : "Windows uses some of the changes only the next time it looks at the setting: " + string.Join(", ", later) + ". If nothing seems to happen, sign out and in again. You see the others straight away.",
+            "Only your account on this PC changes.",
+            "If Windows Backup remembers your preferences, Windows may bring the change to other PCs where you use the same account.",
+        ];
+    }
+
+    /// <param name="expected">How some settings will be when the plan runs, because something is put back before.</param>
+    private (List<PlanStep> Steps, List<WindowsSetting> Changed, List<(string, string)> LeftOut) SettingSteps(IReadOnlyList<SettingRequest> requests, Dictionary<string, StepState>? expected)
+    {
         IStepHandler handler = _handlers[typeof(SettingStep)];
         var steps = new List<PlanStep>();
         var leftOut = new List<(string, string)>();
@@ -341,7 +396,7 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
                 continue;
             }
 
-            StepState now = handler.Observe(draft);
+            StepState now = expected?.GetValueOrDefault(setting.Id) ?? handler.Observe(draft);
             if (handler.IsSatisfied(draft, now))
             {
                 leftOut.Add((setting.Name, "It is already set to that."));
@@ -352,27 +407,7 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
             changed.Add(setting);
         }
 
-        string[] notes = [.. changed.Select(s => s.UndoNote).OfType<string>().Distinct()];
-        string[] later = [.. changed.Where(s => !s.ShowsAtOnce).Select(s => s.Name)];
-        return new ProposedPlan(
-            new ActionPlan
-            {
-                Title = steps.Count == 1 ? "Change a Windows setting" : $"Change {Format.Count(steps.Count)} Windows settings",
-                Why = "You chose " + (steps.Count == 1 ? "this" : "these") + ". Which choice is better depends on you, so SystemLens does not recommend one.",
-                Steps = steps,
-                ExpectedBenefit = "Windows works the way you chose. Do not expect the PC to become faster.",
-                SideEffects =
-                [
-                    .. later.Length == 0 ? new[] { "You see the change straight away." }
-                        : later.Length == changed.Count ? ["Windows uses the change the next time it looks at the setting. If nothing seems to happen, sign out and in again."]
-                        : ["Windows uses some of the changes only the next time it looks at the setting: " + string.Join(", ", later) + ". If nothing seems to happen, sign out and in again. You see the others straight away."],
-                    "Only your account on this PC changes.",
-                    "If Windows Backup remembers your preferences, Windows may bring the change to other PCs where you use the same account.",
-                ],
-                Reversibility = notes.Length == 0 ? Reversibility.Full : Reversibility.Conditional,
-                HowToReverse = "Undo it here or in History. That puts back exactly what was stored before, or nothing if it was not set." + string.Concat(notes.Select(n => " " + n)),
-            },
-            leftOut);
+        return (steps, changed, leftOut);
     }
 
     /// <summary>When a folder is selected together with something inside it, the folder already covers it.</summary>
