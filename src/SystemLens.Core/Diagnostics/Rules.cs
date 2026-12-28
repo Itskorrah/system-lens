@@ -61,7 +61,7 @@ public sealed class DriveHealthRule : IDiagnosticRule
             .Select(d => new Finding
             {
                 RuleId = Id,
-                Subject = $"{d.Model}|{d.Health}",
+                Subject = $"{d.Id}|{d.Model}|{d.Health}",
                 Level = FindingLevel.Attention,
                 Confidence = Confidence.Measured,
                 Title = $"{d.Model} reports a problem",
@@ -196,6 +196,7 @@ public sealed class MemoryPressureRule : IDiagnosticRule
         {
             RuleId = Id,
             LatestEvent = facts.Machine.OperatingSystem.BootedAt,
+            TimeIsEstimated = true,
             Level = FindingLevel.Attention,
             Confidence = Confidence.Measured,
             Title = "Memory is nearly exhausted",
@@ -337,6 +338,7 @@ public sealed class RestartPendingRule : IDiagnosticRule
         {
             RuleId = Id,
             LatestEvent = facts.Machine.OperatingSystem.BootedAt,
+            TimeIsEstimated = true,
             Level = FindingLevel.Notice,
             Confidence = Confidence.Measured,
             Title = "Windows is waiting for a restart to finish an update",

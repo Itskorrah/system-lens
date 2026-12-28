@@ -11,10 +11,10 @@ public sealed class HiddenFindings(HistoryStore history)
 {
     private const string Setting = "findings.hidden";
 
-    /// <summary>The time Windows started is worked out from how long it has run, so it can move by a moment.</summary>
+    /// <summary>The time Windows started is worked out from how long it has run, so it can move by this much.</summary>
     private const long Slack = 60;
 
-    public bool Hides(Finding finding) => Read().TryGetValue(Key(finding), out long seen) && Stamp(finding) <= seen + Slack;
+    public bool Hides(Finding finding) => Read().TryGetValue(Key(finding), out long seen) && Stamp(finding) <= seen + (finding.TimeIsEstimated ? Slack : 0);
 
     public void Hide(Finding finding)
     {

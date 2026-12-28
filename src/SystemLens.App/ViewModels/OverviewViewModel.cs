@@ -114,7 +114,7 @@ public sealed partial class OverviewViewModel : PageViewModel
     public void Hide(FindingViewModel row)
     {
         // Something may have happened since the row was drawn, and the user hides what is true now.
-        _services.HiddenFindings.Hide(_state.Diagnose().FirstOrDefault(f => f.Title == row.Finding.Title) ?? row.Finding);
+        _services.HiddenFindings.Hide(_state.Diagnose().FirstOrDefault(f => f.RuleId == row.Finding.RuleId && f.Subject == row.Finding.Subject) ?? row.Finding);
         Diagnose();
     }
 
@@ -210,7 +210,7 @@ public sealed partial class OverviewViewModel : PageViewModel
     /// <summary>Replacing equal rows would close what the user has open, so only a real difference redraws the list.</summary>
     private static void Redraw(ObservableCollection<FindingViewModel> rows, IReadOnlyList<Finding> findings)
     {
-        if (findings.Select(f => f.Title).SequenceEqual(rows.Select(f => f.Finding.Title)))
+        if (findings.Select(f => (f.Title, f.Subject)).SequenceEqual(rows.Select(f => (f.Finding.Title, f.Finding.Subject))))
         {
             return;
         }

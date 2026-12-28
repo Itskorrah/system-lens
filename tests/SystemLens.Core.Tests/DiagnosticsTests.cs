@@ -47,13 +47,25 @@ public class DiagnosticsTests
 
         Assert.True(new HiddenFindings(history).Hides(finding));
         Assert.True(hidden.Hides(finding with { Title = "7 times" })); // Old events drop out of the count.
-        Assert.True(hidden.Hides(finding with { LatestEvent = Now.AddSeconds(5) })); // The start time moves a little.
+        Assert.False(hidden.Hides(finding with { LatestEvent = Now.AddSeconds(5) })); // A recorded event is new.
+        Assert.True(hidden.Hides(finding with { LatestEvent = Now.AddSeconds(5), TimeIsEstimated = true })); // The start time moves a little.
         Assert.False(hidden.Hides(finding with { LatestEvent = Now.AddHours(1) }));
         Assert.False(hidden.Hides(finding with { Level = FindingLevel.Attention }));
         Assert.False(hidden.Hides(finding with { Subject = "D:" }));
 
         hidden.Show(finding);
         Assert.False(hidden.Hides(finding));
+    }
+
+    [Fact]
+    public void Two_drives_of_one_model_are_hidden_one_at_a_time()
+    {
+        var drive = new PhysicalDrive("Disk", DriveMedia.SolidState, "NVMe", GB, DriveHealth.Warning, "one");
+        MachineProfile machine = Healthy with { Drives = [drive, drive with { Id = "two" }] };
+
+        string[] subjects = [.. Evaluate(Facts(machine)).Where(f => f.RuleId == "storage.drive-health").Select(f => f.Subject)];
+
+        Assert.Equal(2, subjects.Distinct().Count());
     }
 
     private static IReadOnlyList<Finding> Evaluate(SystemFacts facts) => DiagnosticEngine.CreateDefault().Evaluate(facts);

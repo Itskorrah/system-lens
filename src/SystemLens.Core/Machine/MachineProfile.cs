@@ -35,7 +35,7 @@ public enum DriveMedia { Unknown, HardDisk, SolidState }
 
 public enum DriveHealth { Unknown, Healthy, Warning, Unhealthy }
 
-public sealed record PhysicalDrive(string Model, DriveMedia Media, string Bus, long SizeBytes, DriveHealth Health);
+public sealed record PhysicalDrive(string Model, DriveMedia Media, string Bus, long SizeBytes, DriveHealth Health, string Id = "");
 
 public sealed record VolumeInfo(string Root, string Label, string FileSystem, long TotalBytes, long FreeBytes, bool IsSystem)
 {
