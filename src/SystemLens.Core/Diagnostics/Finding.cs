@@ -1,3 +1,4 @@
+using SystemLens.Core.Devices;
 using SystemLens.Core.History;
 using SystemLens.Core.Machine;
 using SystemLens.Core.Telemetry;
@@ -52,6 +53,8 @@ public sealed record SystemFacts
     public IReadOnlyList<StartupEntry> Startup { get; init; } = [];
     public IReadOnlyList<VolumeRecord> SystemVolumeHistory { get; init; } = [];
     public bool RestartPending { get; init; }
+    /// <summary>Null when Windows did not give the list, which is different from "no devices".</summary>
+    public IReadOnlyList<DeviceInfo>? Devices { get; init; }
 }
 
 public interface IDiagnosticRule
@@ -81,6 +84,7 @@ public sealed class DiagnosticEngine(IEnumerable<IDiagnosticRule> rules)
         new Rules.RestartPendingRule(),
         new Rules.MissingStartupTargetRule(),
         new Rules.BatteryWearRule(),
+        new Rules.DeviceProblemRule(),
     ]);
 
     public IReadOnlyList<string> RuleIds => [.. _rules.Select(r => r.Id)];

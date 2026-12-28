@@ -6,6 +6,7 @@ using SystemLens.App.Services;
 using SystemLens.Core.Actions;
 using SystemLens.Core.Apps;
 using SystemLens.Core.Changes;
+using SystemLens.Core.Devices;
 using SystemLens.Core.History;
 using SystemLens.Core.Machine;
 using SystemLens.Core.Settings;
@@ -55,6 +56,7 @@ internal static class DemoMachine
             WindowsSettings = settings,
             ListPlaces = new DemoListPlaces(folder),
             GameRecorder = new DemoGameRecorder(telemetry),
+            Connection = new DemoConnection(),
             KnownFolders = PackageCaches.WithToolFolders(new Dictionary<string, string> { ["LocalAppData"] = DemoDisk.LocalAppData, ["UserProfile"] = DemoDisk.Profile, ["Windows"] = @"C:\Windows", ["SystemDrive"] = "C:" }, _ => null),
             History = history,
             Executor = new ActionExecutor(handlers, history),
@@ -184,6 +186,8 @@ internal static class DemoMachine
         }
 
         public bool IsRestartPending() => true;
+
+        public IReadOnlyList<DeviceInfo> ReadDevices() => DemoDevices.All(_now);
 
         public WindowsRecords ReadChanges()
         {

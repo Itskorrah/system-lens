@@ -64,7 +64,7 @@
       "options": ["Pause cloud sync or downloads if a call or game stutters."],
       "technical": "SystemLens reads byte counters from each physical network adapter. Virtual adapters are left out, because their traffic already passes through a physical one. It never looks at what the traffic contains or where it goes.",
       "sources": [{ "title": "GetIfTable2 function", "url": "https://learn.microsoft.com/windows/win32/api/netioapi/nf-netioapi-getiftable2" }],
-      "related": ["processes"]
+      "related": ["processes", "connection-path"]
     },
     {
       "id": "gpu",
@@ -479,6 +479,66 @@
       "technical": "Before the first change SystemLens writes to its own history file which profile starts and what was stored before. That is why it can still end the profile after a crash halfway. A profile uses only settings that Microsoft describes for one account and that the page Windows settings can change one by one. Power mode, screen times, energy saver, do not disturb and sounds are not among them. They apply to the whole PC, or Windows gives other programs no documented way to set them. Nothing switches by itself, for example when a game starts or the charger is unplugged. That would only work while SystemLens is open.",
       "sources": [{ "title": "Registry settings of Windows 11", "url": "https://learn.microsoft.com/windows/apps/develop/settings/settings-windows-11" }, { "title": "Registry settings that Windows 10 and 11 share", "url": "https://learn.microsoft.com/windows/apps/develop/settings/settings-common" }, { "title": "Power policy settings", "url": "https://learn.microsoft.com/windows/win32/power/power-policy-settings" }, { "title": "Energy saver", "url": "https://learn.microsoft.com/windows-hardware/design/component-guidelines/energy-saver" }],
       "related": ["windows-settings", "frame-rate"]
+    },
+    {
+      "id": "connection-path",
+      "title": "The way to the internet",
+      "summary": "What you open goes from this PC to your router, and from there through your provider to the internet. Before that, a name server is asked for the address behind a name such as a website. If one of these parts fails, everything after it seems broken too.",
+      "normal": "Many routers ignore the short questions called pings, and some answer them late because other work comes first. Neither is a fault as long as the rest works. A single slow moment is normal too, above all over Wi-Fi.",
+      "options": ["Test while the problem is there. A test on a good day only shows that it is a good day.", "Look whether another device on the same network has the same problem. If it does, the fault is not in this PC.", "Compare a cable with Wi-Fi, or a place near the router with your usual one.", "Restart the router once. Skip programs that promise a faster connection. They change settings that are rarely the reason."],
+      "technical": "The test runs only when you press the button. It sends up to 20 pings to the router, asks your name server five times for the test page of Windows and a second name of Microsoft, and opens that page once for each kind of address. Then it connects to the page ten more times and measures how long that takes. If a step fails, it also connects to a public server by its address, to tell a fault of name lookup from a missing internet connection. Something counts as slow only if two measurements agree. Results stay in memory until you close SystemLens.",
+      "sources": [{ "title": "How Windows checks for internet access", "url": "https://learn.microsoft.com/windows-server/networking/ncsi/ncsi-overview" }, { "title": "GetBestRoute2 function", "url": "https://learn.microsoft.com/windows/win32/api/netioapi/nf-netioapi-getbestroute2" }],
+      "related": ["name-lookup", "response-time", "proxy-vpn", "network-activity"]
+    },
+    {
+      "id": "name-lookup",
+      "title": "Name lookup",
+      "summary": "Computers find each other by number. Name lookup, also called DNS, turns a name such as microsoft.com into that number. Without it most websites and apps seem offline, although the connection works.",
+      "normal": "Your router usually passes these questions on to your provider. Windows and the router remember answers for a while, so the first visit to a website takes a moment longer than the next.",
+      "options": ["If lookup fails, restart the router first.", "Look whether a VPN, security app or ad blocker answers these questions instead.", "Another name server can be set in Windows Settings under Network and internet. It then gets to know the names of all websites you open, and names inside a company or home network may stop working."],
+      "technical": "SystemLens asks the name server that Windows uses and skips what Windows remembers. The time it shows is therefore the time of a real question. It compares the answer for dns.msftncsi.com with the address Microsoft publishes. Another answer means that something between you and the name server changes answers.",
+      "sources": [{ "title": "DnsQuery function", "url": "https://learn.microsoft.com/windows/win32/api/windns/nf-windns-dnsquery_w" }, { "title": "How Windows checks for internet access", "url": "https://learn.microsoft.com/windows-server/networking/ncsi/ncsi-overview" }],
+      "related": ["connection-path", "proxy-vpn"]
+    },
+    {
+      "id": "response-time",
+      "title": "Response time",
+      "summary": "Response time is how long an answer takes to come back. It is not the same as download speed. A connection can load large files quickly and still feel slow in a game or a call.",
+      "normal": "A router answers within a few milliseconds over cable and usually within ten over Wi-Fi. Servers on the internet take longer the further away they are. Mobile networks and satellites add much more, and no setting changes that.",
+      "options": ["Pause downloads, uploads and cloud sync. A busy line makes everything else wait.", "Use a cable for games and calls, if you can.", "If only one game or website is slow, its server is probably far away or busy."],
+      "technical": "SystemLens shows the middle value of several measurements, because one late answer says little. For the internet it measures how long a new connection to the test page takes, which is about one trip there and back. If Windows has to ask again because an answer was lost, that takes a second or more.",
+      "sources": [{ "title": "IcmpSendEcho2 function", "url": "https://learn.microsoft.com/windows/win32/api/icmpapi/nf-icmpapi-icmpsendecho2" }],
+      "related": ["connection-path", "network-activity"]
+    },
+    {
+      "id": "proxy-vpn",
+      "title": "VPN and proxy",
+      "summary": "A VPN sends everything from this PC through another computer first. A proxy does the same for most browsers and some apps. Both are often needed for work or school, and both can be the reason when nothing opens.",
+      "normal": "A VPN takes a detour, so it usually adds response time. A proxy that was meant for one network often fails in another.",
+      "options": ["End the VPN for a moment and test again, if you are allowed to.", "If a proxy is set and nobody knows why, ask first on a PC from work or school. At home, look which app set it.", "“Automatically detect settings” is how Windows is delivered. It can stay on."],
+      "technical": "SystemLens reads the proxy that is set for your account and opens the test page both through it and directly. Apps can have a proxy of their own, which it does not see. It recognises a VPN by the kind of network adapter that Windows reports. Some VPN apps use an adapter that looks like an ordinary one.",
+      "sources": [{ "title": "WinHttpGetIEProxyConfigForCurrentUser function", "url": "https://learn.microsoft.com/windows/win32/api/winhttp/nf-winhttp-winhttpgetieproxyconfigforcurrentuser" }],
+      "related": ["connection-path", "name-lookup"]
+    },
+    {
+      "id": "drivers",
+      "title": "Drivers",
+      "summary": "A driver tells Windows how to use one kind of hardware. Most come with Windows or through Windows Update. Some come from the maker of the device.",
+      "normal": "An old date is no problem. Drivers that come with Windows carry a date from 2006 on purpose, so that a driver from the maker always counts as newer. Hardware that works needs no newer driver. Reasons for one are a fault, a security fix, or a new game that asks for it.",
+      "options": ["Look in Windows Settings under Windows Update, Advanced options, Optional updates. Windows offers drivers there that it tested for your device.", "For graphics, or for a laptop, look at the support page of the maker of the card or PC. Type the address yourself.", "Skip programs and websites that find or update drivers for you. They often bring the wrong driver, and sometimes unwanted software.", "If trouble started with a new driver, the properties of the device in Device Manager can go back to the previous one."],
+      "technical": "SystemLens reads devices, drivers and problem codes from the configuration manager, the part of Windows behind Device Manager. It lists what is connected now. Installing, removing or going back to a driver needs administrator rights and can leave a PC without a picture or a network, so SystemLens does not do it.",
+      "sources": [{ "title": "Error codes in Device Manager in Windows", "url": "https://support.microsoft.com/windows/hardware/drivers/error-codes-in-device-manager-in-windows" }, { "title": "Why are all Windows drivers dated June 21, 2006?", "url": "https://devblogs.microsoft.com/oldnewthing/20170208-00/?p=95395" }],
+      "related": ["system-files", "what-changed"]
+    },
+    {
+      "id": "system-files",
+      "title": "Windows’ system files",
+      "summary": "Windows can compare its own files with the originals and replace damaged ones. That helps when parts of Windows fail for no visible reason. It does not make a healthy PC faster.",
+      "normal": "Damaged system files are rare. An app that crashes is more often at fault itself. The check needs no regular schedule.",
+      "options": ["Install waiting updates and restart first. That alone often helps.", "Run the check when parts of Windows itself fail, such as Settings, the Start menu or updates.", "If the repair fails, Windows can be installed again through Windows Update. Apps, files and settings stay."],
+      "technical": "Two tools of Windows do this work. DISM repairs the store of originals and normally downloads replacements from Windows Update. After that, System File Checker compares the protected files with that store and replaces those that differ. Both need administrator rights. SystemLens does not ask for them, so it explains the steps and starts neither.",
+      "sources": [{ "title": "Use the System File Checker tool", "url": "https://support.microsoft.com/windows/experience/backup-recovery/use-the-system-file-checker-tool-to-repair-missing-or-corrupted-system-files" }, { "title": "Repair a Windows image", "url": "https://learn.microsoft.com/windows-hardware/manufacture/desktop/repair-a-windows-image" }, { "title": "Reinstall the current version of Windows", "url": "https://support.microsoft.com/windows/deployment/install-upgrade/fix-issues-by-reinstalling-the-current-version-of-windows" }],
+      "related": ["restart", "drivers", "app-crash"]
     }
   ]
 }

@@ -7,10 +7,14 @@
 // "--settings" reads the Windows settings of this account and prints how many can be changed, without names or values. It changes nothing.
 // "--profiles" reads how each profile would find this account and prints counts only. It never switches one on.
 // "--changes" reads what Windows recorded about changes and problems, and prints counts only, without names or dates.
+// "--connection" reads how this PC is connected and prints counts and yes or no, without names or addresses. It tests nothing and sends nothing.
+// "--devices" reads the connected devices and their drivers, and prints counts only.
 // "--frames" listens to presented frames for ten seconds, then records the app in front for twenty, and prints counts and costs, without names.
 using System.Diagnostics;
 using SystemLens.Core.Apps;
 using SystemLens.Core.Changes;
+using SystemLens.Core.Connection;
+using SystemLens.Core.Devices;
 using SystemLens.Core.Gaming;
 using SystemLens.Core.History;
 using SystemLens.Core.Profiles;
@@ -18,6 +22,7 @@ using SystemLens.Core.Repositories;
 using SystemLens.Core.Settings;
 using SystemLens.Core.Storage;
 using SystemLens.Windows.Apps;
+using SystemLens.Windows.Connection;
 using SystemLens.Windows.Gaming;
 using SystemLens.Windows.Machine;
 using SystemLens.Windows.Settings;
@@ -95,6 +100,46 @@ if (args is ["--profiles"])
 
     WindowsSetting[] used = [.. ProfileCatalog.Load().Profiles.SelectMany(p => p.Items).Select(i => catalog.Find(i.Setting)!).Distinct()];
     Console.WriteLine($"all: {total} settings, {used.Length} different ones, {used.Sum(s => windows.MissingKeys(s).Count)} registry keys do not exist yet");
+    return;
+}
+
+if (args is ["--connection"])
+{
+    for (int run = 1; run <= 2; run++)
+    {
+        var probe = new ConnectionProbe();
+        long start = Stopwatch.GetTimestamp();
+        ConnectionFacts facts = probe.Read();
+        double read = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        string kinds = string.Join(", ", (facts.Links ?? []).GroupBy(l => l.Kind).Select(g => $"{g.Count()} {g.Key} ({g.Count(l => l.IsUp)} up)"));
+        Console.WriteLine($"connection {run}: {facts.Links?.Count ?? -1} adapters: {kinds}. In use: {facts.Way?.Kind.ToString() ?? "none"}, near the PC {facts.Near?.Kind.ToString() ?? "none"}, families {string.Join("+", facts.Families)}, {read:N0} ms");
+        Console.WriteLine($"  router {(facts.Router is null ? "none" : "known")}, in the network: {(facts.Router is { } router ? probe.IsInNetwork(router, facts.Near!.Id)?.ToString() ?? "not sure" : "-")}, {facts.Way?.NameServers.Count ?? 0} name servers, signal {(facts.Near?.SignalBars is null ? "none" : "read")}, speed {(facts.Near?.BitsPerSecond is null ? "none" : "read")}, counters {(facts.Way is { } way && probe.ReadTraffic(way.Id) is { Received: > 0 } ? "read" : "none")}");
+        Console.WriteLine($"  Windows says {facts.Windows}, proxy {facts.Proxy?.Kind.ToString() ?? "not readable"}, verdict before a test {ConnectionReport.Of(facts, null).Verdict}, {ConnectionReport.Of(facts, null).AlsoSeen.Count} remarks, {ConnectionCheck.Contacts(facts).Count} places in the list");
+    }
+
+    return;
+}
+
+if (args is ["--devices"])
+{
+    for (int run = 1; run <= 2; run++)
+    {
+        long start = Stopwatch.GetTimestamp();
+        IReadOnlyList<DeviceInfo>? devices = DeviceReader.Read();
+        double read = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        if (devices is null)
+        {
+            Console.WriteLine("devices: Windows did not give the list");
+            return;
+        }
+
+        DeviceReport report = DeviceReport.Of(devices);
+        Console.WriteLine($"devices {run}: {devices.Count} connected in {report.All.Count} rows, {devices.Count(d => !d.IsWindowsDriver)} with a driver from a maker, {devices.Count(d => d.IsSoftware)} made by software, {read:N0} ms");
+        Console.WriteLine($"  {report.Problems.Count} with a problem, {report.Quiet.Count} turned off or waiting, codes: {string.Join(", ", devices.Where(d => d.Problem != 0).GroupBy(d => d.Problem).Select(g => $"{g.Key?.ToString() ?? "unknown"} x{g.Count()}"))}");
+        Console.WriteLine($"  missing: version {devices.Count(d => d.DriverVersion is null)}, date {devices.Count(d => d.DriverDate is null)}, driver maker {devices.Count(d => d.DriverMaker is null)}, class {devices.Count(d => d.Class is null)}, date before 2007 {devices.Count(d => d.DriverDate?.Year < 2007)}, no name {devices.Count(d => d.Name == "A device without a name")}");
+        Console.WriteLine($"  years of drivers from makers: {string.Join(", ", devices.Where(d => !d.IsWindowsDriver && d.DriverDate is not null).GroupBy(d => d.DriverDate!.Value.Year).OrderBy(g => g.Key).Select(g => $"{g.Key} x{g.Count()}"))}");
+    }
+
     return;
 }
 

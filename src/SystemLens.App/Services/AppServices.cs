@@ -4,6 +4,8 @@ using Microsoft.Win32;
 using SystemLens.Core.Actions;
 using SystemLens.Core.Apps;
 using SystemLens.Core.Changes;
+using SystemLens.Core.Connection;
+using SystemLens.Core.Devices;
 using SystemLens.Core.Diagnostics;
 using SystemLens.Core.Gaming;
 using SystemLens.Core.History;
@@ -16,6 +18,7 @@ using SystemLens.Core.Storage;
 using SystemLens.Core.Telemetry;
 using SystemLens.Windows.Actions;
 using SystemLens.Windows.Apps;
+using SystemLens.Windows.Connection;
 using SystemLens.Windows.Gaming;
 using SystemLens.Windows.Machine;
 using SystemLens.Windows.Settings;
@@ -34,6 +37,9 @@ public interface IMachineData
     IReadOnlyList<InstalledApp> ReadApps();
     bool IsRestartPending();
 
+    /// <summary>Null when Windows does not give the list.</summary>
+    IReadOnlyList<DeviceInfo>? ReadDevices();
+
     /// <summary>What Windows recorded about changes and problems. A part that cannot be read says so itself.</summary>
     WindowsRecords ReadChanges();
 }
@@ -46,6 +52,7 @@ internal sealed class WindowsMachineData(IStartupApprovals approvals) : IMachine
     public IReadOnlyList<StartupEntry> ReadStartup() => StartupReader.Read(approvals);
     public IReadOnlyList<InstalledApp> ReadApps() => InstalledAppsReader.Read();
     public bool IsRestartPending() => MachineProfileReader.IsRestartPending();
+    public IReadOnlyList<DeviceInfo>? ReadDevices() => DeviceReader.Read();
     public WindowsRecords ReadChanges() => ChangeReader.Read(TimelineBuilder.Period);
 }
 
@@ -87,6 +94,7 @@ public sealed class AppServices : IDisposable
     public required IWindowsSettings WindowsSettings { get; init; }
     public required IListPlaces ListPlaces { get; init; }
     public required IGameRecorder GameRecorder { get; init; }
+    public required IConnectionProbe Connection { get; init; }
     public required IReadOnlyDictionary<string, string> KnownFolders { get; init; }
     public required HistoryStore History { get; init; }
     public required ActionExecutor Executor { get; init; }
@@ -121,6 +129,7 @@ public sealed class AppServices : IDisposable
         WindowsSettings = WindowsSettings,
         ListPlaces = places,
         GameRecorder = GameRecorder,
+        Connection = Connection,
         KnownFolders = KnownFolders,
         History = History,
         Executor = Executor,
@@ -155,6 +164,7 @@ public sealed class AppServices : IDisposable
             WindowsSettings = settings,
             ListPlaces = new ListDialogs(),
             GameRecorder = new GameRecorder(),
+            Connection = new ConnectionProbe(),
             KnownFolders = Windows.Storage.KnownFolders.ForCatalog(),
             History = history,
             Executor = new ActionExecutor(handlers, history),

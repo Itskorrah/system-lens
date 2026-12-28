@@ -16,7 +16,7 @@ What each word means:
 | Activity for the last 24 hours | Verified | Only covers time when SystemLens was open. |
 | Temperatures | Unsupported | Needs a kernel driver or administrator rights on most PCs. |
 | Hardware and Windows details | Partly verified | Battery, hard disk and Arm paths have not run on such hardware. |
-| Findings | Verified | 11 rules, each tested for reporting and for staying quiet. |
+| Findings | Verified | 12 rules, each tested for reporting and for staying quiet. |
 | Storage scan, map and largest files | Verified | Tested with hard links, junctions, denied folders, long paths and online-only files. |
 | Developer folders and virtual disks | Partly verified | Node, .NET, Rust, Maven, Gradle and Python projects, plus Docker and WSL disks. Recognised by project files, tested with made-up folders and counted on one real PC. Moving uses the Recycle Bin step below. Virtual disks are shown only. |
 | Git repositories with work that is only here | Partly verified | Compared with real Git on made-up repositories, including random and hostile ones, and on the repositories of one real PC, read-only: of 34, 31 gave the same answers as Git, 3 were not compared and none differed. Reftable, split index and sparse index are shown as unknown. Bare repositories are not listed. |
@@ -53,8 +53,12 @@ What each word means:
 | Profiles: what they gain | Partly verified | They promise little, and gaming leads to a measurement. The battery profile has not been tried on a battery. The switch for Game Mode in Windows Settings has not been seen to follow the stored value. |
 | Profiles that switch by themselves | Not planned yet | It would work only while SystemLens is open. See [ADR 11](adr/0011-profiles-are-reviewed-setting-changes.md). |
 | Free space over time | Verified | One reading for each day the app is opened. |
-| Explanations | Verified | 46 topics, checked for sources and valid links between topics. |
+| Explanations | Verified | 52 topics, checked for sources and valid links between topics. |
 | Light and dark themes, scaling, keyboard | Partly verified | Contrast, names and table keys are tested. A screen reader has not been tried. |
-| Networking and maintenance | Planned | See the [roadmap](ROADMAP.md). |
+| Connection: how this PC is connected | Partly verified | Read on one real PC, read-only, and compared with Windows. Wi-Fi signal, mobile networks and real VPN apps have not been checked on real hardware. |
+| Connection: test from this PC to the router, name lookup and the internet | Partly verified | CI runs the real test on temporary machines, which have a cable only. No adapter, several adapters, a VPN, a proxy, IPv6 only, a sign-in page, failing name lookup, a silent router and slow connections are tested with made-up answers and a small local server. **No real Wi-Fi, VPN, proxy, hotel network or fault has been tried yet.** |
+| Drivers: devices with a problem, version and date | Partly verified | Read on one real PC, read-only, and compared with Windows. Devices without a driver or with a fault are tested with made-up ones only. Drivers are never installed or changed. |
+| System files | Partial | Explains the check, what it takes and changes, and copies Microsoft's commands. SystemLens does not run it. See [ADR 13](adr/0013-no-elevated-helper-for-system-files.md). |
+| Services and scheduled tasks | Planned | See the [roadmap](ROADMAP.md). |
 
 Supported systems: 64-bit Windows 11, and Windows 10 version 2004 or later. Development and checks so far used Windows 11. Windows 10 and Arm are untested.

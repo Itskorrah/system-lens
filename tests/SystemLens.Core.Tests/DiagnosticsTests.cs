@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using SystemLens.Core.Devices;
 using SystemLens.Core.Diagnostics;
 using SystemLens.Core.History;
 using SystemLens.Core.Knowledge;
@@ -124,6 +125,7 @@ public class DiagnosticsTests
             Startup = [new StartupEntry("Gone", @"C:\gone.exe", @"C:\gone.exe", null, StartupSource.UserRegistry, null) { TargetExists = false }],
             SystemVolumeHistory = [.. Enumerable.Range(0, 14).Select(d => new VolumeRecord(DateOnly.FromDateTime(Now.DateTime).AddDays(d), @"C:\", 100 * GB, (30 - (2 * d)) * GB))],
             RestartPending = true,
+            Devices = [new DeviceInfo { Name = "Example Card Reader", Problem = 28 }],
         };
 
         IReadOnlyList<Finding> findings = Evaluate(facts);

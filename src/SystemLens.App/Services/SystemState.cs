@@ -1,3 +1,4 @@
+using SystemLens.Core.Devices;
 using SystemLens.Core.Diagnostics;
 using SystemLens.Core.Formatting;
 using SystemLens.Core.History;
@@ -19,6 +20,9 @@ public sealed class SystemState(AppServices services)
     public IReadOnlyList<StabilityEvent>? Stability { get; private set; }
     public IReadOnlyList<StartupEntry> Startup { get; private set; } = [];
     public bool RestartPending { get; private set; }
+
+    /// <summary>The devices that are connected. Null when Windows did not give the list.</summary>
+    public IReadOnlyList<DeviceInfo>? Devices { get; private set; }
     public DateTimeOffset? LoadedAt { get; private set; }
     public ScanResult? LastScan { get; private set; }
 
@@ -52,6 +56,7 @@ public sealed class SystemState(AppServices services)
             Read("The hardware", services.Machine.ReadProfile, p => Profile = p),
             Read("The event log", services.Machine.ReadStability, s => Stability = s),
             Read("Startup apps", services.Machine.ReadStartup, s => Startup = s),
+            Read("The devices", services.Machine.ReadDevices, d => Devices = d),
             Read("Whether a restart is waiting", services.Machine.IsRestartPending, r => RestartPending = r));
         if (Profile is { } profile && services.Monitor.IsRecording && !services.IsDemo)
         {
@@ -109,6 +114,7 @@ public sealed class SystemState(AppServices services)
             Startup = Startup,
             SystemVolumeHistory = system is null ? [] : services.History.Volumes(system),
             RestartPending = RestartPending,
+            Devices = Devices,
         };
     }
 

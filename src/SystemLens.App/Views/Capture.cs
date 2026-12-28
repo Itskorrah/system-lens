@@ -227,6 +227,42 @@ internal static class Capture
             view.Tab = ChangesTab.Timeline;
         }
 
+        async Task ShootConnection(string before, string after, double width, double height, double scale)
+        {
+            ConnectionViewModel view = shell.Connection;
+            var network = (Demo.DemoConnection)services.Connection;
+            shell.SelectedPage = view;
+            foreach (Demo.DemoNetwork state in Enum.GetValues<Demo.DemoNetwork>())
+            {
+                network.Network = state;
+                await view.ReloadAsync();
+                await view.TestAsync();
+                await Shoot(before + "connection-" + state.ToString().ToLowerInvariant() + after, width, height, scale);
+            }
+
+            network.Network = Demo.DemoNetwork.WeakWiFi;
+            await view.ReloadAsync();
+            network.Wait = TimeSpan.FromMinutes(1);
+            Task test = view.TestAsync();
+            while (view.Stations.All(s => s.State != "Testing"))
+            {
+                await Task.Delay(20);
+            }
+
+            await Shoot(before + "connection-testing" + after, width, height, scale);
+            view.Stop();
+            await test;
+            network.Wait = TimeSpan.Zero;
+            MaintenanceViewModel maintenance = shell.Maintenance;
+            shell.SelectedPage = maintenance;
+            maintenance.List = DriverList.All;
+            await Shoot(before + "maintenance-all" + after, width, height, scale);
+            maintenance.List = DriverList.Makers;
+            maintenance.Tab = MaintenanceTab.SystemFiles;
+            await Shoot(before + "maintenance-files" + after, width, height, scale);
+            maintenance.Tab = MaintenanceTab.Drivers;
+        }
+
         async Task ShootGaming(string before, string after, double width, double height, double scale)
         {
             GamingViewModel view = shell.Gaming;
@@ -294,6 +330,7 @@ internal static class Capture
             if (services.IsDemo)
             {
                 await ShootGaming("", suffix, 1280, 820, 1);
+                await ShootConnection("", suffix, 1280, 820, 1);
             }
 
             shell.SelectedPage = storage;
@@ -446,6 +483,7 @@ internal static class Capture
             if (services.IsDemo)
             {
                 await ShootGaming(label + "-", "", width, height, scale);
+                await ShootConnection(label + "-", "", width, height, scale);
                 shell.SelectedPage = storage;
                 storage.Tab = StorageTab.Developer;
                 storage.DeveloperSelection = [.. storage.DeveloperRows.Take(1)];

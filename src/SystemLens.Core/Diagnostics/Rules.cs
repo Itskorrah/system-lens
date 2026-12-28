@@ -1,4 +1,5 @@
 using System.Globalization;
+using SystemLens.Core.Devices;
 using SystemLens.Core.Formatting;
 using SystemLens.Core.History;
 using SystemLens.Core.Machine;
@@ -391,6 +392,42 @@ public sealed class BatteryWearRule : IDiagnosticRule
             Limits = "The battery reports its own numbers, which can drift.",
             HowToCheck = "Run \"powercfg /batteryreport\" in a terminal to see the trend Windows has recorded.",
             TopicId = "battery",
+        };
+    }
+}
+
+/// <summary>Devices that Windows itself marks. The age of a driver is no reason, because an old one can be the right one.</summary>
+public sealed class DeviceProblemRule : IDiagnosticRule
+{
+    public string Id => "devices.problem";
+
+    public string? Missing(SystemFacts facts) => facts.Devices is null ? "devices" : null;
+
+    public IEnumerable<Finding> Evaluate(SystemFacts facts)
+    {
+        // A device made by software belongs to an app. A fault there says nothing about the PC.
+        DeviceRow[] rows = [.. DeviceReport.Of([.. (facts.Devices ?? []).Where(d => !d.IsSoftware)]).Problems];
+        if (rows.Length == 0)
+        {
+            yield break;
+        }
+
+        bool onlyDrivers = rows.All(r => r.Problem.State == DeviceState.NoDriver);
+        int count = rows.Sum(r => r.Count);
+        yield return new Finding
+        {
+            RuleId = Id,
+            Level = FindingLevel.Opportunity,
+            Confidence = Confidence.Measured,
+            Title = onlyDrivers ? Format.Plural(count, "device has no driver", "devices have no driver") : Format.Plural(count, "device reports a problem", "devices report a problem"),
+            Meaning = onlyDrivers
+                ? "Windows found the hardware but does not know how to use it. If nothing is missing for you, it can stay like this."
+                : "Windows found the hardware but cannot use it, or not completely.",
+            Evidence = [.. rows.Take(5).Select(r => $"{r.Device.Name}: {r.Problem.Title}, code {r.Device.Problem}")],
+            Limits = "Windows names the kind of problem and not its cause. A device that was just plugged in can show up here for a moment.",
+            HowToCheck = "Right-click the Start button, choose Device Manager, and look for a yellow sign.",
+            TopicId = "drivers",
+            Actions = [new FindingAction("See the state of your devices", "maintenance")],
         };
     }
 }

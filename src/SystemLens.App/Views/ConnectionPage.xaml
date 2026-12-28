@@ -1,0 +1,123 @@
+<UserControl x:Class="SystemLens.App.Views.ConnectionPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <UserControl.Resources>
+    <Style x:Key="Mark" TargetType="Border">
+      <Setter Property="Width" Value="26" />
+      <Setter Property="Height" Value="26" />
+      <Setter Property="CornerRadius" Value="13" />
+      <Setter Property="BorderThickness" Value="1.5" />
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource ControlLine}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding State}" Value="Works"><Setter Property="Background" Value="{DynamicResource Accent}" /><Setter Property="BorderBrush" Value="{DynamicResource Accent}" /></DataTrigger>
+        <DataTrigger Binding="{Binding State}" Value="Testing"><Setter Property="BorderBrush" Value="{DynamicResource Accent}" /></DataTrigger>
+        <DataTrigger Binding="{Binding State}" Value="Slow"><Setter Property="BorderBrush" Value="{DynamicResource Opportunity}" /></DataTrigger>
+        <DataTrigger Binding="{Binding State}" Value="Stops"><Setter Property="Background" Value="{DynamicResource Attention}" /><Setter Property="BorderBrush" Value="{DynamicResource Attention}" /></DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="Sign" TargetType="TextBlock" BasedOn="{StaticResource Icon}">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="Text" Value="" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding State}" Value="Works"><Setter Property="Text" Value="&#xE73E;" /><Setter Property="Foreground" Value="{DynamicResource OnAccent}" /></DataTrigger>
+        <DataTrigger Binding="{Binding State}" Value="Testing"><Setter Property="Text" Value="&#xE712;" /><Setter Property="Foreground" Value="{DynamicResource Accent}" /></DataTrigger>
+        <DataTrigger Binding="{Binding State}" Value="Slow"><Setter Property="Text" Value="&#xE823;" /><Setter Property="Foreground" Value="{DynamicResource Opportunity}" /></DataTrigger>
+        <DataTrigger Binding="{Binding State}" Value="Stops"><Setter Property="Text" Value="&#xE711;" /><Setter Property="Foreground" Value="{DynamicResource Surface}" /></DataTrigger>
+        <DataTrigger Binding="{Binding State}" Value="Unclear"><Setter Property="Text" Value="&#xE9CE;" /></DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="Word" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource InkMuted}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding State}" Value="Slow"><Setter Property="Foreground" Value="{DynamicResource Opportunity}" /></DataTrigger>
+        <DataTrigger Binding="{Binding State}" Value="Stops"><Setter Property="Foreground" Value="{DynamicResource Attention}" /></DataTrigger>
+      </Style.Triggers>
+    </Style>
+  </UserControl.Resources>
+  <Grid Margin="28,24,24,0">
+    <Grid.ColumnDefinitions><ColumnDefinition MaxWidth="1040" /></Grid.ColumnDefinitions>
+    <DockPanel>
+      <DockPanel DockPanel.Dock="Top">
+        <Button DockPanel.Dock="Right" Content="How does it get there?" Style="{StaticResource Term}" CommandParameter="connection-path" Margin="16,0,0,0" VerticalAlignment="Top" />
+        <StackPanel>
+          <TextBlock Text="Connection" Style="{StaticResource PageTitle}" />
+          <TextBlock Text="Finds out where a slow or broken connection gets stuck between this PC and the internet." Style="{StaticResource Muted}" Margin="0,4,0,0" />
+        </StackPanel>
+      </DockPanel>
+
+      <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,10" Visibility="{Binding CanTest, Converter={StaticResource Visible}}">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="Stop" Command="{Binding StopCommand}" MinWidth="88" Margin="16,0,0,0" VerticalAlignment="Center" Visibility="{Binding IsTesting, Converter={StaticResource Visible}}" AutomationProperties.Name="Stop the test" />
+          <Button DockPanel.Dock="Right" Content="{Binding TestLabel}" Style="{StaticResource PrimaryButton}" Command="{Binding TestCommand}" Margin="16,0,0,0" VerticalAlignment="Center" Visibility="{Binding IsIdle, Converter={StaticResource Visible}}" />
+          <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="The test contacts your router, your name server, Microsoft’s test page and your proxy, if you use one. Only if a step fails, it also contacts a public server of Cloudflare. The page lists what each of them gets to see." />
+        </DockPanel>
+      </Border>
+      <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,10" Visibility="{Binding CannotTest, Converter={StaticResource Visible}}">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="Look again" Command="{Binding ReloadCommand}" MinWidth="88" Margin="16,0,0,0" VerticalAlignment="Center" />
+          <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="There is nothing to test yet, because this PC has no way out of its own network." />
+        </DockPanel>
+      </Border>
+
+      <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel Margin="0,16,12,20">
+          <TextBlock Text="{Binding Heading}" Style="{StaticResource SectionTitle}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+          <TextBlock Text="{Binding Meaning}" TextWrapping="Wrap" LineHeight="20" MaxWidth="820" HorizontalAlignment="Left" Margin="0,4,0,0" Visibility="{Binding Meaning, Converter={StaticResource NotEmpty}}" />
+          <TextBlock Text="{Binding Note}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,6,0,0" Visibility="{Binding Note, Converter={StaticResource NotEmpty}}" AutomationProperties.LiveSetting="Polite" />
+
+          <ItemsControl ItemsSource="{Binding Stations}" Focusable="False" Margin="0,18,0,0" AutomationProperties.Name="The way to the internet">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <StackPanel AutomationProperties.Name="{Binding FullName}">
+                  <DockPanel Height="26">
+                    <Border DockPanel.Dock="Left" Style="{StaticResource Mark}"><TextBlock Style="{StaticResource Sign}" /></Border>
+                    <Rectangle Height="1.5" Fill="{DynamicResource ControlLine}" Margin="6,0" VerticalAlignment="Center" Visibility="{Binding IsLast, Converter={StaticResource Hidden}}" />
+                  </DockPanel>
+                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,8,0" />
+                  <TextBlock Text="{Binding Word}" Style="{StaticResource Word}" Margin="0,1,8,0" />
+                  <TextBlock Text="{Binding Detail}" Style="{StaticResource Muted}" Margin="0,1,12,0" Visibility="{Binding Detail, Converter={StaticResource NotEmpty}}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <StackPanel MaxWidth="900" HorizontalAlignment="Left" Margin="0,14,0,0" Visibility="{Binding IsIdle, Converter={StaticResource Visible}}">
+            <ItemsControl ItemsSource="{Binding Actions}" Focusable="False" Margin="0,4,0,2" Visibility="{Binding Actions, Converter={StaticResource NotEmpty}}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate><Button Content="{Binding Label}" Command="{Binding DataContext.GoCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Margin="0,0,8,6" /></DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ItemsControl ItemsSource="{Binding Detail}" ItemTemplate="{StaticResource LabelledPart}" Focusable="False" />
+          </StackPanel>
+
+          <StackPanel Margin="0,20,0,0" Visibility="{Binding Contacts, Converter={StaticResource NotEmpty}}">
+            <DockPanel Margin="0,0,0,4">
+              <TextBlock DockPanel.Dock="Right" Text="and what it gets to see" Style="{StaticResource Small}" VerticalAlignment="Bottom" />
+              <TextBlock Text="Who the test contacts" Style="{StaticResource SectionTitle}" FontSize="13" />
+            </DockPanel>
+            <ItemsControl ItemsSource="{Binding Contacts}" Focusable="False" AutomationProperties.Name="Who the test contacts">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,9">
+                    <Grid>
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="62*" /><ColumnDefinition Width="38*" /></Grid.ColumnDefinitions>
+                      <StackPanel Margin="0,0,24,0">
+                        <TextBlock Text="{Binding Who}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding What}" Style="{StaticResource Muted}" Margin="0,2,0,0" />
+                      </StackPanel>
+                      <TextBlock Grid.Column="1" Text="{Binding Sees}" TextWrapping="Wrap" LineHeight="19" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0" Text="Nothing is sent before you press the button. Results stay in memory and are gone when you close SystemLens." />
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </Grid>
+</UserControl>

@@ -52,6 +52,8 @@ public sealed partial class ShellViewModel : ObservableObject
         WindowsSettings = new WindowsSettingsViewModel(services, this);
         Gaming = new GamingViewModel(services, State, Changes, this);
         Profiles = new ProfilesViewModel(services, ProfileOn, this);
+        Connection = new ConnectionViewModel(services, this);
+        Maintenance = new MaintenanceViewModel(State, this);
         ProfileOn.Changed += (_, _) =>
         {
             OnPropertyChanged(nameof(ProfileMarker));
@@ -70,7 +72,9 @@ public sealed partial class ShellViewModel : ObservableObject
             new HistoryViewModel(services, State, this),
             new ChangesViewModel(Changes, this),
             Gaming,
-            Profiles, // Last, so that the keys of the other pages stay as they are.
+            Profiles,
+            Connection, // New pages come last, so that the keys of the others stay as they are.
+            Maintenance,
         ];
         Settings = new SettingsViewModel(services, this);
         Search = new SearchViewModel(this, services.Knowledge, services.Settings);
@@ -85,6 +89,8 @@ public sealed partial class ShellViewModel : ObservableObject
     public GamingViewModel Gaming { get; }
     public ProfileState ProfileOn { get; }
     public ProfilesViewModel Profiles { get; }
+    public ConnectionViewModel Connection { get; }
+    public MaintenanceViewModel Maintenance { get; }
 
     /// <summary>Says beside every page that a profile is on. Null when none is.</summary>
     public string? ProfileMarker => ProfileOn.Active is not { } active ? null : active.IsPartlyEnded ? active.Name + " is partly on" : active.Name + " is on";
@@ -309,11 +315,21 @@ public sealed partial class SearchViewModel : ObservableObject
             Add(tab.Name + " profile", "Profiles", shell.Profiles.Icon, "mode " + tab.Profile.What, () => shell.Profiles.Open(tab.Profile.Id));
         }
 
+        void MaintenanceView(MaintenanceTab tab, string title, string keywords) => Add(title, "Maintenance", shell.Maintenance.Icon, keywords, () =>
+        {
+            shell.SelectedPage = shell.Maintenance;
+            shell.Maintenance.Tab = tab;
+        });
+        MaintenanceView(MaintenanceTab.Drivers, "Drivers and devices", "driver version date device manager hardware missing yellow sign code");
+        MaintenanceView(MaintenanceTab.SystemFiles, "Check Windows’ system files", "sfc dism scannow repair corrupt damaged broken fix reinstall reset");
         AppsView(AppsTab.Lists, "App lists", "save export import restore move new pc setup reinstall backup apps winget");
 
         foreach ((string title, string uri, string keywords) in new[]
         {
             ("Windows Update", "ms-settings:windowsupdate", "patch restart"),
+            ("Optional updates and drivers", "ms-settings:windowsupdate-optionalupdates", "driver"),
+            ("Network settings", "ms-settings:network-status", "internet wifi wi-fi ethernet dns ip address"),
+            ("Recovery", "ms-settings:recovery", "reset reinstall repair windows"),
             ("Display settings", "ms-settings:display", "screen resolution scale monitor"),
             ("Refresh rate", "ms-settings:display-advanced", "hz screen monitor"),
             ("Power and battery", "ms-settings:powersleep", "sleep energy"),
@@ -394,6 +410,8 @@ public sealed partial class SearchViewModel : ObservableObject
         "machine" => "hardware specs system information",
         "history" => "changes undo crashes free space",
         "gaming" => "game games fps frame rate frames stutter lag bottleneck benchmark compare performance record",
+        "connection" => "internet network wifi wi-fi router dns name lookup ping latency slow offline lag vpn proxy test cable ethernet",
+        "maintenance" => "drivers devices hardware system files",
         "changes" => "timeline before slow slowdown crash since when update driver installed recently happened problem",
         _ => "theme dark light privacy data",
     };
