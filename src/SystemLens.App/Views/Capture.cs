@@ -139,6 +139,71 @@ internal static class Capture
             view.Group = SettingGroup.Taskbar;
         }
 
+        async Task ShootProfiles(string before, string after, double width, double height, double scale)
+        {
+            ProfilesViewModel view = shell.Profiles;
+            var windows = (Demo.DemoSettings)services.WindowsSettings;
+            async Task Choose(string id)
+            {
+                view.Open(id);
+                await shell.ProfileOn.RefreshAsync();
+                await view.ReloadAsync();
+            }
+
+            async Task Confirm()
+            {
+                await shell.Dialog!.ConfirmAsync();
+            }
+
+            foreach (ProfileTab tab in view.Tabs)
+            {
+                await Choose(tab.Profile.Id);
+                await Shoot(before + "profiles-" + tab.Profile.Id + after, width, height, scale);
+            }
+
+            await Choose("work");
+            await view.ReviewAsync();
+            await Shoot(before + "profiles-review" + after, width, height, scale);
+            await Confirm();
+            await Shoot(before + "profiles-done" + after, width, height, scale);
+            shell.Dialog!.Cancel();
+            await Choose("work");
+            await Shoot(before + "profiles-on" + after, width, height, scale);
+            windows.Write(services.Settings.Find("taskbar-labels")!, 2);
+            await Choose("work");
+            await Shoot(before + "profiles-newer" + after, width, height, scale);
+            await Choose("battery");
+            await Shoot(before + "profiles-other" + after, width, height, scale);
+            await view.ReviewAsync();
+            await Shoot(before + "profiles-switch" + after, width, height, scale);
+            await Confirm();
+            await Shoot(before + "profiles-switched" + after, width, height, scale);
+            shell.Dialog!.Cancel();
+            await Choose("battery");
+            await view.EndAsync();
+            await Confirm();
+            shell.Dialog!.Cancel();
+            await Choose("work");
+            await view.ReviewAsync();
+            await Confirm();
+            shell.Dialog!.Cancel();
+            windows.Policies.Add("NoFolderOptions");
+            await Choose("work");
+            await view.EndAsync();
+            await Shoot(before + "profiles-end" + after, width, height, scale);
+            await Confirm();
+            await Shoot(before + "profiles-ended" + after, width, height, scale);
+            shell.Dialog!.Cancel();
+            await Choose("work");
+            await Shoot(before + "profiles-partly" + after, width, height, scale);
+            windows.Policies.Remove("NoFolderOptions");
+            await view.EndAsync();
+            await Confirm();
+            shell.Dialog!.Cancel();
+            windows.Clear(services.Settings.Find("taskbar-labels")!, []);
+            await Choose("gaming");
+        }
+
         async Task ShootChanges(string before, string after, double width, double height, double scale)
         {
             ChangesViewModel view = shell.Pages.OfType<ChangesViewModel>().Single();
@@ -346,6 +411,7 @@ internal static class Capture
                 await Shoot("lists-review" + suffix, 1280, 820);
                 shell.Dialog!.Cancel();
                 await ShootPreinstalled(apps, "", suffix, 1280, 820, 1);
+                await ShootProfiles("", suffix, 1280, 820, 1);
                 await ShootSettings("", suffix, 1280, 820, 1);
                 shell.Explain.Open("windows-settings");
                 await Shoot("settings-explained" + suffix, 1280, 820);
@@ -409,6 +475,7 @@ internal static class Capture
                 await apps.Lists.OpenAsync();
                 apps.Lists.Current = apps.Lists.Rows[4];
                 await ShootPreinstalled(apps, label + "-", "", width, height, scale);
+                await ShootProfiles(label + "-", "", width, height, scale);
                 await ShootSettings(label + "-", "", width, height, scale);
                 apps.Tab = AppsTab.Installed;
                 shell.Settings.AskClear();

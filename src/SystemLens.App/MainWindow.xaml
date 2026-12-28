@@ -32,6 +32,15 @@
           </DockPanel>
         </Button>
         <StackPanel DockPanel.Dock="Bottom">
+          <Button Command="{Binding OpenActiveProfileCommand}" Visibility="{Binding ProfileMarker, Converter={StaticResource NotEmpty}}" HorizontalContentAlignment="Stretch" Padding="10,6" Margin="0,8,0,8" AutomationProperties.Name="{Binding ProfileMarkerName}">
+            <DockPanel>
+              <TextBlock Text="&#xE8AB;" Style="{StaticResource Icon}" Foreground="{DynamicResource Accent}" Margin="0,0,10,0" />
+              <StackPanel>
+                <TextBlock Text="{Binding ProfileMarker}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding ProfileMarkerDetail}" Style="{StaticResource Small}" />
+              </StackPanel>
+            </DockPanel>
+          </Button>
           <Border Visibility="{Binding IsDemo, Converter={StaticResource Visible}}" Background="{DynamicResource AccentSoft}" CornerRadius="4" Padding="10,8" Margin="0,0,0,8">
             <TextBlock TextWrapping="Wrap" FontSize="12" Text="Demo. This PC is made up, and nothing you do here changes your computer." />
           </Border>

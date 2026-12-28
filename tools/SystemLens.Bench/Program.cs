@@ -5,6 +5,7 @@
 // "--repositories [folder]" reads the Git repositories and package caches that a scan finds, and prints counts only.
 // "--preinstalled" reads the packages of this account and prints how many would be offered, without names. It removes nothing.
 // "--settings" reads the Windows settings of this account and prints how many can be changed, without names or values. It changes nothing.
+// "--profiles" reads how each profile would find this account and prints counts only. It never switches one on.
 // "--changes" reads what Windows recorded about changes and problems, and prints counts only, without names or dates.
 // "--frames" listens to presented frames for ten seconds, then records the app in front for twenty, and prints counts and costs, without names.
 using System.Diagnostics;
@@ -12,6 +13,7 @@ using SystemLens.Core.Apps;
 using SystemLens.Core.Changes;
 using SystemLens.Core.Gaming;
 using SystemLens.Core.History;
+using SystemLens.Core.Profiles;
 using SystemLens.Core.Repositories;
 using SystemLens.Core.Settings;
 using SystemLens.Core.Storage;
@@ -73,6 +75,26 @@ if (args is ["--settings"])
         Console.WriteLine($"power times: {new[] { times.PluggedIn, times.OnBattery }.Count(t => t is not null)} read, {new[] { times.DefaultPluggedIn, times.DefaultOnBattery }.Count(t => t is not null)} defaults read, {(times.HasBattery ? 2 : 1)} expected of each");
     }
 
+    return;
+}
+
+if (args is ["--profiles"])
+{
+    var windows = new WindowsSettings();
+    var catalog = SettingsCatalog.Load();
+    int total = 0;
+    foreach (Profile profile in ProfileCatalog.Load().Profiles)
+    {
+        long start = Stopwatch.GetTimestamp();
+        IReadOnlyList<ProfileItemState> items = ProfileItemState.Of(profile, catalog, windows);
+        double read = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        int Count(ProfileItemStatus status) => items.Count(i => i.Status == status);
+        total += items.Count;
+        Console.WriteLine($"{profile.Id}: {profile.Items.Count} settings, {Count(ProfileItemStatus.Offered)} would change, {Count(ProfileItemStatus.AlreadySo)} are so already, {Count(ProfileItemStatus.LeftAlone)} left alone, {items.Count(i => i.State.Stored.Kind == StoredKind.NotSet)} not set, {read:N1} ms");
+    }
+
+    WindowsSetting[] used = [.. ProfileCatalog.Load().Profiles.SelectMany(p => p.Items).Select(i => catalog.Find(i.Setting)!).Distinct()];
+    Console.WriteLine($"all: {total} settings, {used.Length} different ones, {used.Sum(s => windows.MissingKeys(s).Count)} registry keys do not exist yet");
     return;
 }
 

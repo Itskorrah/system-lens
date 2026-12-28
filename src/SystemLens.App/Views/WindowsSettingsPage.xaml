@@ -8,13 +8,14 @@
       </StackPanel>
     </DockPanel>
     <DockPanel DockPanel.Dock="Top" Margin="0,12,0,8">
-      <Button DockPanel.Dock="Right" Content="What does “not set” mean?" Style="{StaticResource Term}" CommandParameter="windows-settings" Margin="12,0,0,0" VerticalAlignment="Center" />
+      <Button DockPanel.Dock="Right" Content="What is “not set”?" Style="{StaticResource Term}" CommandParameter="windows-settings" Margin="12,0,0,0" VerticalAlignment="Center" />
       <StackPanel Orientation="Horizontal">
         <RadioButton Content="Taskbar" Style="{StaticResource ViewTab}" GroupName="SettingGroup" IsChecked="{Binding Group, Converter={StaticResource Matches}, ConverterParameter=Taskbar}" />
         <RadioButton Content="File Explorer" Style="{StaticResource ViewTab}" GroupName="SettingGroup" IsChecked="{Binding Group, Converter={StaticResource Matches}, ConverterParameter=Explorer}" />
         <RadioButton Content="Privacy" Style="{StaticResource ViewTab}" GroupName="SettingGroup" IsChecked="{Binding Group, Converter={StaticResource Matches}, ConverterParameter=Privacy}" />
         <RadioButton Content="Notifications" Style="{StaticResource ViewTab}" GroupName="SettingGroup" IsChecked="{Binding Group, Converter={StaticResource Matches}, ConverterParameter=Notifications}" />
         <RadioButton Content="Power" Style="{StaticResource ViewTab}" GroupName="SettingGroup" IsChecked="{Binding Group, Converter={StaticResource Matches}, ConverterParameter=Power}" />
+        <RadioButton Content="Other" Style="{StaticResource ViewTab}" GroupName="SettingGroup" IsChecked="{Binding Group, Converter={StaticResource Matches}, ConverterParameter=Other}" />
       </StackPanel>
     </DockPanel>
     <TextBlock DockPanel.Dock="Top" Text="{Binding Problem}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,8" Visibility="{Binding Problem, Converter={StaticResource NotEmpty}}" AutomationProperties.LiveSetting="Assertive" />

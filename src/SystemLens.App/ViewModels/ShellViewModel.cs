@@ -46,10 +46,18 @@ public sealed partial class ShellViewModel : ObservableObject
         _services = services;
         State = new SystemState(services);
         Changes = new ChangeState(services, State);
+        ProfileOn = new ProfileState(services, State);
         Explain = new ExplainViewModel(services, State, this);
         Storage = new StorageViewModel(services, State, this);
         WindowsSettings = new WindowsSettingsViewModel(services, this);
         Gaming = new GamingViewModel(services, State, Changes, this);
+        Profiles = new ProfilesViewModel(services, ProfileOn, this);
+        ProfileOn.Changed += (_, _) =>
+        {
+            OnPropertyChanged(nameof(ProfileMarker));
+            OnPropertyChanged(nameof(ProfileMarkerDetail));
+            OnPropertyChanged(nameof(ProfileMarkerName));
+        };
         Pages =
         [
             new OverviewViewModel(services, State, this),
@@ -62,6 +70,7 @@ public sealed partial class ShellViewModel : ObservableObject
             new HistoryViewModel(services, State, this),
             new ChangesViewModel(Changes, this),
             Gaming,
+            Profiles, // Last, so that the keys of the other pages stay as they are.
         ];
         Settings = new SettingsViewModel(services, this);
         Search = new SearchViewModel(this, services.Knowledge, services.Settings);
@@ -74,6 +83,13 @@ public sealed partial class ShellViewModel : ObservableObject
     public StorageViewModel Storage { get; }
     public WindowsSettingsViewModel WindowsSettings { get; }
     public GamingViewModel Gaming { get; }
+    public ProfileState ProfileOn { get; }
+    public ProfilesViewModel Profiles { get; }
+
+    /// <summary>Says beside every page that a profile is on. Null when none is.</summary>
+    public string? ProfileMarker => ProfileOn.Active is not { } active ? null : active.IsPartlyEnded ? active.Name + " is partly on" : active.Name + " is on";
+    public string ProfileMarkerDetail => ProfileOn.Active is { } active ? "since " + When.Short(active.Since) : "";
+    public string ProfileMarkerName => $"{ProfileMarker} {ProfileMarkerDetail}. Open Profiles";
     public IReadOnlyList<PageViewModel> Pages { get; }
     public SettingsViewModel Settings { get; }
     public SearchViewModel Search { get; }
@@ -148,6 +164,15 @@ public sealed partial class ShellViewModel : ObservableObject
         else
         {
             SelectedPage = Pages.FirstOrDefault(p => p.Id == destination) ?? (destination == Settings.Id ? Settings : SelectedPage);
+        }
+    }
+
+    [RelayCommand]
+    public void OpenActiveProfile()
+    {
+        if (ProfileOn.Active is { } active)
+        {
+            Profiles.Open(active.Id);
         }
     }
 
@@ -279,6 +304,11 @@ public sealed partial class SearchViewModel : ObservableObject
         AppsView(AppsTab.Updates, "App updates", "update upgrade newer version winget");
         AppsView(AppsTab.Find, "Get new apps", "install download find software programs winget");
         AppsView(AppsTab.Preinstalled, "Remove preinstalled apps", "debloat bloatware uninstall unwanted built-in store come with windows get back");
+        foreach (ProfileTab tab in shell.Profiles.Tabs)
+        {
+            Add(tab.Name + " profile", "Profiles", shell.Profiles.Icon, "mode " + tab.Profile.What, () => shell.Profiles.Open(tab.Profile.Id));
+        }
+
         AppsView(AppsTab.Lists, "App lists", "save export import restore move new pc setup reinstall backup apps winget");
 
         foreach ((string title, string uri, string keywords) in new[]
@@ -360,6 +390,7 @@ public sealed partial class SearchViewModel : ObservableObject
         "startup" => "boot sign in",
         "apps" => "programs software installed update upgrade install winget version",
         "windows-settings" => "taskbar file explorer privacy notifications power options preferences customise customize tweak",
+        "profiles" => "mode modes gaming work battery quiet focus switch settings together",
         "machine" => "hardware specs system information",
         "history" => "changes undo crashes free space",
         "gaming" => "game games fps frame rate frames stutter lag bottleneck benchmark compare performance record",

@@ -25,6 +25,7 @@
       <DataTemplate DataType="{x:Type vm:HistoryViewModel}"><v:HistoryPage /></DataTemplate>
       <DataTemplate DataType="{x:Type vm:ChangesViewModel}"><v:ChangesPage /></DataTemplate>
       <DataTemplate DataType="{x:Type vm:GamingViewModel}"><v:GamingPage /></DataTemplate>
+      <DataTemplate DataType="{x:Type vm:ProfilesViewModel}"><v:ProfilesPage /></DataTemplate>
       <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><v:SettingsPage /></DataTemplate>
     </ResourceDictionary>
   </Application.Resources>

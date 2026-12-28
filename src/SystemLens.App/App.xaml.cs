@@ -91,6 +91,7 @@ public partial class App : Application
         var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
         timer.Tick += (_, _) => _ = _services.Monitor.InView ? state.RefreshIfOlderAsync(FreshWhileOpen) : Task.CompletedTask;
         timer.Start();
+        _ = _shell.ProfileOn.RefreshAsync(); // First, because reading the rest takes a while.
         await state.RefreshAsync();
     }
 

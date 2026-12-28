@@ -29,7 +29,7 @@ public sealed partial class SessionRow(GameSession session, LimitReport limit) :
 
     public LimitReport Limit { get; } = limit;
     public long Id => Session.Id;
-    public string App => Session.App.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? Session.App[..^4] : Session.App;
+    public string App => ShortName(Session.App);
     public string Name => Session.Name;
     public string StartedAt { get; } = When.Short(session.StartedAt);
     public DateTimeOffset SortedAt => Session.StartedAt;
@@ -55,6 +55,8 @@ public sealed partial class SessionRow(GameSession session, LimitReport limit) :
     public string Label => $"{App}, {(Name.Length > 0 ? Name + ", " : "")}{StartedAt}{(Session.Frames is null ? "" : ", average " + Average)}";
 
     public override string ToString() => Label;
+
+    internal static string ShortName(string app) => app.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? app[..^4] : app;
 
     internal static string Rate(double? rate) => rate is { } r ? r.ToString(r < 100 ? "0.0" : "0", CultureInfo.CurrentCulture) : "Missing";
 
@@ -315,6 +317,15 @@ public sealed partial class GamingViewModel : PageViewModel
         SessionRow[] others = [.. Rows.Where(r => r.Id != current.Id && r.Session.App == current.Session.App)];
         SessionRow? other = others.Where(r => r.SortedAt < current.SortedAt && r.Name != current.Name).MaxBy(r => r.SortedAt) ?? others.MaxBy(r => r.SortedAt);
         (First, Second) = other is null || other.SortedAt < current.SortedAt ? (other, current) : (current, other);
+        Tab = GamingTab.Compare;
+    }
+
+    /// <summary>For the page Profiles, which knows what happened between the two.</summary>
+    public async Task CompareSessions(long first, long second)
+    {
+        await LoadAsync(second);
+        First = Rows.FirstOrDefault(r => r.Id == first);
+        Second = Rows.FirstOrDefault(r => r.Id == second);
         Tab = GamingTab.Compare;
     }
 

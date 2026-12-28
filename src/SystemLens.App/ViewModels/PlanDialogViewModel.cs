@@ -4,12 +4,13 @@ using CommunityToolkit.Mvvm.Input;
 using SystemLens.App.Services;
 using SystemLens.Core.Actions;
 using SystemLens.Core.Formatting;
+using SystemLens.Core.Profiles;
 
 namespace SystemLens.App.ViewModels;
 
 public enum PlanPhase { Review, Running, Done }
 
-public sealed partial class PlanStepViewModel(int index, PlanStep step, string before, string after, bool isUndo = false) : ObservableObject
+public sealed partial class PlanStepViewModel(int index, PlanStep step, string before, string after, bool isUndo = false, string? note = null) : ObservableObject
 {
     public int Index { get; } = index;
     public string Target { get; } = step.Target;
@@ -28,7 +29,7 @@ public sealed partial class PlanStepViewModel(int index, PlanStep step, string b
         StartupStep startup => startup.Command,
         UpdateStep => "From the WinGet catalogue",
         RemoveAppStep remove => isUndo ? "Without the settings and data it had" : "By " + remove.Maker + ". " + remove.Consequence,
-        SettingStep setting => isUndo ? null : setting.Effect,
+        SettingStep setting => isUndo ? note : setting.Effect,
         InstallStep install => $"By {install.Publisher}, from the WinGet catalogue. Licence: {install.License ?? "not stated"}",
         _ => null,
     };
@@ -56,7 +57,13 @@ public sealed partial class PlanStepViewModel(int index, PlanStep step, string b
 
     partial void OnResultChanged(StepResult? value)
     {
-        bool undoFailed = value?.Message.StartsWith(ActionExecutor.UndoFailed, StringComparison.Ordinal) == true;
+        bool leftAlone = value?.Message.StartsWith(ActionExecutor.LeftAlone, StringComparison.Ordinal) == true;
+        bool undoFailed = leftAlone || value?.Message.StartsWith(ActionExecutor.UndoFailed, StringComparison.Ordinal) == true;
+        if (undoFailed && step is SettingStep)
+        {
+            Detail = null; // The outcome says what is the case now.
+        }
+
         Outcome = value is null ? "" : value.Status switch
         {
             StepStatus.Succeeded when !undoFailed => "Done",
@@ -80,6 +87,34 @@ public sealed partial class PlanDialogViewModel : ObservableObject
     private CancellationTokenSource _cancel = new();
     private ActionRun? _finished;
     private bool _undone;
+    private readonly Profile? _profile;
+    private readonly string? _profileName;
+    private ActionRun? _endedBefore;
+
+    /// <summary>The review of a profile. One that is on already ends first, and that is shown as well.</summary>
+    public PlanDialogViewModel(AppServices services, ProposedPlan proposed, string confirmLabel, Profile profile, ActiveProfile? ending, Action<ActionRun?> closed)
+        : this(services, proposed, confirmLabel, closed)
+    {
+        _profile = profile;
+        _profileName = profile.Name;
+        if (ending is not null)
+        {
+            FirstTitle = $"First, {ending.Name} ends";
+            First = [.. ending.Items.Select(i => $"{i.Step.Name}: " + (i.Status == ActiveItemStatus.Changed ? $"stays {i.Now}, because it was changed since" : "back to " + i.Step.Before.Description))];
+        }
+    }
+
+    /// <summary>Ends the profile that is on.</summary>
+    public PlanDialogViewModel(AppServices services, ActiveProfile active, Action<ActionRun?> closed)
+        : this(services, active.Run, closed)
+    {
+        _profileName = active.Name;
+        Title = "End " + active.Name;
+        Why = $"This puts back what {active.Name} changed at {When.Text(active.Since)}. What was changed since then stays as it is.";
+        ConfirmLabel = "End " + active.Name;
+        Steps = [.. active.Items.Select(i => new PlanStepViewModel(i.Index, i.Step, i.Now, i.Afterwards, isUndo: true, ActiveRow.Explain(i)))];
+        Total = Steps.Count;
+    }
 
     public PlanDialogViewModel(AppServices services, ProposedPlan proposed, string confirmLabel, Action<ActionRun?> closed)
     {
@@ -102,7 +137,7 @@ public sealed partial class PlanDialogViewModel : ObservableObject
         _restoring = restoring;
         Plan = restoring.Plan;
         _reviewedFingerprint = "";
-        IReadOnlyList<StepRecord> undoable = [.. restoring.Steps.Where(s => s.Result is { RestoreData: not null, Status: StepStatus.Succeeded or StepStatus.Unverified })];
+        IReadOnlyList<StepRecord> undoable = [.. restoring.Steps.Where(s => s.Result.CanRestore)];
         ConfirmLabel = undoable.Count == 1 ? "Put it back" : $"Put {Format.Count(undoable.Count)} items back";
         Steps = [.. undoable.Select(s => new PlanStepViewModel(s.Index, s.Step, s.Step.ProposedState, s.Step.RestoredState, isUndo: true))];
         Title = "Undo: " + Plan.Title;
@@ -116,13 +151,17 @@ public sealed partial class PlanDialogViewModel : ObservableObject
     public string Why { get; }
     public string ConfirmLabel { get; }
     public IReadOnlyList<string> LeftOut { get; } = [];
+
+    /// <summary>What happens before the changes, or null.</summary>
+    public string? FirstTitle { get; }
+    public IReadOnlyList<string> First { get; } = [];
     public ObservableCollection<PlanStepViewModel> Steps { get; }
     public bool IsRestore => _restoring is not null;
     public bool CanConfirm => Steps.Count > 0;
     public bool ShowsDetails => !IsRestore && CanConfirm;
     public string CancelLabel => CanConfirm ? "Cancel" : "Close";
     private bool RemovesApps => Plan.Steps.Any(s => s is RemoveAppStep);
-    public string StepCount => Format.Plural(Steps.Count, "change", "changes");
+    public string StepCount => IsRestore && _profileName is not null ? Format.Plural(Steps.Count, "setting", "settings") : Format.Plural(Steps.Count, "change", "changes");
     public string Privileges => Plan.UsesInternet
         ? "Uses the internet. " + (Plan.RequiresAdmin ? "Windows may ask you to approve an installer as administrator. SystemLens itself does not get those rights." : "Does not need administrator rights.")
         : Plan.RequiresAdmin ? "Needs administrator rights." : "Does not need administrator rights.";
@@ -153,11 +192,20 @@ public sealed partial class PlanDialogViewModel : ObservableObject
     {
         if (Phase == PlanPhase.Review && CanConfirm)
         {
-            await RunAsync((progress, stop) => _restoring is null
-                ? _services.Executor.RunAsync(Plan.Approve(_reviewedFingerprint), progress, stop)
-                : _services.Executor.RestoreAsync(_restoring, progress, stop));
+            await RunAsync((progress, stop) => _restoring is not null ? RestoreAsync(_restoring, progress, stop)
+                : _profile is not null ? SwitchOnAsync(_profile, progress, stop)
+                : _services.Executor.RunAsync(Plan.Approve(_reviewedFingerprint), progress, stop));
         }
     }
+
+    private async Task<ActionRun> SwitchOnAsync(Profile profile, IProgress<StepRecord> progress, CancellationToken stop)
+    {
+        (_endedBefore, ActionRun started) = await _services.Profiles.SwitchOnAsync(profile, Plan.Approve(_reviewedFingerprint), progress, stop);
+        return started;
+    }
+
+    private Task<ActionRun> RestoreAsync(ActionRun run, IProgress<StepRecord> progress, CancellationToken stop) =>
+        _profileName is null ? _services.Executor.RestoreAsync(run, progress, stop) : _services.Profiles.EndAsync(run, progress, stop);
 
     /// <summary>Works from memory, so it is available even when the record could not be saved.</summary>
     [RelayCommand]
@@ -167,7 +215,7 @@ public sealed partial class PlanDialogViewModel : ObservableObject
         {
             _undone = true;
             Total = Steps.Count(s => s.Result is { RestoreData: not null });
-            await RunAsync((progress, stop) => _services.Executor.RestoreAsync(finished, progress, stop));
+            await RunAsync((progress, stop) => RestoreAsync(finished, progress, stop));
         }
     }
 
@@ -195,7 +243,7 @@ public sealed partial class PlanDialogViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is InvalidOperationException or OperationCanceledException or Microsoft.Data.Sqlite.SqliteException)
         {
-            Summary = (_undone ? "It was not put back. " : "Nothing was changed. ") + ex.Message;
+            Summary = (_undone || IsRestore ? "It was not put back. " : FirstTitle is not null ? "" : "Nothing was changed. ") + ex.Message;
         }
 
         CanUndo = !IsRestore && _finished is { CanRestore: true };
@@ -241,11 +289,22 @@ public sealed partial class PlanDialogViewModel : ObservableObject
         }
     }
 
+    private static int Newer(ActionRun run) => run.Steps.Count(s => s.Result.Message.StartsWith(ActionExecutor.LeftAlone, StringComparison.Ordinal));
+
     private string Summarise(ActionRun run)
     {
+        if ((IsRestore || _undone) && _profileName is not null)
+        {
+            int left = run.Steps.Count(s => s.Result.CanRestore);
+            int newer = Newer(run);
+            return left > 0 ? $"{_profileName} has not ended completely. {Format.Plural(left, "setting is", "settings are")} left." + (_cancel.IsCancellationRequested ? " You stopped it before the end." : " The reason is above.")
+                : newer == 0 ? $"{_profileName} has ended. The settings are back as they were."
+                : $"{_profileName} has ended. {Format.Plural(newer, "setting stays", "settings stay")} as changed since" + (newer == Total ? "." : ", and the rest is back as it was.");
+        }
+
         if (IsRestore || _undone)
         {
-            int restored = Total - run.Steps.Count(s => s.Result is { RestoreData: not null, Status: StepStatus.Succeeded or StepStatus.Unverified });
+            int restored = Total - run.Steps.Count(s => s.Result.CanRestore);
             return restored < Total ? $"{Format.Count(restored)} of {Format.Count(Total)} put back." + (_cancel.IsCancellationRequested ? " You stopped it before the end." : " The reason is above.")
                 : Plan.Steps.All(s => s is SettingStep) ? "The settings are back as they were."
                 : !RemovesApps ? "Everything is back as it was."
@@ -253,8 +312,10 @@ public sealed partial class PlanDialogViewModel : ObservableObject
         }
 
         int done = run.Steps.Count(s => s.Result.Status == StepStatus.Succeeded);
-        return run.Status switch
+        string before = _endedBefore is null ? "" : FirstTitle!["First, ".Length..].Replace(" ends", " has ended", StringComparison.Ordinal) + (Newer(_endedBefore) > 0 ? ", except for what was changed since. " : ". ");
+        return before + run.Status switch
         {
+            RunStatus.Completed when _profileName is not null => $"{_profileName} is on. " + (run.Steps.Count == 1 ? "The setting was changed and checked." : $"All {Format.Count(run.Steps.Count)} settings were changed and checked."),
             RunStatus.Completed => run.Steps.Count == 1 ? "Done and checked." : $"All {Format.Count(run.Steps.Count)} changes were made and checked.",
             RunStatus.Cancelled => $"Stopped. {Format.Count(done)} of {Format.Count(run.Steps.Count)} changes were made before that.",
             RunStatus.Failed => "Nothing was changed. The reason is above.",

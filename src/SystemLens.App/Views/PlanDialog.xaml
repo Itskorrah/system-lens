@@ -30,6 +30,13 @@
           <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}" FontSize="20" />
           <TextBlock Text="{Binding Why}" Style="{StaticResource Muted}" Margin="0,6,0,16" />
 
+          <StackPanel Visibility="{Binding First, Converter={StaticResource NotEmpty}}" Margin="0,0,0,16">
+            <TextBlock Text="{Binding FirstTitle}" Style="{StaticResource SectionTitle}" FontSize="13" />
+            <ItemsControl ItemsSource="{Binding First}" Focusable="False">
+              <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource Muted}" Margin="0,3,0,0" /></DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
           <TextBlock Text="{Binding StepCount}" Style="{StaticResource SectionTitle}" FontSize="13" Margin="0,0,0,4" Visibility="{Binding CanConfirm, Converter={StaticResource Visible}}" />
           <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1" Visibility="{Binding CanConfirm, Converter={StaticResource Visible}}">
             <ListBox ItemsSource="{Binding Steps}" MaxHeight="230" ItemContainerStyle="{StaticResource RowItem}" VirtualizingPanel.VirtualizationMode="Recycling" AutomationProperties.Name="Changes">
