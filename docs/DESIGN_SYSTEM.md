@@ -23,13 +23,15 @@ Colours are brushes in `Theme/Light.xaml` and `Theme/Dark.xaml`. Both files defi
 
 The greys have no tint. Never show a meaning by colour alone.
 
+**Contrast themes of Windows** come before the light or dark choice. `ContrastColors` puts the colours of the theme in place of all of these, and only the file kinds in the storage map keep theirs. There, text has one colour, every edge can be seen, and `SelectedLine`, which is transparent otherwise, draws an outline around what is selected. `Track`, the empty part of a bar, must differ from `Measure`. A new colour has to be added to `ContrastColors` as well, or a test fails.
+
 Tests check all of this in both themes: text contrast of at least 4.5 to 1, or 3 to 1 for captions on highlighted rows, 3 to 1 for marks and edges of fields, greys without a tint, and no green besides `Done`. The seven file kinds and grey were chosen by calculation, so that any two stay apart, also for people who see red and green alike.
 
 ## Type
 
-- **Inter** for everything, in Regular, Medium for large readings, and SemiBold for titles. Use `TextFont`, and `AppFont` in controls that draw their own text.
+- **Segoe UI** for everything, in Regular, and SemiBold for titles and large readings. It is the font of Windows, so it is not bundled. Use `TextFont`, and `AppFont` in controls that draw their own text.
 - **Geist Mono** (`CodeFont`) only for commands and code.
-- Both come with the app, as one file for each weight, because WPF does not handle variable fonts well. Segoe UI steps in for scripts that Inter lacks, and for both if a font cannot be loaded.
+- Geist Mono comes with the app as a plain file, because WPF does not handle variable fonts well. Consolas steps in if it cannot be loaded.
 - Numbers in columns and live readings use tabular figures, so nothing jumps. Columns align right.
 - Sentence case everywhere.
 

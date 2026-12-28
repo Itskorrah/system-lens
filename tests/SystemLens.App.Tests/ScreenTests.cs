@@ -7,6 +7,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using SystemLens.App.Theme;
 using SystemLens.App.ViewModels;
 using SystemLens.Core.Knowledge;
 
@@ -21,7 +22,7 @@ public partial class ScreenTests
         shell.SelectedPage = shell.Storage;
         shell.Storage.Tab = StorageTab.Largest;
         var window = new MainWindow { DataContext = shell, Left = -4000, WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false, ShowInTaskbar = false };
-        ((App)Application.Current).ApplyTheme(ThemeChoice.Light);
+        ((App)Application.Current).ApplyTheme(ThemeChoice.Light, null);
         window.Show();
         try
         {
@@ -180,14 +181,17 @@ public partial class ScreenTests
     [Fact]
     public Task Every_screen_loads_without_binding_errors_and_names_its_controls_in_dark() => LoadEveryScreen(ThemeChoice.Dark);
 
-    private static Task LoadEveryScreen(ThemeChoice theme) => Ui.WithDemo(async (shell, services) =>
+    [Fact]
+    public Task Every_screen_loads_without_binding_errors_and_names_its_controls_in_a_contrast_theme() => LoadEveryScreen(ThemeChoice.Dark, ContrastColors.Known["desert"]);
+
+    private static Task LoadEveryScreen(ThemeChoice theme, ContrastColors? contrast = null) => Ui.WithDemo(async (shell, services) =>
     {
         var errors = new Collector();
         PresentationTraceSources.Refresh();
         PresentationTraceSources.DataBindingSource.Listeners.Add(errors);
         PresentationTraceSources.DataBindingSource.Switch.Level = SourceLevels.Warning;
         var window = new MainWindow { DataContext = shell, Left = -4000, WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false, ShowInTaskbar = false };
-        ((App)Application.Current).ApplyTheme(theme);
+        ((App)Application.Current).ApplyTheme(theme, contrast);
         window.Show();
         var unnamed = new List<string>();
         var faint = new List<string>();
@@ -431,6 +435,7 @@ public partial class ScreenTests
 
         Assert.True(Contrast(Of("OnAccent"), Of("Accent")) >= 4.5);
         Assert.True(Contrast(Of("OnAttention"), Of("Attention")) >= 4.5);
+        Assert.True(Contrast(Of("Measure"), Of("Track")) >= 3);
         Assert.All(new[] { "ControlLine", "Accent", "Measure", "Done" }, mark => Assert.True(Contrast(Of(mark), Of("Surface")) >= 3, mark));
 
         // The neutral colours have no tint, and nothing but the small mark for "Done" is green.
@@ -439,7 +444,7 @@ public partial class ScreenTests
             Color c = Of(grey);
             Assert.True(Math.Abs(c.R - c.G) <= 2 && c.B >= c.G && c.B - c.G <= 9, grey);
         });
-        foreach (string key in colours.Keys.Cast<string>().Where(k => k != "Done"))
+        foreach (string key in colours.Keys.Cast<string>().Where(k => k != "Done" && colours[k] is SolidColorBrush))
         {
             Color c = Of(key);
             Assert.False(c.G > c.R + 10 && c.G > c.B + 10, key + " is green");
@@ -448,8 +453,44 @@ public partial class ScreenTests
         return Task.CompletedTask;
     });
 
+    [Theory]
+    [InlineData("aquatic")]
+    [InlineData("desert")]
+    [InlineData("dusk")]
+    [InlineData("night-sky")]
+    public Task A_contrast_theme_of_Windows_replaces_every_colour_but_the_file_kinds(string name) => Ui.Run(() =>
+    {
+        ContrastColors chosen = ContrastColors.Known[name];
+        var app = (App)Application.Current;
+        app.ApplyTheme(chosen.IsDark ? ThemeChoice.Light : ThemeChoice.Dark, chosen); // It comes before the choice in the settings.
+        try
+        {
+            static Color Of(string key) => ((SolidColorBrush)Application.Current.FindResource(key)).Color;
+            string[] backs = ["Window", "Surface", "Raised", "Note", "Hover", "AccentSoft"];
+            Assert.All(backs, back => Assert.All(new[] { "Ink", "InkMuted", "InkFaint", "Attention", "Opportunity", "Done", "Line", "ButtonLine", "ControlLine", "Measure" }, text => Assert.True(Contrast(Of(text), Of(back)) >= 7, text + " on " + back)));
+            Assert.All(backs, back => Assert.True(Contrast(Of("AccentInk"), Of(back)) >= 4.5, $"AccentInk on {back} is {Contrast(Of("AccentInk"), Of(back)):0.00}"));
+            Assert.True(Contrast(Of("OnAccent"), Of("Accent")) >= 4.5);
+            Assert.True(Contrast(Of("OnAttention"), Of("Attention")) >= 7);
+            Assert.True(Contrast(Of("SelectedLine"), Of("AccentSoft")) >= 3);
+
+            Assert.True(Contrast(Of("Measure"), Of("Track")) >= 3); // A bar shows where it ends.
+
+            // Every colour of SystemLens' own themes is replaced, also one that somebody adds later.
+            Color[] allowed = [chosen.Window, chosen.Text, chosen.Highlight, chosen.OnHighlight, chosen.Link, Of("Hover"), Of("Track")];
+            Assert.All(allowed[^2..], c => Assert.True(c != ((SolidColorBrush)new ResourceDictionary { Source = new Uri("/SystemLens;component/Theme/Dark.xaml", UriKind.Relative) }["Track"]).Color));
+            ResourceDictionary theme = app.Resources.MergedDictionaries[0];
+            Assert.All(theme.Keys.Cast<string>().Where(k => theme[k] is SolidColorBrush && k != "Scrim" && !k.StartsWith("Kind.", StringComparison.Ordinal)), k => Assert.Contains(Of(k), allowed));
+        }
+        finally
+        {
+            app.ApplyTheme(ThemeChoice.Light, null);
+        }
+
+        return Task.CompletedTask;
+    });
+
     [Fact]
-    public Task The_bundled_fonts_are_used_and_keep_digits_in_line() => Ui.Run(() =>
+    public Task The_chosen_fonts_are_used_and_keep_digits_in_line() => Ui.Run(() =>
     {
         static GlyphTypeface Glyphs(string key, FontWeight weight)
         {
@@ -458,14 +499,15 @@ public partial class ScreenTests
             return glyphs;
         }
 
-        Assert.All(new[] { FontWeights.Normal, FontWeights.Medium, FontWeights.SemiBold }, w =>
+        Assert.All(new[] { FontWeights.Normal, FontWeights.SemiBold }, w =>
         {
             GlyphTypeface glyphs = Glyphs("TextFont", w);
-            Assert.Equal(("Inter", w), (glyphs.Win32FamilyNames.Values.First()[..5], glyphs.Weight));
+            Assert.StartsWith("Segoe UI", glyphs.Win32FamilyNames.Values.First());
+            Assert.Equal(w, glyphs.Weight);
         });
         Assert.StartsWith("Geist Mono", Glyphs("CodeFont", FontWeights.Normal).Win32FamilyNames.Values.First());
         Assert.True(Controls.AppFont.Text.TryGetGlyphTypeface(out GlyphTypeface drawn));
-        Assert.StartsWith("Inter", drawn.Win32FamilyNames.Values.First());
+        Assert.StartsWith("Segoe UI", drawn.Win32FamilyNames.Values.First());
 
         static double Width(string style, string text)
         {

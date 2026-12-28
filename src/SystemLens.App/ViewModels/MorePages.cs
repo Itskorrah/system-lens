@@ -257,6 +257,8 @@ public enum HistoryTab { Changes, Problems, Space }
 
 public sealed partial class HistoryViewModel : PageViewModel
 {
+    internal const int PageSize = 100;
+    private int _listed = PageSize;
     private readonly AppServices _services;
     private readonly SystemState _state;
     private readonly ShellViewModel _shell;
@@ -281,6 +283,10 @@ public sealed partial class HistoryViewModel : PageViewModel
 
     [ObservableProperty]
     public partial IReadOnlyList<RunViewModel> Runs { get; private set; } = [];
+
+    /// <summary>True while the history holds changes that are not listed yet.</summary>
+    [ObservableProperty]
+    public partial bool HasOlder { get; private set; }
 
     [ObservableProperty]
     public partial IReadOnlyList<StabilityRow> Problems { get; private set; } = [];
@@ -330,12 +336,25 @@ public sealed partial class HistoryViewModel : PageViewModel
         }
     }
 
-    protected override void OnShown() => Load();
+    [RelayCommand]
+    public void ShowOlder()
+    {
+        _listed += PageSize;
+        Load();
+    }
+
+    protected override void OnShown()
+    {
+        _listed = PageSize;
+        Load();
+    }
 
     private void Load()
     {
         HashSet<Guid> open = [.. Runs.Where(r => r.IsOpen).Select(r => r.Run.Id)];
-        Runs = [.. _services.History.Recent(100).Select(r => new RunViewModel(r) { IsOpen = open.Contains(r.Id) })];
+        IReadOnlyList<ActionRun> found = _services.History.Recent(_listed + 1); // One more shows whether there are older ones.
+        HasOlder = found.Count > _listed;
+        Runs = [.. found.Take(_listed).Select(r => new RunViewModel(r) { IsOpen = open.Contains(r.Id) })];
         foreach (RunViewModel run in Runs)
         {
             _ = run.LookAsync(_services.Executor.Observe);

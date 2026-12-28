@@ -599,6 +599,70 @@ public class FlowTests
     });
 
     [Fact]
+    public Task A_change_older_than_the_first_page_of_the_history_can_be_undone() => Ui.WithDemo(async (shell, services) =>
+    {
+        await shell.Storage.StartScanAsync(@"C:\");
+        shell.Storage.Selection = [(DemoDisk.Profile + @"\Music", true, 1)];
+        await shell.Storage.RecycleSelectionAsync();
+        await shell.Dialog!.ConfirmAsync();
+        shell.Dialog.Cancel();
+        ActionRun oldest = Assert.Single(services.History.Recent(5));
+        for (int i = 1; i <= (2 * HistoryViewModel.PageSize) + 20; i++)
+        {
+            services.History.Begin(new ActionRun
+            {
+                Id = Guid.NewGuid(),
+                Plan = oldest.Plan with { Id = Guid.NewGuid() },
+                StartedAt = oldest.StartedAt.AddMinutes(i),
+                Status = RunStatus.Failed,
+                Steps = [new StepRecord(0, oldest.Plan.Steps[0], new StepResult(StepStatus.Failed, "Failed"))],
+            });
+        }
+
+        HistoryViewModel history = shell.Pages.OfType<HistoryViewModel>().Single();
+        shell.SelectedPage = history;
+        Assert.Equal((HistoryViewModel.PageSize, true), (history.Runs.Count, history.HasOlder));
+        history.ShowOlder();
+        Assert.Equal((2 * HistoryViewModel.PageSize, true), (history.Runs.Count, history.HasOlder));
+        Assert.DoesNotContain(history.Runs, r => r.CanRestore);
+        history.ShowOlder();
+        Assert.Equal(((2 * HistoryViewModel.PageSize) + 21, false), (history.Runs.Count, history.HasOlder));
+        Assert.Equal(history.Runs.Count, history.Runs.Select(r => r.Run.Id).Distinct().Count());
+
+        history.Restore(history.Runs[^1]);
+        await shell.Dialog!.ConfirmAsync();
+        Assert.Equal("Everything is back as it was.", shell.Dialog.Summary);
+        shell.Dialog.Cancel();
+        Assert.Equal("Put back", history.Runs[^1].Status); // Still listed, so the result can be seen.
+
+        shell.SelectedPage = shell.Pages[0];
+        shell.SelectedPage = history;
+        Assert.Equal(HistoryViewModel.PageSize, history.Runs.Count);
+    });
+
+    [Fact]
+    public Task Running_with_another_account_is_said_on_every_page_and_in_every_review() => Ui.WithDemo(async (shell, services) =>
+    {
+        Assert.Null(shell.AccountNotice);
+        shell.SetAccount(new("Admin", "Alex"));
+        Assert.StartsWith("SystemLens runs as Admin, but Alex is signed in to Windows.", shell.AccountNotice);
+        shell.DismissNotice();
+        shell.SelectedPage = shell.Pages[3];
+        Assert.NotNull(shell.AccountNotice);
+
+        await shell.Storage.StartScanAsync(@"C:\");
+        shell.Storage.Selection = [(DemoDisk.Profile + @"\Music", true, 1)];
+        await shell.Storage.RecycleSelectionAsync();
+        Assert.Equal((PlanPhase.Review, "This runs as Admin"), (shell.Dialog!.Phase, shell.Dialog.AccountTitle));
+        Assert.Contains("change for Admin only", shell.Dialog.AccountNote);
+        await shell.Dialog.ConfirmAsync();
+        shell.Dialog.Cancel();
+        shell.Dialog = new PlanDialogViewModel(services, services.History.Recent(1)[0], _ => { });
+        Assert.NotNull(shell.Dialog.AccountTitle);
+        shell.Dialog = null;
+    });
+
+    [Fact]
     public Task An_item_that_can_never_move_says_so_when_it_is_selected() => Ui.WithDemo(async (shell, _) =>
     {
         StorageViewModel storage = shell.Storage;

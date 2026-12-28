@@ -8,13 +8,14 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using SystemLens.App.Services;
 using SystemLens.App.ViewModels;
+using SystemLens.Core.Actions;
 using SystemLens.Core.Settings;
 
 namespace SystemLens.App.Views;
 
 /// <summary>
 /// Draws each screen to a PNG for design review and documentation. Only the --capture argument starts it.
-/// Followed by light, dark, small, large or highdpi it draws only those pictures, so that several copies can share the work.
+/// Followed by light, dark, small, large, highdpi or contrast it draws only those pictures, so that several copies can share the work.
 /// The window is placed off screen, so what is captured never includes anything else on the desktop.
 /// </summary>
 internal static class Capture
@@ -91,6 +92,20 @@ internal static class Capture
             await Shoot(before + "delete-review" + after, width, height, scale);
             shell.Dialog!.Cancel();
             storage.Selection = [];
+        }
+
+        async Task ShootAccount(string before, string after, double width, double height, double scale)
+        {
+            shell.SetAccount(new("Admin", "Alex"));
+            storage.Selection = [(Demo.DemoDisk.Profile + @"\Videos\Edits", true, 63L << 30)];
+            await storage.RecycleSelectionAsync();
+            await Shoot(before + "account-review" + after, width, height, scale);
+            shell.Dialog!.Cancel();
+            storage.Selection = [];
+            shell.SelectedPage = shell.Pages.Single(p => p.Id == "startup");
+            await Shoot(before + "account" + after, width, height, scale);
+            shell.SelectedPage = storage;
+            shell.SetAccount(null);
         }
 
         async Task ShootPreinstalled(AppsViewModel apps, string before, string after, double width, double height, double scale)
@@ -341,7 +356,7 @@ internal static class Capture
         {
             part = theme.ToString().ToLowerInvariant();
             string suffix = theme == ThemeChoice.Light ? "-light" : "-dark";
-            ((App)Application.Current).ApplyTheme(theme);
+            ((App)Application.Current).ApplyTheme(theme, null);
             foreach (PageViewModel page in shell.Pages.Append(shell.Settings))
             {
                 shell.SelectedPage = page;
@@ -437,6 +452,7 @@ internal static class Capture
                 shell.Prompt.Cancel();
                 storage.Tab = StorageTab.Map;
                 await ShootDeletion("", suffix, 1280, 820, 1);
+                await ShootAccount("", suffix, 1280, 820, 1);
                 AppsViewModel apps = shell.Pages.OfType<AppsViewModel>().Single();
                 shell.SelectedPage = apps;
                 apps.Tab = AppsTab.Updates;
@@ -492,7 +508,7 @@ internal static class Capture
             return; // The other sizes are drawn in the light theme, and need what it left behind.
         }
 
-        ((App)Application.Current).ApplyTheme(ThemeChoice.Light);
+        ((App)Application.Current).ApplyTheme(ThemeChoice.Light, null);
         foreach ((string label, double width, double height, double scale) in new[] { ("small", 820.0, 560.0, 1.0), ("large", 1900.0, 1000.0, 1.0), ("highdpi", 1100.0, 720.0, 2.0) })
         {
             part = label;
@@ -527,6 +543,7 @@ internal static class Capture
                 await Shoot(label + "-move-review", width, height, scale);
                 shell.Dialog!.Cancel();
                 await ShootDeletion(label + "-", "", width, height, scale);
+                await ShootAccount(label + "-", "", width, height, scale);
                 storage.Selection = [];
                 AppsViewModel apps = shell.Pages.OfType<AppsViewModel>().Single();
                 shell.SelectedPage = apps;
@@ -549,7 +566,48 @@ internal static class Capture
                 shell.Settings.AskClear();
             }
         }
+
+        part = "contrast";
+        if (!services.IsDemo || (only is not null && only != part))
+        {
+            return;
+        }
+
+        storage.Tab = StorageTab.Map;
+        foreach ((string name, Theme.ContrastColors colours) in Theme.ContrastColors.Known)
+        {
+            ((App)Application.Current).ApplyTheme(ThemeChoice.Light, colours);
+            string before = "contrast-" + name + "-";
+            foreach (string id in new[] { "overview", "activity", "storage", "apps", "changes", "settings" })
+            {
+                shell.SelectedPage = shell.Pages.Append(shell.Settings).Single(p => p.Id == id);
+                await Shoot(before + id, 1280, 820);
+            }
+
+            shell.SelectedPage = storage;
+            await ShootDeletion(before, "", 1280, 820, 1);
+        }
+
+        // More changes than one page of the history lists.
+        ActionPlan plan = services.History.Recent(1)[0].Plan;
+        for (int i = 0; i < 101; i++)
+        {
+            services.History.Begin(new ActionRun { Id = Guid.NewGuid(), Plan = plan, StartedAt = DateTimeOffset.Now.AddHours(-i - 24), Status = RunStatus.Completed, Steps = [new StepRecord(0, plan.Steps[0], new StepResult(StepStatus.Succeeded, "Done"))] });
+        }
+
+        HistoryViewModel past = shell.Pages.OfType<HistoryViewModel>().Single();
+        past.Tab = HistoryTab.Changes;
+        shell.SelectedPage = past;
+        (window.Root.Width, window.Root.Height) = (1280, 820); // Without a size the window grows with the list, and nothing scrolls.
+        await Settle(window);
+        Under<ScrollViewer>(window).First(s => s is { IsVisible: true, ScrollableHeight: > 400 }).ScrollToEnd();
+        await Shoot("contrast-history-older", 1280, 820);
     }
+
+    private static IEnumerable<T> Under<T>(DependencyObject parent)
+        where T : DependencyObject =>
+        Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(parent)).Select(i => VisualTreeHelper.GetChild(parent, i))
+            .SelectMany(c => c is T match ? Under<T>(c).Prepend(match) : Under<T>(c));
 
     private static async Task Settle(Window window)
     {

@@ -2,7 +2,7 @@
 
 For whoever picks this up next. Update it when you stop.
 
-**Version:** 0.1.0-alpha.14, which makes changes, undo, the history and keyboard use safer on the way to 1.0. Nothing is half finished.
+**Version:** 0.1.0-alpha.15, with a new look, permanent deletion where Windows has no Recycle Bin, and the last open points before 1.0 that need no person. Nothing is half finished.
 
 **Waiting for a person:** [Before 1.0](BEFORE_1.0.md) lists what blocks 1.0, the decisions about signing and an installer, and the tests that need a person. In more detail: no real game has been recorded yet. Record one with Direct3D 11 or 12 and one with Vulkan, and compare the average with the game's own counter. Look for frames shown as missing, a rate that is exactly half or double, and a limit that does not fit. Two things about profiles need a look as well, on a PC whose owner agrees: whether the Game Mode switch in Windows Settings follows, and what the battery profile saves on a laptop. The connection test has run on GitHub's machines only, which have a cable. Try it on real Wi-Fi, near the router and far away, with a VPN, behind a proxy and on a network with a sign-in page. A PC with a device that has a fault would show whether Maintenance says the right thing.
 
@@ -15,10 +15,8 @@ The app, action pipeline, storage tools, findings, explanations, history, demo, 
 Do these one at a time and in this order. A feature is finished when it is merged with green checks, this file is up to date, and a small alpha release is out. The [roadmap](ROADMAP.md) says more about each.
 
 1. Fix what testers find.
-2. A notice when SystemLens runs with another person's administrator account, and paging in History beyond 100 changes.
-3. Windows' contrast themes.
-4. Signing, once it is decided, and then the WinGet catalogue.
-5. Version 1.0. Ask the owner before publishing it.
+2. Signing, once SignPath Foundation has answered, and then the WinGet catalogue. The [code signing policy](CODE_SIGNING_POLICY.md) says how.
+3. Version 1.0. [Before 1.0](BEFORE_1.0.md) says what is missing. Ask the owner before publishing it.
 
 Services and scheduled tasks have no place in this order yet.
 
@@ -51,7 +49,8 @@ Services and scheduled tasks have no place in this order yet.
 - Never write "caused by" on that page. `HappenedBefore` decides how well a change fits, and `Standout` when the headline may name one.
 - Kernel-General event 1 with reason 2 is the hardware clock after sleep, not a change by a person or program. There are dozens a month.
 - The tables `seen`, `noticed` and `session` came without a new database version, so that older versions can still open the file. Try the previous release against the new file whenever a table is added.
-- `--capture <folder>` takes `light`, `dark`, `small`, `large` or `highdpi` and then draws only that part, so several processes can draw at the same time.
+- `--capture <folder>` takes `light`, `dark`, `small`, `large`, `highdpi` or `contrast` and then draws only that part, so several processes can draw at the same time. If it fails, `failed.txt` in the folder says why.
+- `RealStartTests` starts the real program on GitHub's machines and uses it through UI Automation. To act out signing out, it lets Restart Manager ask the program to close, which sends the same messages.
 - Frames come from the providers named in [ADR 10](adr/0010-frame-rates-from-windows-event-tracing.md). `SystemLens.Bench -- --frames` listens on a real PC and prints counts and costs, without names. Run it after touching `FrameTrace`, because the demo hides faults there.
 - Turning on a provider takes effect a moment later, so the first frames of a program can be missed. Tests wait until frames arrive and count from there.
 - `profiles.json` may name only entries of `windows-settings.json`. [ADR 11](adr/0011-profiles-are-reviewed-setting-changes.md) says how a profile is remembered. `SystemLens.Bench -- --profiles` reads how each would find a real PC and prints counts only.

@@ -27,8 +27,8 @@
             <TextBlock DockPanel.Dock="Left" Text="{Binding FirstDay}" Style="{StaticResource Small}" />
             <TextBlock DockPanel.Dock="Right" Text="Today" Style="{StaticResource Small}" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-              <Rectangle Width="9" Height="9" Fill="{DynamicResource Attention}" VerticalAlignment="Center" /><TextBlock Text="Problems" Style="{StaticResource Small}" Margin="6,0,18,0" />
-              <Rectangle Width="9" Height="9" Fill="{DynamicResource Measure}" VerticalAlignment="Center" /><TextBlock Text="Changes" Style="{StaticResource Small}" Margin="6,0,0,0" />
+              <Rectangle Width="9" Height="9" Fill="{DynamicResource Attention}" VerticalAlignment="Center" /><TextBlock Text="Problems, above the line" Style="{StaticResource Small}" Margin="6,0,18,0" />
+              <Rectangle Width="9" Height="9" Fill="{DynamicResource Measure}" VerticalAlignment="Center" /><TextBlock Text="Changes, below it" Style="{StaticResource Small}" Margin="6,0,0,0" />
             </StackPanel>
           </DockPanel>
         </StackPanel>

@@ -96,6 +96,11 @@ public sealed partial class PlanDialogViewModel : ObservableObject
     private ActionRun? _endedBefore;
     private readonly Action? _reviewDeletion;
 
+    /// <summary>Says whose account changes, when that is not the one signed in to Windows.</summary>
+    public string? AccountTitle => _services.OtherAccount is { } other ? "This runs as " + other.RunsAs : null;
+    public string AccountNote => _services.OtherAccount is { } other
+        ? $"{other.SignedIn} is signed in to Windows. Settings, startup apps and Store apps change for {other.RunsAs} only. Files change for everyone who uses them." : "";
+
     /// <summary>The review of a move to the Recycle Bin. For items that Windows has no bin for, it leads to a review of its own.</summary>
     public PlanDialogViewModel(AppServices services, ProposedPlan proposed, string confirmLabel, Action<ActionRun?> closed, Action<IReadOnlyList<RecycleRequest>> reviewDeletion)
         : this(services, proposed, confirmLabel, closed)

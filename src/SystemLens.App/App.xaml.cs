@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
 using SystemLens.App.Demo;
 using SystemLens.App.Services;
+using SystemLens.App.Theme;
 using SystemLens.App.ViewModels;
 
 namespace SystemLens.App;
@@ -33,12 +34,17 @@ public partial class App : Application
     /// <summary>Used by every underlined term, wherever it is.</summary>
     public ICommand ExplainCommand { get; }
 
-    public void ApplyTheme(ThemeChoice choice)
+    /// <summary>A contrast theme of Windows comes before the choice, because the user needs it to read anything at all.</summary>
+    public void ApplyTheme(ThemeChoice choice) => ApplyTheme(choice, ContrastColors.OfWindows());
+
+    internal void ApplyTheme(ThemeChoice choice, ContrastColors? contrast)
     {
         _theme = choice;
-        bool dark = choice == ThemeChoice.Dark || (choice == ThemeChoice.System && WindowsUsesDark());
-        Resources.MergedDictionaries[0] = new ResourceDictionary { Source = new Uri($"/SystemLens;component/Theme/{(dark ? "Dark" : "Light")}.xaml", UriKind.Relative) };
-        (MainWindow as MainWindow)?.ApplyCaption(dark);
+        bool dark = contrast?.IsDark ?? (choice == ThemeChoice.Dark || (choice == ThemeChoice.System && WindowsUsesDark()));
+        var theme = new ResourceDictionary { Source = new Uri($"/SystemLens;component/Theme/{(dark ? "Dark" : "Light")}.xaml", UriKind.Relative) };
+        contrast?.PutInto(theme);
+        Resources.MergedDictionaries[0] = theme;
+        (MainWindow as MainWindow)?.ApplyCaption(dark, ofWindows: contrast is not null);
     }
 
     protected override async void OnStartup(StartupEventArgs e)
@@ -79,11 +85,24 @@ public partial class App : Application
         var window = new MainWindow { DataContext = _shell };
         MainWindow = window;
         ApplyTheme(_shell.Settings.Theme);
-        SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
-        if (captureFolder is not null)
+        if (captureFolder is null)
         {
-            await Views.Capture.RunAsync(window, _shell, _services, captureFolder, e.Args.ElementAtOrDefault(capture + 2) is { } only && !only.StartsWith('-') ? only : null);
-            Shutdown();
+            SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
+        }
+        else
+        {
+            try
+            {
+                await Views.Capture.RunAsync(window, _shell, _services, captureFolder, e.Args.ElementAtOrDefault(capture + 2) is { } only && !only.StartsWith('-') ? only : null);
+                Shutdown();
+            }
+            catch (Exception ex)
+            {
+                // Nobody looks at this window, so a notice in it would leave the app open for good.
+                System.IO.File.WriteAllText(System.IO.Path.Combine(captureFolder, "failed.txt"), ex.ToString());
+                Shutdown(1);
+            }
+
             return;
         }
 
@@ -166,9 +185,10 @@ public partial class App : Application
 
     private void OnPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
     {
-        if (_theme == ThemeChoice.System && e.Category == UserPreferenceCategory.General)
+        if (e.Category is UserPreferenceCategory.General or UserPreferenceCategory.Color or UserPreferenceCategory.Accessibility)
         {
-            Dispatcher.BeginInvoke(() => ApplyTheme(ThemeChoice.System));
+            // Later, so that the colours have arrived in WPF as well.
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle, () => ApplyTheme(_theme));
         }
     }
 }
