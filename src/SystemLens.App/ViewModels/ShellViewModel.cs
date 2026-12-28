@@ -49,6 +49,7 @@ public sealed partial class ShellViewModel : ObservableObject
         Explain = new ExplainViewModel(services, State, this);
         Storage = new StorageViewModel(services, State, this);
         WindowsSettings = new WindowsSettingsViewModel(services, this);
+        Gaming = new GamingViewModel(services, State, Changes, this);
         Pages =
         [
             new OverviewViewModel(services, State, this),
@@ -60,6 +61,7 @@ public sealed partial class ShellViewModel : ObservableObject
             new MachineViewModel(State),
             new HistoryViewModel(services, State, this),
             new ChangesViewModel(Changes, this),
+            Gaming,
         ];
         Settings = new SettingsViewModel(services, this);
         Search = new SearchViewModel(this, services.Knowledge, services.Settings);
@@ -71,6 +73,7 @@ public sealed partial class ShellViewModel : ObservableObject
     public ExplainViewModel Explain { get; }
     public StorageViewModel Storage { get; }
     public WindowsSettingsViewModel WindowsSettings { get; }
+    public GamingViewModel Gaming { get; }
     public IReadOnlyList<PageViewModel> Pages { get; }
     public SettingsViewModel Settings { get; }
     public SearchViewModel Search { get; }
@@ -359,6 +362,7 @@ public sealed partial class SearchViewModel : ObservableObject
         "windows-settings" => "taskbar file explorer privacy notifications power options preferences customise customize tweak",
         "machine" => "hardware specs system information",
         "history" => "changes undo crashes free space",
+        "gaming" => "game games fps frame rate frames stutter lag bottleneck benchmark compare performance record",
         "changes" => "timeline before slow slowdown crash since when update driver installed recently happened problem",
         _ => "theme dark light privacy data",
     };

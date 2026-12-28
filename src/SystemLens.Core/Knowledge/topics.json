@@ -75,7 +75,7 @@
       "options": ["Lower the resolution or graphics settings if a game is limited by the graphics card.", "Close browser tabs with video if you need the capacity elsewhere."],
       "technical": "A graphics card has several engines, such as 3D, copy and video decode. SystemLens adds up each engine type across processes and shows the busiest one, which is how Task Manager reports it.",
       "sources": [{ "title": "GPUs in the task manager", "url": "https://devblogs.microsoft.com/directx/gpus-in-the-task-manager/" }],
-      "related": ["cpu", "refresh-rate"]
+      "related": ["cpu", "performance-limit", "refresh-rate"]
     },
     {
       "id": "processes",
@@ -290,6 +290,56 @@
       "related": ["app-crash", "unexpected-shutdown"]
     },
     {
+      "id": "frame-rate",
+      "title": "Frame rate",
+      "summary": "A game draws picture after picture, called frames. The frame rate is how many of them it finishes each second.",
+      "normal": "Many people find 60 smooth enough, and more feels more direct. Movement is limited by the display too: a 60 Hz screen cannot show more than 60 complete pictures a second.",
+      "options": ["Compare the same scene each time. A quiet room and a big battle can differ by half.", "Look at the slowest 1% as well. An average can be high while the game still stutters."],
+      "technical": "The average is the number of frames divided by the time they took, without pauses of a second or more. It is not the average of the rates of each second, which would count fast moments twice. SystemLens counts the moments at which the app hands a finished picture to Windows. Whether each one reached the screen, and when, is not measured.",
+      "sources": [{ "title": "IDXGISwapChain::Present method", "url": "https://learn.microsoft.com/windows/win32/api/dxgi/nf-dxgi-idxgiswapchain-present" }],
+      "related": ["slowest-frames", "stutter", "refresh-rate", "performance-limit"]
+    },
+    {
+      "id": "slowest-frames",
+      "title": "The slowest 1% of frames",
+      "summary": "Take the 1% of frames that took longest, and work out the frame rate from only those. It shows how a game feels in its worst moments.",
+      "normal": "It is always lower than the average. If it is around two thirds of the average or more, a game usually feels even. If it is far below, movement is uneven although the average looks good.",
+      "options": ["Lower the settings that load the graphics card or the processor most, depending on what limits the game.", "Record two or three times. This number changes more between runs than the average does."],
+      "technical": "SystemLens takes the longest 1% of all frame times, averages them, and turns that into a rate. Other tools show the rate that 99% of frames stay above, which is a little higher, so do not compare the two. It takes at least 1,000 frames.",
+      "sources": [{ "title": "IDXGISwapChain::Present method", "url": "https://learn.microsoft.com/windows/win32/api/dxgi/nf-dxgi-idxgiswapchain-present" }],
+      "related": ["frame-rate", "stutter"]
+    },
+    {
+      "id": "stutter",
+      "title": "Stutter",
+      "summary": "A stutter is one frame that takes much longer than the frames around it. The picture stands still for a moment and then jumps.",
+      "normal": "A few in a new area or in the first minutes are common, because the game is loading or preparing effects. Stutter that keeps coming back in the same place is worth a look.",
+      "options": ["Play the same scene a second time. If the stutter is gone, the game was preparing something.", "Look at the memory of the graphics card and at free memory. When one is full, data has to be fetched again.", "Close apps that work in the background and compare two sessions."],
+      "technical": "A frame counts as a stutter when it takes at least 1.75 times as long as most of the 30 frames around it, and at least 6 milliseconds longer. A slow but even scene is therefore not stutter. A gap of a second or more counts as a pause instead. These limits are a judgement made by SystemLens, not a standard.",
+      "sources": [{ "title": "For best performance, use DXGI flip model", "url": "https://learn.microsoft.com/windows/win32/direct3ddxgi/for-best-performance--use-dxgi-flip-model" }],
+      "related": ["frame-rate", "slowest-frames", "memory-pressure"]
+    },
+    {
+      "id": "performance-limit",
+      "title": "What limits a game",
+      "summary": "For each frame the processor prepares the scene and the graphics card draws it. The slower of the two sets the frame rate, unless a limit or the display holds it back first.",
+      "normal": "In most games it is good when the graphics card is the limit, because then you get what you paid for. The whole processor rarely shows 100%: a single thread that is full is enough to hold a game back.",
+      "options": ["Graphics card: lower the resolution or the graphics settings.", "Processor: lower settings such as crowds, view distance and physics. A lower resolution does not help.", "Display or a frame rate limit: nothing is wrong. Change it only if you want more frames."],
+      "technical": "SystemLens reads once a second how busy the graphics card, the game's busiest thread and the processor are, and compares that with how steady the frame rate is. The graphics card counts as full from 95% and a thread from 92%. Windows does not report which of them a frame waited for, so the answer is a likely one and never certain. A test with another resolution tells more.",
+      "sources": [{ "title": "GPUs in the task manager", "url": "https://devblogs.microsoft.com/directx/gpus-in-the-task-manager/" }],
+      "related": ["gpu", "cpu", "refresh-rate", "frame-rate"]
+    },
+    {
+      "id": "frame-recording",
+      "title": "Who may record frame rates",
+      "summary": "Windows can report each picture that an app draws. It gives these reports only to administrators and to members of the group Performance Log Users.",
+      "normal": "Most accounts are not allowed to, also accounts that can agree to administrator questions. SystemLens never asks for more rights by itself. Without them it still records how busy the PC was.",
+      "options": ["For one recording: close SystemLens, right-click it and choose \"Run as administrator\". Everything you do in SystemLens then has these rights, so close it afterwards.", "For good: an administrator can add your account to the group Performance Log Users. Sign out and in again afterwards. Every program you run could then record what other programs do, so do this only if you want that.", "Use the frame rate display of the game or its launcher, if it has one."],
+      "technical": "SystemLens starts a real-time event tracing session with the providers Microsoft-Windows-DXGI, Microsoft-Windows-D3D9 and Microsoft-Windows-DxgKrnl, limited to the frame events. The group has the security identifier S-1-5-32-559, and its name differs between languages. The session ends with the recording.",
+      "sources": [{ "title": "EnableTraceEx2 function", "url": "https://learn.microsoft.com/windows/win32/api/evntrace/nf-evntrace-enabletraceex2" }, { "title": "Performance Log Users", "url": "https://learn.microsoft.com/windows-server/identity/ad-ds/manage/understand-security-groups" }],
+      "related": ["frame-rate"]
+    },
+    {
       "id": "refresh-rate",
       "title": "Screen refresh rate",
       "summary": "How many times each second the screen draws a new picture. More makes movement look smoother.",
@@ -297,7 +347,7 @@
       "options": ["Choose the highest rate in advanced display settings.", "On a laptop, a lower rate or Dynamic refresh rate saves battery."],
       "technical": "SystemLens compares the current mode with the modes the graphics driver offers at the same resolution. The cable and port can limit the list, so a missing high rate may mean the cable is the bottleneck.",
       "sources": [{ "title": "Change your display refresh rate in Windows", "url": "https://support.microsoft.com/windows/change-your-display-refresh-rate-in-windows-c8ea729e-0678-015c-c415-f806f04aae5a" }],
-      "related": ["gpu"]
+      "related": ["gpu", "frame-rate"]
     },
     {
       "id": "memory-speed",

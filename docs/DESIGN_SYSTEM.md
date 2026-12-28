@@ -42,11 +42,13 @@ A dotted underline means "this can be explained". It looks and works the same ev
 
 - Anything that changes the PC opens the review. Its button names the act, such as "Move 7 items to Recycle Bin", never "OK".
 - Loading says what is being read. Empty states say why they are empty and what to do. Errors say what happened and what still works.
-- Everything works from the keyboard: Ctrl+K searches, Ctrl+1 to Ctrl+9 change page, Escape closes the top layer and returns to where you were.
+- Everything works from the keyboard: Ctrl+K searches, Ctrl+1 to Ctrl+9 and Ctrl+0 change page, Escape closes the top layer and returns to where you were.
 - In a table, the arrow keys move, Tab leaves, and Space or Enter presses the one button or box in a row. Up from the first row reaches the headings, where Space sorts. `TableKeys` does this for every table.
 - When a table is too narrow, hide its least useful columns with `TableKeys.HideWhenNarrow`. Do not let values shrink to dots.
 - When a selection shows an explanation below a table, use `TableKeys.KeepSelectionInView`, so the row stays visible as the table gets shorter.
 - `DayStrip` draws one column for each day, problems above the line and changes below. It works with the arrow keys and always stands above a table with the same entries.
+- `FrameChart` draws the average of each second as a line and its longest frame as a bar. Two charts that are compared share one scale.
+- A reading that does not exist says "Missing", never 0 and never a dash alone.
 - No decorative animation.
 
 ## Words
@@ -55,4 +57,4 @@ Plain words and short sentences. Name things as people know them. State a cost a
 
 ## Check your work
 
-`--demo --capture <folder>` draws every screen in both themes and at small, large and 200% sizes. Add `light` or `dark` after the folder to draw only that theme, so that two runs can share the work. The other sizes come with light. Look at the pictures before you commit.
+`--demo --capture <folder>` draws every screen in both themes and at small, large and 200% sizes. Add `light`, `dark`, `small`, `large` or `highdpi` after the folder to draw only that part, so that several runs can share the work. Look at the pictures before you commit.

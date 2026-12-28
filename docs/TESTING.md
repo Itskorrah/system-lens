@@ -16,14 +16,19 @@ The repository tests need Git, version 2.45 or later, on the `PATH`. They make t
 
 Some behaviour can only be proven by doing it: moving a file to the real Recycle Bin and back, meeting a locked file, switching a real registry value, removing a real app, changing a Windows setting, and writing entries to an event log. Those tests use `[DisposableMachineFact]`. They are skipped unless `SYSTEMLENS_DISPOSABLE_MACHINE=1` is set, and the CI workflow sets it on GitHub's temporary machines.
 
-Most of them run on Windows Server, which comes with almost no apps. The tests that remove preinstalled apps and put them back, those that change Windows settings, and those that read what changed, also run on a Windows 11 machine with an Arm processor.
+Most of them run on Windows Server, which comes with almost no apps. The tests that remove preinstalled apps and put them back, those that change Windows settings, those that read what changed, and those that record frames, also run on a Windows 11 machine with an Arm processor.
 
 Do not set that variable on a PC you care about.
+
+## Frames
+
+`FrameTraceTests` opens a small Direct3D 11 window far off the screen, hands over frames and counts them through real event tracing. Reading frames changes nothing, so these tests run everywhere. On an account without the right they check that Windows refuses and that the reason is given. That refusal is also tested on accounts that have the right. The graphics are drawn by the processor, because GitHub's machines have no graphics card.
 
 ## What tests do not cover
 
 - Whether each part of Windows acts on a changed setting. Tests check what is stored. Before a setting got on the list, it was tried once on a temporary machine, on the desktop or with the matching switch in Windows Settings. [ADR 8](adr/0008-change-listed-settings-for-one-user.md) names the two where that was not possible.
+- Real games. Frame statistics use made-up series and the small test window. Vulkan and OpenGL, real frame generation, a variable refresh rate, a real graphics card at its limit and anti-cheat software have not been tried.
 - Whether a slow period feels slow. Tests use made-up series, and the limits were compared with one real PC.
-- Windows on Arm beyond the removal of apps, the settings and reading what changed, Windows 10, laptops with batteries, several graphics cards, and drives that report problems. The code handles them, but nobody has checked it on real hardware.
+- Windows on Arm beyond the removal of apps, the settings, reading what changed and recording frames, Windows 10, laptops with batteries, several graphics cards, and drives that report problems. The code handles them, but nobody has checked it on real hardware.
 - A real screen reader. Tests check names and roles only.
 - Full disks and power loss during a change. The journal is designed for the second, and tests imitate it by reopening the database.

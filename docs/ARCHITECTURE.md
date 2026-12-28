@@ -26,11 +26,13 @@ References only point downward. Core defines interfaces such as `IDirectoryReade
 
 **What changed.** `ChangeReader` reads the event logs, installer records and driver dates side by side. `ChangeMemory` compares apps, startup entries and settings with the last look, because Windows does not record when those change. `TimelineBuilder` turns both into one `Timeline` of changes and problems and joins entries that describe the same thing. `SlowPeriods` judges the recorded minutes against earlier days, and `HappenedBefore` finds what came shortly before a problem and how well it fits. Each source reports whether it was read, how far back it reaches and what it cannot show. `ChangeState` does this in the background, at most once an hour or when the page opens. See [ADR 9](adr/0009-what-changed-from-what-windows-records.md).
 
+**Gaming.** `GameRecorder` records one app from the outside. `FrameTrace` holds a live event tracing session and collects the time of each frame, while `WindowsTelemetrySource` reads the load once a second and `WindowNative` says whether the app is in front. `SessionBuilder` turns that into a `GameSession` with results and one line for each second. `LimitReport` works out what probably limited it, and `SessionComparison` sets two sessions side by side. Both are worked out again whenever they are shown, so better rules also apply to old sessions. See [ADR 10](adr/0010-frame-rates-from-windows-event-tracing.md).
+
 **Explanations.** `KnowledgeBase` loads topics from `topics.json`. Lines for "On this PC" contain placeholders such as `{memory.inUse}`. A line appears only when every value in it is known.
 
 ## Storage on disk
 
-`%LOCALAPPDATA%\SystemLens\history.db` is a SQLite database with minute summaries (30 days), daily free space (two years), folder totals (last 20 scans of each place), settings, the last seen list of apps, startup entries and Windows settings with the differences noticed (30 days), and the record of changes. It opens with `synchronous=FULL`, because the record of changes is what makes undo possible after a crash. A database written by a newer version is refused rather than changed.
+`%LOCALAPPDATA%\SystemLens\history.db` is a SQLite database with minute summaries (30 days), daily free space (two years), folder totals (last 20 scans of each place), settings, the last seen list of apps, startup entries and Windows settings with the differences noticed (30 days), recorded gaming sessions (the newest 100, about 45 KB for half an hour), and the record of changes. It opens with `synchronous=FULL`, because the record of changes is what makes undo possible after a crash. A database written by a newer version is refused rather than changed.
 
 ## Threads
 
@@ -47,8 +49,11 @@ Release build on one desktop PC (20 processor threads, NVMe drive, Windows 11), 
 | One reading of totals | 1.5 ms |
 | One reading with every process | 4.2 ms |
 | Reading every record for What changed? | 0.4 to 0.5 s, in the background |
+| Recording a session, beside the window | 1.6 to 1.7% of one processor thread |
+| Listening to frames alone, with a test program at 500 frames a second | 0.3 to 0.5% of one processor thread |
+| Half an hour at 100 frames a second | 5 MB in memory while recording, 43 KB kept |
 | App open on Overview | 4.9% of one processor thread, 213 MB working set |
 | App minimised | 0.1% of one processor thread |
 | Window visible after launch | 2.6 s the first time, 0.7 to 0.8 s after that |
 
-Budgets to stay within: under 8% of one thread while visible, under 0.5% while minimised, and a window within 1.5 s when files are cached. `tools/SystemLens.Bench` repeats the scan and reading measurements.
+Budgets to stay within: under 8% of one thread while visible, under 0.5% while minimised and not recording, and a window within 1.5 s when files are cached. `tools/SystemLens.Bench` repeats the scan and reading measurements, and with `--frames` those of a recording.

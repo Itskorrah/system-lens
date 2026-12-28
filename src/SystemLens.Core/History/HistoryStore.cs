@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using SystemLens.Core.Actions;
+using SystemLens.Core.Gaming;
 using SystemLens.Core.Telemetry;
 
 namespace SystemLens.Core.History;
@@ -20,6 +21,7 @@ public sealed class HistoryStore : IActionJournal, IDisposable
     public static readonly TimeSpan VolumeRetention = TimeSpan.FromDays(730);
     public static readonly TimeSpan NoticedRetention = TimeSpan.FromDays(30);
     public const int ScansKeptPerRoot = 20;
+    public const int SessionsKept = 100;
 
     private const int SchemaVersion = 1;
     private readonly SqliteConnection _connection;
@@ -143,6 +145,30 @@ public sealed class HistoryStore : IActionJournal, IDisposable
 
     public void ClearSeen() => Execute("DELETE FROM seen; DELETE FROM noticed;");
 
+    /// <summary>Saves a recorded session and lets go of the oldest ones above the limit. Returns it with its new id.</summary>
+    public GameSession AddSession(GameSession session)
+    {
+        lock (_gate)
+        {
+            using SqliteTransaction transaction = _connection.BeginTransaction();
+            Run(transaction, "INSERT INTO session(at, app, name, data) VALUES($a, $b, $c, $d)", session.StartedAt.ToUnixTimeMilliseconds(), session.App, session.Name, SessionData.Write(session));
+            long id = Query("SELECT last_insert_rowid()", r => r.GetInt64(0))[0];
+            Run(transaction, "DELETE FROM session WHERE id NOT IN (SELECT id FROM session ORDER BY at DESC, id DESC LIMIT $a)", SessionsKept);
+            transaction.Commit();
+            return session with { Id = id };
+        }
+    }
+
+    /// <summary>Newest first. One that cannot be read, for example from a later version, is left out.</summary>
+    public IReadOnlyList<GameSession> Sessions() =>
+        [.. Query("SELECT id, name, data FROM session ORDER BY at DESC, id DESC", r => SessionData.Read(r.GetFieldValue<byte[]>(2)) is { } session ? session with { Id = r.GetInt64(0), Name = r.GetString(1) } : null).OfType<GameSession>()];
+
+    public void RenameSession(long id, string name) => Execute("UPDATE session SET name = $b WHERE id = $a", id, name);
+
+    public void RemoveSession(long id) => Execute("DELETE FROM session WHERE id = $a", id);
+
+    public void ClearSessions() => Execute("DELETE FROM session");
+
     public void ClearMeasurements() => Execute("DELETE FROM minute; DELETE FROM volume; DELETE FROM folder;");
 
     public void Begin(ActionRun run)
@@ -215,10 +241,11 @@ public sealed class HistoryStore : IActionJournal, IDisposable
                 """);
         }
 
-        // Older versions ignore tables they do not know, but refuse a file with a higher version number. So these two do not raise it.
+        // Older versions ignore tables they do not know, but refuse a file with a higher version number. So these do not raise it.
         Execute("""
             CREATE TABLE IF NOT EXISTS seen(part TEXT PRIMARY KEY, at INTEGER NOT NULL, state TEXT NOT NULL) WITHOUT ROWID;
             CREATE TABLE IF NOT EXISTS noticed(id INTEGER PRIMARY KEY, at INTEGER NOT NULL, change TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS session(id INTEGER PRIMARY KEY, at INTEGER NOT NULL, app TEXT NOT NULL, name TEXT NOT NULL, data BLOB NOT NULL);
             """);
     }
 

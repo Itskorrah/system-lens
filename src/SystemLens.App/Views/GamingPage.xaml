@@ -1,0 +1,206 @@
+<UserControl x:Class="SystemLens.App.Views.GamingPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="clr-namespace:SystemLens.App.Controls" xmlns:v="clr-namespace:SystemLens.App.Views">
+  <UserControl.Resources>
+    <!-- Label on the left, what there is to say about it on the right. -->
+    <DataTemplate x:Key="Part">
+      <Grid Margin="0,8,0,0">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="132" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+        <TextBlock Text="{Binding Label}" Style="{StaticResource Muted}" Margin="0,0,12,0" />
+        <ItemsControl Grid.Column="1" ItemsSource="{Binding Items}" Focusable="False">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Margin="0,0,0,4">
+                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" LineHeight="19" />
+                <TextBlock Text="{Binding Note}" Style="{StaticResource Muted}" Visibility="{Binding Note, Converter={StaticResource NotEmpty}}" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Grid>
+    </DataTemplate>
+    <DataTemplate x:Key="SessionChoice"><TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" /></DataTemplate>
+  </UserControl.Resources>
+  <DockPanel Margin="28,24,24,0">
+    <TextBlock DockPanel.Dock="Top" Text="Gaming" Style="{StaticResource PageTitle}" />
+    <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Margin="0,8,0,0">
+      <StackPanel Orientation="Horizontal">
+        <RadioButton Content="Sessions" Style="{StaticResource ViewTab}" GroupName="GamingTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Sessions}" />
+        <RadioButton Content="Compare" Style="{StaticResource ViewTab}" GroupName="GamingTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Compare}" />
+        <RadioButton Content="How this is measured" Style="{StaticResource ViewTab}" GroupName="GamingTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Method}" />
+      </StackPanel>
+    </Border>
+
+    <Grid>
+      <Grid Visibility="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Sessions}" Margin="0,14,0,0">
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+        <StackPanel x:Name="Head">
+          <TextBlock TextWrapping="Wrap" MaxWidth="820" HorizontalAlignment="Left" LineHeight="19" Margin="0,0,0,10" Visibility="{Binding AccessProblem, Converter={StaticResource NotEmpty}}"><Run Text="Frame rates cannot be recorded here." FontWeight="SemiBold" /> <Run Text="{Binding AccessProblem, Mode=OneWay}" /> <Run Text="A session still shows how busy the processor, graphics card and memory were." /></TextBlock>
+          <Button Content="What can I do about it?" Style="{StaticResource Term}" CommandParameter="frame-recording" Margin="0,0,0,14" Visibility="{Binding AccessProblem, Converter={StaticResource NotEmpty}}" />
+          <DockPanel Visibility="{Binding IsRecording, Converter={StaticResource Hidden}}">
+            <ComboBox x:Name="AppBox" DockPanel.Dock="Left" Width="300" VerticalAlignment="Center" ItemsSource="{Binding Apps}" SelectedItem="{Binding SelectedApp}" IsDropDownOpen="{Binding IsChoosing}" AutomationProperties.Name="App to record">
+              <ComboBox.ItemTemplate>
+                <DataTemplate>
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Style="{StaticResource Small}" TextWrapping="NoWrap" VerticalAlignment="Center" Margin="12,0,0,0" />
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                  </DockPanel>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <Button DockPanel.Dock="Left" Content="Start recording" Command="{Binding StartCommand}" Style="{StaticResource PrimaryButton}" VerticalAlignment="Center" Margin="8,0,16,0" />
+            <TextBlock x:Name="Hint" Text="Then switch to the game and play the same scene for a minute or two." Style="{StaticResource Muted}" VerticalAlignment="Center" />
+          </DockPanel>
+          <DockPanel Visibility="{Binding IsRecording, Converter={StaticResource Visible}}">
+            <Button DockPanel.Dock="Right" Content="Throw away" Command="{Binding DiscardCommand}" Margin="8,0,0,0" />
+            <Button DockPanel.Dock="Right" Content="Stop and save" Command="{Binding StopCommand}" Style="{StaticResource PrimaryButton}" />
+            <Ellipse Width="10" Height="10" Fill="{DynamicResource Attention}" VerticalAlignment="Center" Margin="2,0,10,0" />
+            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" LineHeight="19" Margin="0,0,16,0"><Run Text="{Binding RecordingTitle, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=". " /><Run Text="{Binding RecordingDetail, Mode=OneWay}" /></TextBlock>
+          </DockPanel>
+          <TextBlock Text="{Binding Outcome}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding Outcome, Converter={StaticResource NotEmpty}}" AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+
+        <TextBlock Grid.Row="1" Text="{Binding EmptyNote}" Style="{StaticResource Muted}" Margin="0,18,0,0" Visibility="{Binding EmptyNote, Converter={StaticResource NotEmpty}}" />
+        <DataGrid x:Name="Table" Grid.Row="2" MinHeight="118" Margin="0,12,0,0" ItemsSource="{Binding Rows}" SelectedItem="{Binding Current}" Visibility="{Binding Rows, Converter={StaticResource NotEmpty}}" AutomationProperties.Name="Recorded sessions, newest first">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="When" Binding="{Binding StartedAt}" SortMemberPath="SortedAt" Width="128" MinWidth="124" ElementStyle="{StaticResource CellMuted}" />
+            <DataGridTextColumn Header="App" Binding="{Binding App}" Width="1.1*" MinWidth="80" ElementStyle="{StaticResource CellText}" />
+            <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="1.2*" MinWidth="80" ElementStyle="{StaticResource CellText}" />
+            <DataGridTextColumn x:Name="LengthColumn" Header="Length" Binding="{Binding Length}" SortMemberPath="LengthValue" Width="68" MinWidth="60" HeaderStyle="{StaticResource NumberHeader}" ElementStyle="{StaticResource CellNumber}" />
+            <DataGridTextColumn Header="Average" Binding="{Binding Average}" SortMemberPath="AverageValue" Width="76" MinWidth="68" HeaderStyle="{StaticResource NumberHeader}" ElementStyle="{StaticResource CellNumber}" />
+            <DataGridTextColumn Header="Slowest 1%" Binding="{Binding Slowest}" SortMemberPath="SlowestValue" Width="88" MinWidth="84" HeaderStyle="{StaticResource NumberHeader}" ElementStyle="{StaticResource CellNumber}" />
+            <DataGridTextColumn x:Name="StutterColumn" Header="Stutters a minute" Binding="{Binding Stutters}" SortMemberPath="StuttersValue" Width="122" MinWidth="116" HeaderStyle="{StaticResource NumberHeader}" ElementStyle="{StaticResource CellNumber}" />
+            <DataGridTextColumn Header="Limited by" Binding="{Binding LimitedBy}" Width="128" MinWidth="112" ElementStyle="{StaticResource CellMuted}" />
+          </DataGrid.Columns>
+        </DataGrid>
+
+        <Border x:Name="DetailPart" Grid.Row="3" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Visibility="{Binding Current, Converter={StaticResource NotEmpty}}">
+          <ScrollViewer x:Name="DetailScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="1000" /></Grid.ColumnDefinitions>
+            <StackPanel Margin="0,12,12,16">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0,0,0">
+                  <Button Content="Compare" Command="{Binding ShowComparisonCommand}" IsEnabled="{Binding CanCompare}" ToolTip="Set it beside another session of this app" ToolTipService.ShowOnDisabled="True" />
+                  <Button Content="Erase" Command="{Binding AskEraseCommand}" Margin="8,0,0,0" AutomationProperties.Name="Erase this session" />
+                </StackPanel>
+                <TextBox x:Name="NameBox" Text="{Binding CurrentName}" MaxLength="60" MaxWidth="360" HorizontalAlignment="Left" MinWidth="260" Tag="Name this setup, such as “old driver”" ToolTip="Give runs of the same setup the same name. Then SystemLens learns how much they normally differ." AutomationProperties.Name="Name of this session" />
+              </DockPanel>
+              <DockPanel Margin="0,10,0,0" Visibility="{Binding IsConfirmingErase, Converter={StaticResource Visible}}">
+                <Button DockPanel.Dock="Right" Content="Erase it" Command="{Binding EraseCommand}" Margin="8,0,0,0" MinWidth="84" />
+                <Button DockPanel.Dock="Right" Content="Keep it" Command="{Binding KeepSessionCommand}" MinWidth="84" />
+                <TextBlock Text="Erase this session? It cannot be undone." VerticalAlignment="Center" TextWrapping="Wrap" />
+              </DockPanel>
+              <ItemsControl ItemsSource="{Binding Readings}" Focusable="False" Margin="0,14,0,0">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel Margin="0,0,12,0">
+                      <Button Content="{Binding Label}" Style="{StaticResource Term}" CommandParameter="{Binding Topic}" />
+                      <TextBlock Text="{Binding Value}" Style="{StaticResource Reading}" Margin="0,3,0,0" />
+                      <TextBlock Text="{Binding Unit}" Style="{StaticResource Small}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <DockPanel Margin="0,14,0,0">
+                <Button Content="What limited it" Style="{StaticResource Term}" CommandParameter="performance-limit" Margin="0,0,14,0" VerticalAlignment="Top" />
+                <TextBlock Text="{Binding Current.Limit.Title, FallbackValue=''}" FontWeight="SemiBold" TextWrapping="Wrap" />
+              </DockPanel>
+              <StackPanel Visibility="{Binding FrameTimes, Converter={StaticResource NotEmpty}}" Margin="0,16,0,0">
+                <TextBlock Text="Frame times. The line is the average of each second, and the bars reach up to its longest frame. Lower and flatter is smoother." Style="{StaticResource Small}" />
+                <c:FrameChart Data="{Binding FrameTimes}" Height="150" Margin="0,6,0,0" AutomationProperties.Name="Frame times during the session" />
+              </StackPanel>
+              <UniformGrid Rows="1" Margin="0,14,0,0">
+                <StackPanel Margin="0,0,12,0" Visibility="{Binding GraphicsUse, Converter={StaticResource NotEmpty}}">
+                  <TextBlock Text="Graphics card" Style="{StaticResource Small}" />
+                  <c:LineChart Data="{Binding GraphicsUse}" Height="64" Margin="0,4,0,0" AutomationProperties.Name="Graphics card during the session" />
+                </StackPanel>
+                <StackPanel Margin="12,0,0,0" Visibility="{Binding ThreadUse, Converter={StaticResource NotEmpty}}">
+                  <TextBlock Text="Busiest thread of the app" Style="{StaticResource Small}" />
+                  <c:LineChart Data="{Binding ThreadUse}" Height="64" Margin="0,4,0,0" AutomationProperties.Name="Busiest thread during the session" />
+                </StackPanel>
+              </UniformGrid>
+              <ItemsControl ItemsSource="{Binding Detail}" Focusable="False" Margin="0,8,0,0" ItemTemplate="{StaticResource Part}" />
+              <Button Content="{Binding Action.Label, FallbackValue=Open}" Command="{Binding GoCommand}" CommandParameter="{Binding Action}" HorizontalAlignment="Left" Margin="132,8,0,0" Visibility="{Binding Action, Converter={StaticResource NotEmpty}}" />
+            </StackPanel>
+            </Grid>
+          </ScrollViewer>
+        </Border>
+      </Grid>
+
+      <ScrollViewer Visibility="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Compare}" VerticalScrollBarVisibility="Auto" Focusable="False">
+        <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="1000" /></Grid.ColumnDefinitions>
+        <StackPanel Margin="0,14,12,24">
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+            <StackPanel Margin="0,0,8,0">
+              <TextBlock Text="First session" Style="{StaticResource Muted}" Margin="0,0,0,4" />
+              <ComboBox ItemsSource="{Binding Rows}" SelectedItem="{Binding First}" ItemTemplate="{StaticResource SessionChoice}" AutomationProperties.Name="First session" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Margin="8,0,0,0">
+              <TextBlock Text="Second session" Style="{StaticResource Muted}" Margin="0,0,0,4" />
+              <ComboBox ItemsSource="{Binding Rows}" SelectedItem="{Binding Second}" ItemTemplate="{StaticResource SessionChoice}" AutomationProperties.Name="Second session" />
+            </StackPanel>
+          </Grid>
+          <TextBlock Text="{Binding ComparisonHeadline}" FontSize="15" TextWrapping="Wrap" LineHeight="22" Margin="0,18,0,0" AutomationProperties.LiveSetting="Polite" />
+          <Grid Margin="0,16,0,0" Visibility="{Binding Measures, Converter={StaticResource NotEmpty}}">
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+            <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,0,0,6">
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="1.5*" /><ColumnDefinition Width="0.7*" /><ColumnDefinition Width="0.7*" /><ColumnDefinition Width="0.8*" /><ColumnDefinition Width="0.7*" /><ColumnDefinition Width="1.6*" /></Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="1" Text="First" Style="{StaticResource Small}" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="2" Text="Second" Style="{StaticResource Small}" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="3" Text="Difference" Style="{StaticResource Small}" HorizontalAlignment="Right" TextWrapping="NoWrap" />
+                <TextBlock Grid.Column="4" Text="Normal" Style="{StaticResource Small}" HorizontalAlignment="Right" ToolTip="How much two runs of the same thing may differ" />
+              </Grid>
+            </Border>
+            <ItemsControl Grid.Row="1" ItemsSource="{Binding Measures}" Focusable="False">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,9">
+                    <Grid>
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="1.5*" /><ColumnDefinition Width="0.7*" /><ColumnDefinition Width="0.7*" /><ColumnDefinition Width="0.8*" /><ColumnDefinition Width="0.7*" /><ColumnDefinition Width="1.6*" /></Grid.ColumnDefinitions>
+                      <Button Content="{Binding Name}" Style="{StaticResource Term}" CommandParameter="{Binding Topic}" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="1" Text="{Binding Before}" Style="{StaticResource CellNumber}" />
+                      <TextBlock Grid.Column="2" Text="{Binding After}" Style="{StaticResource CellNumber}" />
+                      <TextBlock Grid.Column="3" Text="{Binding Difference}" Style="{StaticResource CellNumber}" />
+                      <TextBlock Grid.Column="4" Text="{Binding Normal}" Style="{StaticResource CellNumber}" />
+                      <TextBlock Grid.Column="5" Margin="20,0,0,0" TextWrapping="Wrap">
+                        <TextBlock.Style>
+                          <Style TargetType="TextBlock">
+                            <Setter Property="Text" Value="Not clear" />
+                            <Setter Property="Foreground" Value="{DynamicResource InkMuted}" />
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding Verdict}" Value="NoRealDifference"><Setter Property="Text" Value="No real difference" /></DataTrigger>
+                              <DataTrigger Binding="{Binding Verdict}" Value="Better"><Setter Property="Text" Value="Better" /><Setter Property="Foreground" Value="{DynamicResource Accent}" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
+                              <DataTrigger Binding="{Binding Verdict}" Value="Worse"><Setter Property="Text" Value="Worse" /><Setter Property="Foreground" Value="{DynamicResource Attention}" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </TextBlock.Style>
+                      </TextBlock>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Grid>
+          <StackPanel Margin="0,18,0,6" Visibility="{Binding FirstFrames, Converter={StaticResource NotEmpty}}">
+            <TextBlock Text="Frame times of both, on the same scale. Lower and flatter is smoother." Style="{StaticResource Small}" />
+            <UniformGrid Rows="1" Margin="0,6,0,0">
+              <c:FrameChart Data="{Binding FirstFrames}" Height="130" Margin="0,0,12,0" AutomationProperties.Name="Frame times of the first session" />
+              <c:FrameChart Data="{Binding SecondFrames}" Height="130" Margin="12,0,0,0" AutomationProperties.Name="Frame times of the second session" />
+            </UniformGrid>
+          </StackPanel>
+          <ItemsControl ItemsSource="{Binding ComparisonDetail}" Focusable="False" ItemTemplate="{StaticResource Part}" />
+          <Button Content="Open What changed?" Command="{Binding OpenChangesCommand}" HorizontalAlignment="Left" Margin="132,8,0,0" Visibility="{Binding ComparisonDetail, Converter={StaticResource NotEmpty}}" />
+        </StackPanel>
+        </Grid>
+      </ScrollViewer>
+
+      <ScrollViewer Visibility="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Method}" VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel MaxWidth="900" HorizontalAlignment="Left" Margin="0,8,12,24">
+          <ItemsControl ItemsSource="{Binding Method}" Focusable="False" ItemTemplate="{StaticResource Part}" />
+          <Button Content="Who may record frame rates?" Style="{StaticResource Term}" CommandParameter="frame-recording" Margin="132,10,0,0" />
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </DockPanel>
+</UserControl>

@@ -5,6 +5,7 @@ using SystemLens.Core.Actions;
 using SystemLens.Core.Apps;
 using SystemLens.Core.Changes;
 using SystemLens.Core.Diagnostics;
+using SystemLens.Core.Gaming;
 using SystemLens.Core.History;
 using SystemLens.Core.Knowledge;
 using SystemLens.Core.Machine;
@@ -14,6 +15,7 @@ using SystemLens.Core.Storage;
 using SystemLens.Core.Telemetry;
 using SystemLens.Windows.Actions;
 using SystemLens.Windows.Apps;
+using SystemLens.Windows.Gaming;
 using SystemLens.Windows.Machine;
 using SystemLens.Windows.Settings;
 using SystemLens.Windows.Storage;
@@ -83,6 +85,7 @@ public sealed class AppServices : IDisposable
     public required IStorePackages StorePackages { get; init; }
     public required IWindowsSettings WindowsSettings { get; init; }
     public required IListPlaces ListPlaces { get; init; }
+    public required IGameRecorder GameRecorder { get; init; }
     public required IReadOnlyDictionary<string, string> KnownFolders { get; init; }
     public required HistoryStore History { get; init; }
     public required ActionExecutor Executor { get; init; }
@@ -114,6 +117,7 @@ public sealed class AppServices : IDisposable
         StorePackages = StorePackages,
         WindowsSettings = WindowsSettings,
         ListPlaces = places,
+        GameRecorder = GameRecorder,
         KnownFolders = KnownFolders,
         History = History,
         Executor = Executor,
@@ -147,6 +151,7 @@ public sealed class AppServices : IDisposable
             StorePackages = packages,
             WindowsSettings = settings,
             ListPlaces = new ListDialogs(),
+            GameRecorder = new GameRecorder(),
             KnownFolders = Windows.Storage.KnownFolders.ForCatalog(),
             History = history,
             Executor = new ActionExecutor(handlers, history),

@@ -6,14 +6,17 @@
 // "--preinstalled" reads the packages of this account and prints how many would be offered, without names. It removes nothing.
 // "--settings" reads the Windows settings of this account and prints how many can be changed, without names or values. It changes nothing.
 // "--changes" reads what Windows recorded about changes and problems, and prints counts only, without names or dates.
+// "--frames" listens to presented frames for ten seconds, then records the app in front for twenty, and prints counts and costs, without names.
 using System.Diagnostics;
 using SystemLens.Core.Apps;
 using SystemLens.Core.Changes;
+using SystemLens.Core.Gaming;
 using SystemLens.Core.History;
 using SystemLens.Core.Repositories;
 using SystemLens.Core.Settings;
 using SystemLens.Core.Storage;
 using SystemLens.Windows.Apps;
+using SystemLens.Windows.Gaming;
 using SystemLens.Windows.Machine;
 using SystemLens.Windows.Settings;
 using SystemLens.Windows.Storage;
@@ -70,6 +73,75 @@ if (args is ["--settings"])
         Console.WriteLine($"power times: {new[] { times.PluggedIn, times.OnBattery }.Count(t => t is not null)} read, {new[] { times.DefaultPluggedIn, times.DefaultOnBattery }.Count(t => t is not null)} defaults read, {(times.HasBattery ? 2 : 1)} expected of each");
     }
 
+    return;
+}
+
+if (args is ["--frames"])
+{
+    var recorder = new GameRecorder();
+    Console.WriteLine($"frames: this account {(recorder.CheckAccess().IsAllowed ? "may" : "may NOT")} record them");
+    static double Processor() => Process.GetCurrentProcess().TotalProcessorTime.TotalMilliseconds;
+    long began = Stopwatch.GetTimestamp();
+    try
+    {
+        using FrameTrace trace = FrameTrace.Start([], began);
+        double startMs = Stopwatch.GetElapsedTime(began).TotalMilliseconds;
+        double busy = Processor();
+        Thread.Sleep(10_000);
+        busy = Processor() - busy;
+        double seconds = Stopwatch.GetElapsedTime(began).TotalSeconds;
+        (IReadOnlyList<Frame> frames, long lost) = trace.Stop();
+        Console.WriteLine($"all apps: started in {startMs:N0} ms, {frames.Count} records in {seconds:N1} s, {lost} lost, {busy / seconds / 10:N2}% of one thread");
+        foreach (var source in frames.GroupBy(f => f.Source))
+        {
+            double[] rates = [.. source.GroupBy(f => (f.ProcessId, f.Surface)).Select(s => s.Count() / seconds).OrderDescending()];
+            Console.WriteLine($"  {source.Key}: {source.Select(f => f.ProcessId).Distinct().Count()} apps, {rates.Length} surfaces, busiest {string.Join(", ", rates.Take(4).Select(r => r.ToString("N1")))} a second");
+        }
+    }
+    catch (FrameTraceException ex)
+    {
+        Console.WriteLine("all apps: " + ex.Message);
+    }
+
+    using (var windows = new WindowsTelemetrySource())
+    {
+        windows.Read(includeProcesses: true);
+        Thread.Sleep(1000);
+        IReadOnlyList<RunningApp> apps = RunningApp.From(recorder.ProcessesWithWindow(), windows.Read(includeProcesses: true).Processes);
+        Console.WriteLine($"apps with a window: {apps.Count}, {apps.Count(a => a.GraphicsPercent >= 1)} use the graphics card");
+        if (apps.Count > 0)
+        {
+            // Any of them could be in front, so all of them are recorded as if they were one app.
+            var all = new RunningApp("any", [.. apps.SelectMany(a => a.ProcessIds)], 0);
+            using IRecording recording = recorder.Start(all, null);
+            Thread.Sleep(1000);
+            double busy = Processor();
+            Thread.Sleep(19_000);
+            busy = Processor() - busy;
+            RawSession raw = recording.Stop();
+            GameSession session = SessionBuilder.Build(raw);
+            Console.WriteLine($"recording: {raw.Seconds:N1} s, {raw.InFront.Sum(s => s.To - s.From):N1} s in front, {raw.Frames?.Count ?? -1} frames, {raw.LostRecords} lost, {busy / 190:N2}% of one thread");
+            Console.WriteLine($"  read in {raw.Load.Count} readings: graphics {raw.Load.Count(l => l.GraphicsPercent is not null)}, thread {raw.Load.Count(l => l.BusiestThreadPercent is not null)}, processor {raw.Load.Count(l => l.ProcessorPercent is not null)}, pages {raw.Load.Count(l => l.PagesReadPerSecond is not null)}, graphics memory {raw.Load.Count(l => l.VideoMemoryUsedBytes is not null)}, refresh rate {raw.Load.Count(l => l.RefreshHertz is not null)}");
+            Console.WriteLine($"  busiest thread at most {raw.Load.Max(l => l.BusiestThreadPercent):N0}%, average {session.Frames?.AverageRate:N1} frames a second, {LimitReport.Of(session).Limit}");
+        }
+    }
+
+    // What half an hour takes in the history file, with readings that change as much as real ones.
+    var random = new Random(1);
+    var made = new RawSession
+    {
+        App = "example.exe",
+        StartedAt = DateTimeOffset.UtcNow,
+        Seconds = 1800,
+        InFront = [new Stretch(0, 1800)],
+        Frames = [.. Enumerable.Range(0, 180_000).Select(i => new Frame((i / 100.0) + (random.NextDouble() / 400), 1, 1, FrameSource.Dxgi, 0))],
+        Load = [.. Enumerable.Range(0, 1800).Select(i => new LoadReading { At = i, GraphicsPercent = 90 + (random.NextDouble() * 10), AppGraphicsPercent = 88 + (random.NextDouble() * 10), ProcessorPercent = 20 + (random.NextDouble() * 20), BusiestThreadPercent = 60 + (random.NextDouble() * 30), MemoryAvailableBytes = (8L << 30) + random.Next(1 << 28), MemoryTotalBytes = 32L << 30, PagesReadPerSecond = random.NextDouble() * 50, VideoMemoryUsedBytes = (6L << 30) + random.Next(1 << 28), RefreshHertz = 144 })],
+        VideoMemoryTotalBytes = 12L << 30,
+    };
+    began = Stopwatch.GetTimestamp();
+    GameSession half = SessionBuilder.Build(made);
+    double built = Stopwatch.GetElapsedTime(began).TotalMilliseconds;
+    Console.WriteLine($"half an hour at 100 frames a second: {180_000.0 * System.Runtime.CompilerServices.Unsafe.SizeOf<Frame>() / (1 << 20):N0} MB in memory while recording, worked out in {built:N0} ms, {SessionData.Write(half).Length / 1024.0:N0} KB kept");
     return;
 }
 

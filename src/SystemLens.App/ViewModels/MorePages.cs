@@ -381,6 +381,34 @@ public sealed partial class SettingsViewModel : PageViewModel
         _ = _shell.Changes.RefreshAsync();
     }
 
+    [ObservableProperty]
+    public partial string? SessionsNote { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsConfirmingSessions { get; set; }
+
+    [RelayCommand]
+    public void AskEraseSessions()
+    {
+        SessionsNote = null;
+        IsConfirmingSessions = true;
+    }
+
+    [RelayCommand]
+    public void KeepSessions() => IsConfirmingSessions = false;
+
+    [RelayCommand]
+    public void EraseSessions()
+    {
+        if (IsConfirmingSessions)
+        {
+            _services.History.ClearSessions();
+            IsConfirmingSessions = false;
+            SessionsNote = "Erased.";
+            _shell.Gaming.Reload();
+        }
+    }
+
     [RelayCommand]
     public void OpenProject()
     {
@@ -394,6 +422,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     {
         IsConfirmingClear = false;
         IsConfirmingForget = false;
+        IsConfirmingSessions = false;
     }
 
     partial void OnThemeChanged(ThemeChoice value)

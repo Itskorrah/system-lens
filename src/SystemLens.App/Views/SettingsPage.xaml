@@ -35,6 +35,18 @@
       </StackPanel>
       <TextBlock Text="{Binding ForgetNote}" Style="{StaticResource Muted}" Margin="28,8,0,0" Visibility="{Binding ForgetNote, Converter={StaticResource NotEmpty}}" AutomationProperties.LiveSetting="Polite" />
 
+      <TextBlock Text="Recorded sessions" Style="{StaticResource SectionTitle}" Margin="0,26,0,0" />
+      <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" Text="Gaming records only when you start it. A session holds the file name of the app, the name you gave the session, its frame rates, and how busy the PC was in each second. The newest 100 sessions are kept." />
+      <Button Content="Erase recorded sessions" Command="{Binding AskEraseSessionsCommand}" IsEnabled="{Binding IsConfirmingSessions, Converter={x:Static v:Invert.Instance}}" HorizontalAlignment="Left" Margin="0,12,0,0" />
+      <StackPanel Margin="0,12,0,0" Visibility="{Binding IsConfirmingSessions, Converter={StaticResource Visible}}">
+        <TextBlock Text="This erases every session on the Gaming page. It cannot be undone." TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+          <Button Content="Keep them" Command="{Binding KeepSessionsCommand}" Margin="0,0,8,0" MinWidth="84" AutomationProperties.Name="Keep the recorded sessions" />
+          <Button Content="Erase now" Command="{Binding EraseSessionsCommand}" MinWidth="84" AutomationProperties.Name="Erase all recorded sessions now" />
+        </StackPanel>
+      </StackPanel>
+      <TextBlock Text="{Binding SessionsNote}" Style="{StaticResource Muted}" Margin="0,8,0,0" Visibility="{Binding SessionsNote, Converter={StaticResource NotEmpty}}" AutomationProperties.LiveSetting="Polite" />
+
       <TextBlock Text="Privacy" Style="{StaticResource SectionTitle}" Margin="0,26,0,0" />
       <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" Text="SystemLens has no account and no telemetry. It uses the internet only when you check for app updates or install one. Everything it records stays in this folder." />
       <TextBox Text="{Binding DataFolder, Mode=OneWay}" IsReadOnly="True" Margin="0,8,0,0" AutomationProperties.Name="Data folder" />
