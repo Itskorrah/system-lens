@@ -4,7 +4,7 @@ SystemLens shows you what your Windows PC is doing, explains it in plain languag
 
 It runs entirely on your PC. There is no account and no telemetry. It uses the internet only when you look for apps or updates, use an app list, install something, or test your connection.
 
-> **Status: early alpha.** It works and is tested, but it is new software that can move your files. Read [what is verified](docs/FEATURE_MATRIX.md) and [what it cannot do](docs/KNOWN_LIMITS.md) before you rely on it. The builds are not digitally signed.
+> It is new software that can move your files, so keep a backup of anything you cannot replace. [What is verified](docs/FEATURE_MATRIX.md) and [what it cannot do](docs/KNOWN_LIMITS.md). The builds are not digitally signed.
 
 ![The overview page, with findings, live readings, the busiest apps and drives](docs/images/overview-light.png)
 
@@ -12,7 +12,7 @@ It runs entirely on your PC. There is no account and no telemetry. It uses the i
 
 ## What it does today
 
-- **Overview.** Runs 12 checks on real evidence, such as crashes, drive health, memory pressure and a display running below its best refresh rate. Each finding shows what was seen, how sure it is, and how to check it yourself. There is no health score.
+- **Overview.** Runs 12 checks on real evidence, such as crashes, drive health, memory pressure and a display running below its best refresh rate. Each finding shows what was seen, how sure it is, and how to check it yourself. A finding you do not want to see can be hidden, and shown again. There is no health score.
 - **Activity.** Processor, memory, disk, graphics and network, live and for the last 24 hours. Processes are grouped by app.
 - **Storage.** Scans a drive and shows it as a map and a table. Counts hard links once, separates online-only files, finds the largest files, and finds duplicates by comparing full content. You can rename items or move them to another folder or drive. Names and free space are checked first, and nothing is ever replaced. Deleting uses the Recycle Bin. Where Windows has none, as on USB sticks, you can delete permanently after a separate warning.
 - **For developers.** Shows which Git repositories hold work that exists only on this PC, what `node_modules`, build output and Python environments cost, and which projects use the npm, pip, NuGet and similar caches. Repositories are only read, and Git is never started.
@@ -54,7 +54,7 @@ You need 64-bit Windows 11, or Windows 10 version 2004 or later. Administrator r
 
 3. Unzip it anywhere and run `SystemLens.exe`.
 
-The build is unsigned, so SmartScreen will warn you. If you would rather not trust a download, build it yourself. [Code signing policy](#code-signing-policy) says what is planned.
+The build is unsigned. Windows may show "Windows protected your PC": press **More info**, then **Run anyway**, but only after the checksum matched. Where Smart App Control is on, Windows may block the program without that choice. Do not switch protection off for it. If you would rather not trust a download, build it yourself. [Code signing policy](#code-signing-policy) says what is planned.
 
 To look around without reading anything from your PC, run `SystemLens.exe --demo`.
 

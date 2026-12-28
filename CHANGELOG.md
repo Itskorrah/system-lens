@@ -1,8 +1,16 @@
 # Changelog
 
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). While the version starts with 0, any release may change how things work.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [1.0.0] - 2026-12-29
+
+The first version that is not an alpha. The builds are not digitally signed.
+
+### Added
+
+- A finding on Overview can be hidden. It comes back when something newer happens or it gets more serious, and you can show it again yourself. Nothing on the PC changes.
 
 ## [0.1.0-alpha.15] - 2026-12-29
 

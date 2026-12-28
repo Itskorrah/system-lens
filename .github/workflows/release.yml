@@ -1,6 +1,6 @@
 name: Release
 
-# Push a tag such as v0.1.0-alpha.1 to publish it. The notes come from docs/releases/<tag>.md.
+# Push a tag such as v1.0.0 to publish it. A tag with a hyphen becomes a pre-release. The notes come from docs/releases/<tag>.md.
 on:
   push:
     tags: ["v*"]
