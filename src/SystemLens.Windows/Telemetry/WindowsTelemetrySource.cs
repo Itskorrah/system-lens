@@ -12,6 +12,8 @@ public sealed class WindowsTelemetrySource : ITelemetrySource
 {
     private readonly CounterQuery _counters = new();
     private readonly Dictionary<(int Id, long Created), (long Cpu, long Io)> _previousProcesses = [];
+    private Dictionary<(long Id, long Created), long> _previousThreads = [];
+    private long _previousThreadTimestamp;
     private (long Idle, long Total)? _previousCpu;
     private Dictionary<ulong, (long Received, long Sent)>? _previousNetwork;
     private long _previousTimestamp;
@@ -42,6 +44,57 @@ public sealed class WindowsTelemetrySource : ITelemetrySource
             Processes = includeProcesses ? ReadProcesses(gpuByProcess) : [],
         };
     }
+
+    /// <summary>
+    /// The busiest thread of these processes as a share of one processor thread, taken from the list that the last Read
+    /// with processes fetched. Null the first time, or when none of them runs. No process is opened.
+    /// </summary>
+    internal unsafe double? BusiestThread(IReadOnlySet<int> processes)
+    {
+        // Offsets follow the 64-bit SYSTEM_PROCESS_INFORMATION, which is followed by one SYSTEM_THREAD_INFORMATION for each thread.
+        const int header = 256;
+        const int thread = 80;
+        double seconds = _previousThreadTimestamp == 0 ? 0 : Stopwatch.GetElapsedTime(_previousThreadTimestamp, _previousProcessTimestamp).TotalSeconds;
+        _previousThreadTimestamp = _previousProcessTimestamp;
+        var now = new Dictionary<(long, long), long>();
+        long most = -1;
+        fixed (byte* start = _processBuffer)
+        {
+            for (byte* p = start; ; p += *(uint*)p)
+            {
+                if (processes.Contains((int)*(long*)(p + 80)))
+                {
+                    uint count = *(uint*)(p + 4);
+                    for (byte* t = p + header; count > 0; count--, t += thread)
+                    {
+                        (long, long) id = (*(long*)(t + 48), *(long*)(t + 16));
+                        long busy = *(long*)t + *(long*)(t + 8);
+                        now[id] = busy;
+                        if (_previousThreads.TryGetValue(id, out long before))
+                        {
+                            most = Math.Max(most, busy - before);
+                        }
+                    }
+                }
+
+                if (*(uint*)p == 0)
+                {
+                    break;
+                }
+            }
+        }
+
+        _previousThreads = now;
+        return seconds > 0 && most >= 0 ? Math.Clamp(100.0 * most / (seconds * TimeSpan.TicksPerSecond), 0, 100) : null;
+    }
+
+    /// <summary>Readings that only a recording needs.</summary>
+    internal void AlsoReadMemoryDetails() => _counters.AddMemoryDetails();
+
+    internal double? PagesReadPerSecond() => _counters.PagesRead();
+
+    /// <summary>The memory in use on the graphics card that uses most of its own.</summary>
+    internal long? VideoMemoryUsed() => _counters.VideoMemory();
 
     public void Dispose() => _counters.Dispose();
 
@@ -238,6 +291,8 @@ internal sealed class CounterQuery : IDisposable
     private readonly nint _diskRead;
     private readonly nint _diskWrite;
     private readonly nint _gpu;
+    private nint _pagesRead;
+    private nint _videoMemory;
     private byte[] _buffer = new byte[128 * 1024];
 
     public CounterQuery()
@@ -264,35 +319,42 @@ internal sealed class CounterQuery : IDisposable
     public double? DiskIdle() => Value(_diskIdle);
     public double? DiskRead() => Value(_diskRead);
     public double? DiskWrite() => Value(_diskWrite);
+    public double? PagesRead() => Value(_pagesRead);
+
+    public void AddMemoryDetails()
+    {
+        if (_query != 0)
+        {
+            _pagesRead = Add(@"\Memory\Pages Input/sec");
+            _videoMemory = Add(@"\GPU Adapter Memory(*)\Dedicated Usage");
+        }
+    }
+
+    public unsafe long? VideoMemory()
+    {
+        if (!Fill(_videoMemory, out uint count))
+        {
+            return null;
+        }
+
+        double most = 0;
+        fixed (byte* start = _buffer)
+        {
+            var items = (Pdh.CounterItem*)start;
+            for (uint i = 0; i < count; i++)
+            {
+                most = Math.Max(most, items[i].Value.Status <= 1 ? items[i].Value.Value : 0);
+            }
+        }
+
+        return most > 0 ? (long)most : null;
+    }
 
     /// <summary>Overall use is the busiest single engine, because engines work side by side.</summary>
     public unsafe (double? Busiest, Dictionary<int, double> ByProcess) Gpu()
     {
         var byProcess = new Dictionary<int, double>();
-        if (_gpu == 0)
-        {
-            return (null, byProcess);
-        }
-
-        uint bytes = (uint)_buffer.Length;
-        uint count;
-        uint status;
-        fixed (byte* start = _buffer)
-        {
-            status = Pdh.GetArray(_gpu, Pdh.FormatDouble | Pdh.NoCap100, ref bytes, out count, start);
-        }
-
-        if (status == Pdh.MoreData)
-        {
-            _buffer = new byte[bytes + (32 * 1024)];
-            bytes = (uint)_buffer.Length;
-            fixed (byte* start = _buffer)
-            {
-                status = Pdh.GetArray(_gpu, Pdh.FormatDouble | Pdh.NoCap100, ref bytes, out count, start);
-            }
-        }
-
-        if (status != 0)
+        if (!Fill(_gpu, out uint count))
         {
             return (null, byProcess);
         }
@@ -343,6 +405,35 @@ internal sealed class CounterQuery : IDisposable
         {
             _ = Pdh.CloseQuery(_query);
         }
+    }
+
+    /// <summary>Fetches the values of a counter that has one for each engine or adapter.</summary>
+    private unsafe bool Fill(nint counter, out uint count)
+    {
+        count = 0;
+        if (counter == 0)
+        {
+            return false;
+        }
+
+        uint bytes = (uint)_buffer.Length;
+        uint status;
+        fixed (byte* start = _buffer)
+        {
+            status = Pdh.GetArray(counter, Pdh.FormatDouble | Pdh.NoCap100, ref bytes, out count, start);
+        }
+
+        if (status == Pdh.MoreData)
+        {
+            _buffer = new byte[bytes + (32 * 1024)];
+            bytes = (uint)_buffer.Length;
+            fixed (byte* start = _buffer)
+            {
+                status = Pdh.GetArray(counter, Pdh.FormatDouble | Pdh.NoCap100, ref bytes, out count, start);
+            }
+        }
+
+        return status == 0;
     }
 
     private nint Add(string path) => Pdh.AddEnglishCounter(_query, path, 0, out nint counter) == 0 ? counter : 0;
