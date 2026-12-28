@@ -66,7 +66,8 @@ public sealed partial class RealStartTests : IDisposable
         Assert.NotEqual(0u, AskToEnd(app));
         Assert.False(app.HasExited);
         Element(app, e => e.Current.Name.StartsWith("Windows wanted to close while a change was running.", StringComparison.Ordinal), "the notice");
-        Press(app, "Close");
+        // By its id: the window has a "Close" of its own, which is there before the change has stopped.
+        Answer(app, "CloseButton");
 
         // Whatever was finished by then, every film is in exactly one place, whole.
         string arrived = Path.Combine(home, "Holiday");
