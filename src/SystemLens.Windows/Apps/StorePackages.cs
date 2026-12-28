@@ -56,6 +56,7 @@ public sealed class StorePackages : IStorePackages
         try
         {
             operation.AsTask(new Percent(doing, activity)).GetAwaiter().GetResult();
+            GC.KeepAlive(operation); // The task does not hold on to it. Without it, the answer never arrives.
         }
         catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or IOException or ArgumentException or InvalidOperationException)
         {

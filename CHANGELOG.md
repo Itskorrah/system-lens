@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- Removing a preinstalled app or putting it back could go on forever, although Windows had finished. It happened when SystemLens cleared its own memory at that moment. The wait for WinGet to install or update an app has the same protection now.
+
 ## [0.1.0-alpha.11] - 2026-12-28
 
 ### Added

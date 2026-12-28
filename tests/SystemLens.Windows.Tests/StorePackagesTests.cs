@@ -3,6 +3,7 @@ using SystemLens.Core.Actions;
 using SystemLens.Core.Apps;
 using SystemLens.Core.History;
 using SystemLens.Windows.Apps;
+using Windows.Foundation;
 using Windows.Management.Deployment;
 
 namespace SystemLens.Windows.Tests;
@@ -42,6 +43,7 @@ public class StorePackagesTests
     [DisposableMachineFact]
     public async Task Real_apps_are_removed_put_back_and_missed_when_no_copy_is_left()
     {
+        using var memory = new EagerMemoryCleanup();
         var packages = new StorePackages();
         PreinstalledCheck check = PreinstalledCheck.Of(packages.Read(), Catalog);
         PreinstalledApp[] offered = [.. check.Offered.Take(6)];
@@ -86,10 +88,10 @@ public class StorePackagesTests
                 await Task.Delay(attempt == 0 ? 0 : 1000, TestContext.Current.CancellationToken);
                 try
                 {
-                    answers += "\nDeprovision: " + (await manager.DeprovisionPackageForAllUsersAsync(last.FamilyName)).ErrorText;
+                    answers += "\nDeprovision: " + await Answer(manager.DeprovisionPackageForAllUsersAsync(last.FamilyName));
                     foreach (string copy in manager.FindPackages(last.FamilyName).Select(p => p.Id.FullName).ToArray())
                     {
-                        answers += "\nRemove: " + (await manager.RemovePackageAsync(copy, RemovalOptions.RemoveForAllUsers)).ErrorText;
+                        answers += "\nRemove: " + await Answer(manager.RemovePackageAsync(copy, RemovalOptions.RemoveForAllUsers));
                     }
                 }
                 catch (COMException refusal)
@@ -119,6 +121,13 @@ public class StorePackagesTests
         var problem = Assert.Throws<AppSourceException>(() => packages.Remove(before.FullName, new Quiet()));
         Assert.Contains("does not allow", problem.Message);
         Assert.Equal(before, packages.Installed(AppInstaller));
+    }
+
+    private static async Task<string> Answer(IAsyncOperationWithProgress<DeploymentResult, DeploymentProgress> operation)
+    {
+        string text = (await operation).ErrorText;
+        GC.KeepAlive(operation);
+        return text;
     }
 
     /// <summary>Puts a file where the app keeps its own data.</summary>

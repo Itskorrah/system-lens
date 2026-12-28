@@ -141,6 +141,7 @@ public sealed class WinGetSource(TimeProvider? time = null) : IAppSource
         try
         {
             result = operation.AsTask(CancellationToken.None).GetAwaiter().GetResult();
+            GC.KeepAlive(operation); // The task does not hold on to it. Without it, the answer might never arrive.
         }
         catch (OperationCanceledException) when (Volatile.Read(ref installing))
         {

@@ -53,6 +53,7 @@ public class WinGetTests
     public async Task A_new_app_is_found_installed_and_checked()
     {
         const string Wanted = "junegunn.fzf";
+        using var memory = new EagerMemoryCleanup();
         var source = new WinGetSource();
         AppSearch search = source.Find("fzf", default);
         Assert.Equal((Wanted, null), (search.Apps[0].PackageId, search.Apps[0].InstalledVersion));

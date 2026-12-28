@@ -4,6 +4,8 @@ For whoever picks this up next. Update it when you stop.
 
 **Version:** 0.1.0-alpha.11, which adds profiles. Nothing is half finished.
 
+**Merged but not released yet:** removing a preinstalled app, or putting it back, can wait forever in alpha.7 to alpha.11, although Windows has finished. The fix goes out with the next release.
+
 **Waiting for a person:** no real game has been recorded yet. Record one with Direct3D 11 or 12 and one with Vulkan, and compare the average with the game's own counter. Look for frames shown as missing, a rate that is exactly half or double, and a limit that does not fit. Two things about profiles need a look as well, on a PC whose owner agrees: whether the Game Mode switch in Windows Settings follows, and what the battery profile saves on a laptop.
 
 ## Done
@@ -35,6 +37,7 @@ Do these one at a time and in this order. A feature is finished when it is merge
 - `PackageStatus.VerifyIsOK` says no for nearly every app on a new Windows 11, without a reason. `StorePackages` looks at the named states instead.
 - When Windows has no copy of an app to put back, Windows Server answers 0x80073CF1 and Windows 11 the general 0x80073CF9. Do not claim more than that in a message.
 - Windows clears the copy of a removed app by itself at a moment of its own choosing. A test that takes the copy away must expect to be refused, or to find it gone.
+- The task that `AsTask` or `await` makes from a Windows operation does not hold on to the operation. If .NET clears its memory while Windows works, the answer never arrives, although Windows finishes. Keep the operation with `GC.KeepAlive` until after the answer. Only optimised code shows this, so the Windows tests run without tiered compilation and `EagerMemoryCleanup` clears memory all the time.
 - Asking every package what it depends on takes about 0.3 seconds for 130 packages. `IStorePackages.Installed` avoids it, so use that where only the version matters.
 - `windows-settings.json` decides which settings may be changed. [ADR 8](adr/0008-change-listed-settings-for-one-user.md) gives the rule for adding one, and a test lists every registry value that can be written. `SystemLens.Bench -- --settings` reads the real settings of a PC and prints counts only.
 - Most settings are not stored at all until someone chooses. "Not set" is a state of its own that undo must bring back, not a missing reading.
