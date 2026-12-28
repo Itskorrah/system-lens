@@ -14,6 +14,7 @@ namespace SystemLens.Windows.Actions;
 public sealed class DeleteStepHandler(PathGuard guard, Func<IReadOnlyList<AppFolder>> apps, Func<string, bool?> goesToBin) : IDeleteHandler
 {
     private static readonly StepState Missing = new("missing", "Not there");
+    private static readonly StepState Unreadable = new("unreadable", "Some folders in it cannot be read");
 
     public Type StepType => typeof(DeleteStep);
 
@@ -103,7 +104,7 @@ public sealed class DeleteStepHandler(PathGuard guard, Func<IReadOnlyList<AppFol
     public void Restore(PlanStep step, string restoreData, IProgress<string> activity, CancellationToken cancellation) =>
         throw new IOException("It was deleted for good, so it cannot be put back.");
 
-    private static StepState StateOf(Item item) => new(item.Version, item.Folders.Count == 0 ? item.Description : $"{Format.Plural(item.Files.Count, "file", "files")}, {Format.Bytes(item.Files.Sum(f => f.Bytes))}");
+    private static StepState StateOf(Item item) => item.HasUnreadable ? Unreadable : new(item.Version, item.Folders.Count == 0 ? item.Description : $"{Format.Plural(item.Files.Count, "file", "files")}, {Format.Bytes(item.Files.Sum(f => f.Bytes))}");
 
     /// <summary>Looks at the drive again instead of trusting its own count.</summary>
     private static string Describe(string root, Item item, int removed, Exception problem)
@@ -115,12 +116,20 @@ public sealed class DeleteStepHandler(PathGuard guard, Func<IReadOnlyList<AppFol
             return $"{why}{Format.Count(removed)} of {all} had been deleted when the drive was no longer there. What is left on it could not be checked.";
         }
 
-        ItemFile[] left = [.. item.Files.Where(f => File.Exists(Inside(root, f.Name)))];
-        long bytes = left.Sum(f => f.Bytes);
-        string gone = $"{why}Deleted for good: {Format.Count(item.Files.Count - left.Length)} of {all}, {Format.Bytes(item.Files.Sum(f => f.Bytes) - bytes)}. ";
-        return left.Length == 0
-            ? gone + "Only folders are left in " + root + "."
-            : gone + $"Still there: {Format.Plural(left.Length, "file", "files")}, {Format.Bytes(bytes)}, beginning with {(left[0].Name.Length == 0 ? Path.GetFileName(root) : left[0].Name)}.";
+        // What is there now also holds what changed or arrived in the meantime.
+        Item? now = MoveStepHandler.Read(root);
+        if (now?.HasUnreadable == true)
+        {
+            return $"{why}{Format.Count(removed)} of {all} had been deleted. Some folders cannot be read any more, so what is left could not be counted.";
+        }
+
+        ItemFile[] left = [.. (now?.Files ?? []).OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase)];
+        var names = left.Select(f => f.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        ItemFile[] deleted = [.. item.Files.Where(f => !names.Contains(f.Name))];
+        string gone = $"{why}Deleted for good: {Format.Count(deleted.Length)} of {all}, {Format.Bytes(deleted.Sum(f => f.Bytes))}. ";
+        return now is null ? gone + "Nothing is left."
+            : left.Length == 0 ? gone + "Only folders are left in " + root + "."
+            : gone + $"Still there: {Format.Plural(left.Length, "file", "files")}, {Format.Bytes(left.Sum(f => f.Bytes))}, beginning with {(left[0].Name.Length == 0 ? Path.GetFileName(root) : left[0].Name)}.";
     }
 
     private static string Inside(string root, string name) => name.Length == 0 ? root : Path.Combine(root, name);

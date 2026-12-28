@@ -593,6 +593,8 @@ public class FlowTests
             var row = new RunViewModel(run);
             await row.LookAsync(services.Executor.Observe);
             Assert.Contains(expected, row.Steps[0].Outcome);
+            await row.LookAsync(_ => new StepState("unreadable", "Some folders in it cannot be read"));
+            Assert.EndsWith("cannot be read, so what is left could not be counted.", row.Steps[0].Outcome);
         }
     });
 
