@@ -4,6 +4,8 @@ For whoever picks this up next. Update it when you stop.
 
 **Version:** 0.1.0-alpha.11, which adds profiles. Nothing is half finished.
 
+**Merged but not released yet:** removing a preinstalled app, or putting it back, can wait forever in alpha.7 to alpha.11, although Windows has finished. The fix goes out with the next release.
+
 **Waiting for a person:** no real game has been recorded yet. Record one with Direct3D 11 or 12 and one with Vulkan, and compare the average with the game's own counter. Look for frames shown as missing, a rate that is exactly half or double, and a limit that does not fit. Two things about profiles need a look as well, on a PC whose owner agrees: whether the Game Mode switch in Windows Settings follows, and what the battery profile saves on a laptop.
 
 ## Done
