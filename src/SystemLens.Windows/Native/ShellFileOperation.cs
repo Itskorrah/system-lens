@@ -66,14 +66,16 @@ internal partial interface IFileOperationProgressSink
 /// Lets a delete go ahead only when the shell says it will use the Recycle Bin, and notes where the item
 /// went. The shell sets the recycle flag per item, after it has checked the bin's size limit and the drive.
 /// </summary>
+/// <param name="onlyAsk">Stops every delete, so that the shell only says what it would have done.</param>
 [GeneratedComClass]
-internal sealed partial class RecycleOnlySink : IFileOperationProgressSink
+internal sealed partial class RecycleOnlySink(bool onlyAsk = false) : IFileOperationProgressSink
 {
     private const uint DeleteRecycleIfPossible = 0x80;
     private const int Ok = 0;
     private const int Abort = unchecked((int)0x8000_4004);
 
     public bool WouldDeletePermanently { get; private set; }
+    public bool WouldRecycle { get; private set; }
     public int? DeleteResult { get; private set; }
     public string? RecycledPath { get; private set; }
 
@@ -81,7 +83,8 @@ internal sealed partial class RecycleOnlySink : IFileOperationProgressSink
     {
         if ((flags & DeleteRecycleIfPossible) != 0)
         {
-            return Ok;
+            WouldRecycle = true;
+            return onlyAsk ? Abort : Ok;
         }
 
         WouldDeletePermanently = true;
@@ -136,19 +139,37 @@ internal static partial class Shell32
     [LibraryImport("ole32")]
     private static partial int CoCreateInstance(in Guid type, nint outer, uint context, in Guid iid, out IFileOperation instance);
 
-    /// <summary>Moves one item to the Recycle Bin and returns where it is now. Must run on an STA thread.</summary>
-    public static string Recycle(string path)
+    /// <summary>
+    /// Starts a move to the Recycle Bin that is always stopped before anything happens, and returns what Windows would
+    /// have done, or null when it did not get that far. Must run on an STA thread.
+    /// </summary>
+    public static bool? WouldRecycle(string path)
+    {
+        // As long as this handle is open Windows cannot delete or move the item, even if it ignored the answer to stop.
+        using Microsoft.Win32.SafeHandles.SafeFileHandle hold = Kernel32.HoldInPlace(path);
+        var sink = new RecycleOnlySink(onlyAsk: true);
+        _ = Perform(path, sink);
+        return sink.WouldRecycle ? true : sink.WouldDeletePermanently ? false : null;
+    }
+
+    private static int Perform(string path, RecycleOnlySink sink)
     {
         Marshal.ThrowExceptionForHR(CoCreateInstance(FileOperationClass, 0, ContextInProcess, typeof(IFileOperation).GUID, out IFileOperation operation));
         Marshal.ThrowExceptionForHR(SHCreateItemFromParsingName(path, 0, typeof(IShellItem).GUID, out IShellItem item));
         operation.SetOperationFlags(Silent | NoConfirmation | AllowUndo | NoErrorUi | NoConnectedElements | RecycleOnDelete | EarlyFailure);
-        var sink = new RecycleOnlySink();
         operation.Advise(sink, out uint cookie);
         operation.DeleteItem(item, 0);
         int result = operation.PerformOperations();
         operation.Unadvise(cookie);
         GC.KeepAlive(sink);
+        return result;
+    }
 
+    /// <summary>Moves one item to the Recycle Bin and returns where it is now. Must run on an STA thread.</summary>
+    public static string Recycle(string path)
+    {
+        var sink = new RecycleOnlySink();
+        int result = Perform(path, sink);
         if (sink.WouldDeletePermanently)
         {
             throw new IOException("Windows would delete this permanently instead of using the Recycle Bin, so it was left alone.");

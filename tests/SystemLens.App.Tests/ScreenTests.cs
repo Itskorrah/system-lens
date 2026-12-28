@@ -84,6 +84,8 @@ public partial class ScreenTests
 
             // Enter opens folders only, and never moves the selection off a file.
             DataGrid folders = Find<DataGrid>(window, g => g.Name == "FolderTable");
+            shell.Storage.Open(shell.Storage.Scan!.Root.Find(Demo.DemoDisk.Profile + @"\Downloads")!); // At the top of the drive are only files that Windows needs.
+            await Idle();
             StorageItem file = shell.Storage.Items.First(i => !i.IsFolder);
             folders.SelectedItem = file;
             folders.CurrentCell = new DataGridCellInfo(file, folders.Columns[0]);
@@ -101,10 +103,10 @@ public partial class ScreenTests
             await Idle();
             TextBox entry = Assert.IsType<TextBox>(Keyboard.FocusedElement);
             Assert.Equal(System.IO.Path.GetFileNameWithoutExtension(file.Name), entry.SelectedText);
-            entry.Text = "renamed.sys";
+            entry.Text = "final:cut";
             await Press(Key.Return);
             await Ui.Until(() => shell.Dialog is not null || shell.Prompt!.Problem.Length > 0);
-            Assert.Contains("Windows manages this itself", shell.Prompt!.Problem); // A file such as pagefile.sys.
+            Assert.Contains("cannot contain", shell.Prompt!.Problem);
             await Press(Key.Escape);
             Assert.False(shell.HasLayer);
             await Idle();
@@ -262,6 +264,19 @@ public partial class ScreenTests
             await Check("package caches");
             shell.Storage.Tab = StorageTab.Cleanup;
 
+            shell.Storage.Tab = StorageTab.Map;
+            shell.Storage.Selection = [(@"C:\pagefile.sys", false, 1)];
+            await Ui.Until(() => shell.Storage.SelectionNote.Length > 0);
+            await Check("something that stays");
+            shell.Storage.Selection = [(@"E:\presentation.pptx", false, 1), (Demo.DemoDisk.Profile + @"\Music", true, 1)];
+            await shell.Storage.RecycleSelectionAsync();
+            await Check("no recycle bin");
+            shell.Dialog!.ReviewDeletion();
+            await Ui.Until(() => shell.Dialog?.IsDeletion == true);
+            await Check("deletion review");
+            shell.Dialog!.Cancel();
+
+            shell.Storage.Tab = StorageTab.Cleanup;
             shell.Storage.CleanupRows.First(r => r.CanRecycle).IsSelected = true;
             await shell.Storage.ReviewCleanupAsync();
             await Check("review");

@@ -201,6 +201,55 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
     [NotifyPropertyChangedFor(nameof(SelectionText), nameof(IsSingleSelection), nameof(CanOpenSelection), nameof(CanMoveSelection), nameof(CanRenameSelection))]
     public partial IReadOnlyList<(string Path, bool IsFolder, long Bytes)> Selection { get; set; } = [];
 
+    /// <summary>Why something that is selected has to stay where it is. Known before anyone chooses a destination.</summary>
+    [ObservableProperty]
+    public partial string SelectionNote { get; private set; } = "";
+
+    /// <summary>Nothing in the selection can be moved or renamed.</summary>
+    [ObservableProperty]
+    public partial bool IsSelectionFixed { get; private set; }
+
+    /// <summary>Nothing in the selection can go to the Recycle Bin either.</summary>
+    [ObservableProperty]
+    public partial bool IsSelectionKept { get; private set; }
+
+    partial void OnSelectionChanged(IReadOnlyList<(string Path, bool IsFolder, long Bytes)> value) => _ = ExplainSelectionAsync(value);
+
+    private async Task ExplainSelectionAsync(IReadOnlyList<(string Path, bool IsFolder, long Bytes)> selection)
+    {
+        const int most = 25; // Beyond that the review says it, because each item takes a look at the disk.
+        (SelectionNote, IsSelectionFixed, IsSelectionKept) = ("", false, false);
+        if (!CanMoveSelection || selection.Count > most)
+        {
+            return;
+        }
+
+        (string? Fixed, string? Kept)[] reasons;
+        try
+        {
+            reasons = await Task.Run(() => selection.Select(s => (services.Plans.WhyFixed(s.Path), services.Plans.WhyKept(s.Path))).ToArray());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return; // The review looks again and says what is wrong.
+        }
+
+        int fixedItems = reasons.Count(r => r.Fixed is not null);
+        if (!ReferenceEquals(selection, Selection) || fixedItems == 0)
+        {
+            return;
+        }
+
+        bool all = fixedItems == reasons.Length;
+        bool kept = all && reasons.All(r => r.Kept is not null);
+        string what = kept ? "moved, renamed or deleted" : "moved or renamed";
+        string why = reasons.Select(r => r.Fixed).OfType<string>().Distinct().ToList() is [var one] ? " " + one : "";
+        SelectionNote = reasons.Length == 1 ? $"This cannot be {what}.{why}"
+            : all ? $"None of these can be {what}.{why}"
+            : $"{Format.Count(fixedItems)} of these cannot be {what} and will be left out.{why}";
+        (IsSelectionFixed, IsSelectionKept) = (all, kept);
+    }
+
     public string SelectionText => Selection.Count switch
     {
         0 => "",
@@ -230,14 +279,14 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
     }
 
     [RelayCommand]
-    public Task RecycleSelectionAsync() => Selection.Count == 0 || !CanRecycleSelection ? Task.CompletedTask
+    public Task RecycleSelectionAsync() => Selection.Count == 0 || !CanRecycleSelection || IsSelectionKept ? Task.CompletedTask
         : Tab == StorageTab.Developer ? ReviewDeveloperAsync()
         : ReviewRecycleAsync(Selection);
 
     [RelayCommand]
     public void RenameSelection()
     {
-        if (!CanRenameSelection || Shell.HasLayer)
+        if (!CanRenameSelection || IsSelectionFixed || Shell.HasLayer)
         {
             return;
         }
@@ -257,7 +306,7 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
     [RelayCommand]
     public async Task MoveSelectionAsync()
     {
-        if (!CanMoveSelection || Shell.HasLayer)
+        if (!CanMoveSelection || IsSelectionFixed || Shell.HasLayer)
         {
             return;
         }
@@ -486,7 +535,18 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
         items.Count == 1 ? $"Move {Path.GetFileName(items[0].Path)} to the Recycle Bin" : $"Move {Format.Count(items.Count)} items to the Recycle Bin",
         "You selected these in Storage. SystemLens has not judged whether you need them.",
         ["Apps that use these files will no longer find them.", "Files that sync with OneDrive or a similar service are also removed from your other devices."],
-        [.. items.Select(i => new RecycleRequest(i.Path, i.IsFolder, i.Bytes))]);
+        [.. items.Select(i => new RecycleRequest(i.Path, i.IsFolder, i.Bytes))],
+        mayDelete: true);
+
+    /// <summary>A review of its own, for items that Windows has no Recycle Bin for.</summary>
+    private async Task ReviewDeletionAsync(IReadOnlyList<RecycleRequest> items)
+    {
+        ProposedPlan plan = await Task.Run(() => services.Plans.Delete(items));
+        if (!Shell.HasLayer)
+        {
+            Shell.Dialog = new PlanDialogViewModel(services, plan, "Delete permanently", OnReviewClosed);
+        }
+    }
 
     [RelayCommand]
     public async Task FindDuplicatesAsync()
@@ -644,16 +704,17 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
         }
     }
 
-    private async Task ReviewAsync(string title, string why, IReadOnlyList<string> sideEffects, IReadOnlyList<RecycleRequest> requests)
+    /// <param name="mayDelete">Only for what the user picked item by item. Clean-up and duplicates never lead to a deletion for good.</param>
+    private async Task ReviewAsync(string title, string why, IReadOnlyList<string> sideEffects, IReadOnlyList<RecycleRequest> requests, bool mayDelete = false)
     {
-        ProposedPlan plan = await Task.Run(() => services.Plans.Recycle(title, why, sideEffects, requests));
+        ProposedPlan plan = await Task.Run(() => services.Plans.Recycle(title, why, sideEffects, requests, mayDelete));
         if (plan.Plan.Steps.Count == 0 && plan.LeftOut.Count == 0)
         {
             return;
         }
 
         string label = plan.Plan.Steps.Count == 1 ? "Move to Recycle Bin" : $"Move {Format.Count(plan.Plan.Steps.Count)} items to Recycle Bin";
-        Shell.Dialog = new PlanDialogViewModel(services, plan, label, OnReviewClosed);
+        Shell.Dialog = new PlanDialogViewModel(services, plan, label, OnReviewClosed, items => _ = ReviewDeletionAsync(items));
     }
 
     private void OnReviewClosed(ActionRun? run)
@@ -664,12 +725,17 @@ public sealed partial class StorageViewModel(AppServices services, SystemState s
             return;
         }
 
-        string[] moved = [.. run.Steps.Where(s => s is { Step: RecycleStep, Result: { Status: StepStatus.Succeeded } or { After.Token: "missing" } }).Select(s => s.Step.Target)];
+        string[] moved = [.. run.Steps.Where(s => s is { Step: RecycleStep or DeleteStep, Result: { Status: StepStatus.Succeeded } or { After.Token: "missing" } }).Select(s => s.Step.Target)];
         MoveStep[] placed = [.. run.Steps.Where(s => s is { Step: MoveStep, Result.Status: StepStatus.Succeeded }).Select(s => (MoveStep)s.Step)];
         _ = state.RefreshAsync();
         if (Scan is not null && run.Steps.Any(s => s is { Step: MoveStep, Result.Status: StepStatus.Unverified }))
         {
             ScanNotes = "A move did not finish cleanly, so this scan may no longer match. Scan again to be sure.";
+        }
+
+        if (Scan is not null && run.Steps.Any(s => s is { Step: DeleteStep, Result.Status: StepStatus.Unverified }))
+        {
+            ScanNotes = "Something was only partly deleted, so this scan no longer matches. Scan again to see what is left.";
         }
 
         if (moved.Length + placed.Length == 0)

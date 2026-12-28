@@ -8,7 +8,11 @@ using SystemLens.Core.Storage;
 namespace SystemLens.Core.Actions;
 
 /// <param name="LeftOut">Requested items the plan does not include, with the reason. Shown next to the plan.</param>
-public sealed record ProposedPlan(ActionPlan Plan, IReadOnlyList<(string Target, string Reason)> LeftOut);
+public sealed record ProposedPlan(ActionPlan Plan, IReadOnlyList<(string Target, string Reason)> LeftOut)
+{
+    /// <summary>Items left out because Windows has no Recycle Bin for them, and that could be deleted for good in a review of its own.</summary>
+    public IReadOnlyList<RecycleRequest> OnlyDeletable { get; init; } = [];
+}
 
 public sealed record RecycleRequest(string Path, bool IsDirectory, long Bytes, string? KeptCopyPath = null, string? ContentSha256 = null);
 
@@ -17,13 +21,17 @@ public sealed record SettingRequest(WindowsSetting Setting, SettingChoice Choice
 /// <summary>Builds plans from what the user selected. It observes the current state and changes nothing.</summary>
 public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
 {
+    public const string NoRecycleBin = "Windows cannot put this in the Recycle Bin. The drive has none, or this is too large for it.";
+
     private readonly Dictionary<Type, IStepHandler> _handlers = handlers.ToDictionary(h => h.StepType);
 
-    public ProposedPlan Recycle(string title, string why, IReadOnlyList<string> sideEffects, IEnumerable<RecycleRequest> requests)
+    /// <param name="mayDelete">Names the items that could only be deleted for good. Never for clean-up and duplicates.</param>
+    public ProposedPlan Recycle(string title, string why, IReadOnlyList<string> sideEffects, IEnumerable<RecycleRequest> requests, bool mayDelete = false)
     {
         IStepHandler handler = _handlers[typeof(RecycleStep)];
-        var steps = new List<PlanStep>();
+        var steps = new List<RecycleStep>();
         var leftOut = new List<(string, string)>();
+        var deletable = new List<RecycleRequest>();
         foreach (RecycleRequest request in WithoutNested(requests, r => r.Path, r => r.IsDirectory))
         {
             var draft = new RecycleStep(request.Path, request.IsDirectory, request.Bytes) { Before = new StepState("", "") };
@@ -45,7 +53,21 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
             steps.Add(draft with { Before = now, KeptCopyPath = request.KeptCopyPath, ContentSha256 = request.ContentSha256 });
         }
 
-        long bytes = steps.Sum(s => ((RecycleStep)s).Bytes);
+        if (handler is IRecycleHandler bin)
+        {
+            foreach (RecycleStep step in WithoutBin(bin, steps))
+            {
+                steps.Remove(step);
+                leftOut.Add((step.Path, NoRecycleBin));
+                if (mayDelete && step.KeptCopyPath is null && _handlers.GetValueOrDefault(typeof(DeleteStep)) is IDeleteHandler delete
+                    && delete.Look(step.Path) is { } look && delete.Refuse(look) is null)
+                {
+                    deletable.Add(new RecycleRequest(step.Path, step.IsDirectory, step.Bytes));
+                }
+            }
+        }
+
+        long bytes = steps.Sum(s => s.Bytes);
         return new ProposedPlan(
             new ActionPlan
             {
@@ -56,6 +78,80 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
                 SideEffects = sideEffects,
                 Reversibility = Reversibility.Conditional,
                 HowToReverse = "Put the items back from History or from the Recycle Bin, as long as the bin has not been emptied.",
+            },
+            leftOut)
+        {
+            OnlyDeletable = deletable,
+        };
+    }
+
+    /// <summary>
+    /// Asks from the largest item of each drive down. What has room for one item has room for the smaller ones, so most
+    /// drives need one question. If that is ever wrong, the step itself still refuses to delete.
+    /// </summary>
+    private static List<RecycleStep> WithoutBin(IRecycleHandler bin, List<RecycleStep> steps)
+    {
+        var without = new HashSet<RecycleStep>();
+        foreach (IGrouping<string, RecycleStep> drive in steps.GroupBy(s => Path.GetPathRoot(s.Path)!, StringComparer.OrdinalIgnoreCase))
+        {
+            foreach (RecycleStep step in drive.OrderByDescending(s => s.Bytes))
+            {
+                bool? goes = bin.GoesToBin(step.Path);
+                if (goes == true)
+                {
+                    break;
+                }
+
+                if (goes == false)
+                {
+                    without.Add(step);
+                }
+            }
+        }
+
+        return [.. steps.Where(without.Contains)];
+    }
+
+    /// <summary>Deletes items for good. The handler refuses anything that Windows could put in the Recycle Bin.</summary>
+    public ProposedPlan Delete(IEnumerable<RecycleRequest> requests)
+    {
+        var handler = (IDeleteHandler)_handlers[typeof(DeleteStep)];
+        var steps = new List<DeleteStep>();
+        var leftOut = new List<(string, string)>();
+        foreach (RecycleRequest request in WithoutNested(requests, r => r.Path, r => r.IsDirectory))
+        {
+            if (request.KeptCopyPath is not null)
+            {
+                throw new ArgumentException("Duplicates are never deleted for good.", nameof(requests));
+            }
+
+            DeleteStep? step = handler.Look(request.Path);
+            if ((step is null ? "It is no longer there." : handler.Refuse(step)) is { } reason)
+            {
+                leftOut.Add((request.Path, reason));
+            }
+            else
+            {
+                steps.Add(step!);
+            }
+        }
+
+        string amount = $"{Format.Plural(steps.Sum(s => s.Files), "file", "files")}, {Format.Bytes(steps.Sum(s => s.Bytes))}";
+        return new ProposedPlan(
+            new ActionPlan
+            {
+                Title = steps.Count == 1 ? $"Delete {Path.GetFileName(steps[0].Path)} permanently" : $"Delete {Format.Count(steps.Count)} items permanently",
+                Why = "You chose these items. Windows has no Recycle Bin for them, so nothing keeps a copy.",
+                Steps = steps,
+                ExpectedBenefit = $"{amount}. The space becomes free at once.",
+                SideEffects =
+                [
+                    "SystemLens cannot bring these items back, and neither can Windows.",
+                    "Apps that use these files will no longer find them.",
+                    "You can stop between two files. What was deleted until then stays deleted, and the result says what is left.",
+                ],
+                Reversibility = Reversibility.None,
+                HowToReverse = "This cannot be undone. Only a backup or another copy of yours can bring the files back.",
             },
             leftOut);
     }
@@ -138,6 +234,12 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
             },
             leftOut);
     }
+
+    /// <summary>Why this can be neither moved nor renamed, wherever it would go, or null.</summary>
+    public string? WhyFixed(string path) => ((IMoveHandler)_handlers[typeof(MoveStep)]).WhyFixed(path);
+
+    /// <summary>Why this can never go to the Recycle Bin or be deleted, or null.</summary>
+    public string? WhyKept(string path) => _handlers[typeof(RecycleStep)].Refuse(new RecycleStep(path, false, 0) { Before = new StepState("", "") });
 
     public ProposedPlan Rename(MoveRequest item, string newName)
     {

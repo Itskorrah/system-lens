@@ -17,6 +17,7 @@ namespace SystemLens.Core.Actions;
 [JsonDerivedType(typeof(MoveStep), "move")]
 [JsonDerivedType(typeof(RemoveAppStep), "remove-app")]
 [JsonDerivedType(typeof(SettingStep), "setting")]
+[JsonDerivedType(typeof(DeleteStep), "delete")]
 public abstract record PlanStep
 {
     /// <summary>State seen when the plan was made. If it differs at run time, the step is skipped.</summary>
@@ -55,6 +56,15 @@ public sealed record RecycleStep(string Path, bool IsDirectory, long Bytes) : Pl
     public override string Title => "Move to Recycle Bin";
     public override string Target => Path;
     public override string ProposedState => "In the Recycle Bin";
+}
+
+/// <summary>Deletes one item for good. Only for something that Windows cannot put in the Recycle Bin, and there is no undo.</summary>
+/// <param name="Files">How many files the review showed, all of them together with <paramref name="Bytes"/>.</param>
+public sealed record DeleteStep(string Path, bool IsDirectory, long Files, long Bytes) : PlanStep
+{
+    public override string Title => "Delete permanently";
+    public override string Target => Path;
+    public override string ProposedState => "Deleted for good";
 }
 
 /// <summary>Gives one item a new place or a new name. A rename is a move within the same folder.</summary>

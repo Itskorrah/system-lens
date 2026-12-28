@@ -15,3 +15,4 @@ Each record explains one decision that would be costly to reverse. Add a new rec
 11. [A profile is one reviewed change of listed settings](0011-profiles-are-reviewed-setting-changes.md)
 12. [Read connections and devices as a normal user, and test only on request](0012-what-a-normal-user-may-read-and-test.md)
 13. [Explain the system file check, and do not run it](0013-no-elevated-helper-for-system-files.md)
+14. [Delete for good where Windows has no Recycle Bin](0014-delete-for-good-where-windows-has-no-bin.md)

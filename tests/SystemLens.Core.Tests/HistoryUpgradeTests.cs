@@ -12,10 +12,11 @@ public sealed class HistoryUpgradeTests : IDisposable
 {
     private const string FeedbackHub = "Microsoft.WindowsFeedbackHub_8wekyb3d8bbwe";
     private static readonly DateTimeOffset Now = new(2026, 12, 21, 9, 0, 0, TimeSpan.Zero);
-    private static readonly string[] Kinds = ["recycle", "startup", "update", "startup", "startup", "install", "move", "remove-app", "setting", "setting"];
+    private static readonly string[] Kinds = ["recycle", "startup", "update", "startup", "startup", "install", "move", "remove-app", "setting", "setting", "delete"];
     private readonly string _folder = Directory.CreateTempSubdirectory("systemlens-test-").FullName;
 
-    public static TheoryData<int> Alphas => [.. Enumerable.Range(2, 12)];
+    // Alpha.14 wrote the same as alpha.13.
+    public static TheoryData<int> Alphas => [.. Enumerable.Range(2, 12), 15];
 
     private string File => Path.Combine(_folder, "history.db");
 
@@ -45,13 +46,19 @@ public sealed class HistoryUpgradeTests : IDisposable
         Write(alpha);
         using HistoryStore store = Open();
         ActionRun[] runs = [.. store.Recent(100).Reverse()];
-        int expected = alpha switch { 2 => 5, 3 => 6, < 7 => 7, 7 => 8, < 11 => 9, _ => 10 };
+        int expected = alpha switch { 2 => 5, 3 => 6, < 7 => 7, 7 => 8, < 11 => 9, < 15 => 10, _ => 11 };
         Assert.Equal(Kinds[..expected], runs.Select(r => PlanJson(r.Plan.Steps[0])));
         Assert.All(runs, r => Assert.True(r.IsReadable));
         Assert.All(runs, r => Assert.Equal(r.Plan.Steps.Count, r.Steps.Count));
 
         // What can be undone: the recycled file, both kinds of start-up change, and later the move, the app and the settings.
-        Assert.Equal(new[] { true, true, false, false, false, false, true, true, true, true }[..expected], runs.Select(r => r.CanRestore));
+        Assert.Equal(new[] { true, true, false, false, false, false, true, true, true, true, false }[..expected], runs.Select(r => r.CanRestore));
+        if (alpha >= 15)
+        {
+            Assert.Equal([StepStatus.Succeeded, StepStatus.Unverified], runs[10].Steps.Select(s => s.Result.Status));
+            Assert.Contains("Still there: 2 files", runs[10].Steps[1].Result.Message);
+        }
+
         Assert.Equal(RunStatus.Interrupted, runs[3].Status);
 
         Assert.Equal((12.5, null), (Assert.Single(store.Minutes(Now.AddDays(-2))).CpuPercent, store.Minutes(Now.AddDays(-2))[0].DiskActivePercent));

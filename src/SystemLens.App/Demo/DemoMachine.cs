@@ -33,7 +33,7 @@ internal static class DemoMachine
         var packages = new DemoStorePackages();
         var settings = new DemoSettings();
         var apps = new DemoApps(packages);
-        IStepHandler[] handlers = [new DemoRecycleHandler(disk), new DemoMoveHandler(disk), new Windows.Actions.StartupStepHandler(startup), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()), new SettingStepHandler(settings, SettingsCatalog.Load())];
+        IStepHandler[] handlers = [new DemoRecycleHandler(disk), new DemoMoveHandler(disk), new DemoDeleteHandler(disk), new Windows.Actions.StartupStepHandler(startup), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()), new SettingStepHandler(settings, SettingsCatalog.Load())];
         var telemetry = new DemoTelemetry();
         var monitor = new MonitorService(telemetry, history, dispatcher);
         foreach (SystemSample sample in telemetry.Past(150))
@@ -139,6 +139,7 @@ internal static class DemoMachine
         [
             new VolumeInfo(@"C:\", "", "NTFS", 930 * GB, disk.FreeBytes(@"C:\"), true),
             new VolumeInfo(@"D:\", "Archive", "NTFS", 1863 * GB, disk.FreeBytes(@"D:\"), false),
+            new VolumeInfo(@"E:\", "USB stick", "exFAT", DemoDisk.StickBytes, disk.FreeBytes(@"E:\"), false),
         ];
 
         public IReadOnlyList<StabilityEvent> ReadStability()
@@ -479,7 +480,8 @@ internal sealed class DemoMoveHandler(DemoDisk disk) : IMoveHandler
     public bool IsOtherDrive(string path, string folder) => char.ToUpperInvariant(path[0]) != char.ToUpperInvariant(folder[0]);
     public long SpaceNeeded(MoveStep step) => step.Bytes;
     public long FreeBytes(string folder) => disk.FreeBytes(folder);
-    public bool KeepsDetails(string folder) => true;
+    public bool KeepsDetails(string folder) => !folder.StartsWith('E');
+    public string? WhyFixed(string path) => MoveRules.WhyFixed(path, _guard, Apps);
 
     public StepState Observe(PlanStep step)
     {
@@ -531,11 +533,16 @@ internal sealed class DemoMoveHandler(DemoDisk disk) : IMoveHandler
     }
 }
 
-internal sealed class DemoRecycleHandler(DemoDisk disk) : IStepHandler
+/// <summary>The made-up USB stick has no Recycle Bin, like a real one.</summary>
+internal sealed class DemoRecycleHandler(DemoDisk disk) : IRecycleHandler
 {
+    public static bool HasBin(string path) => !path.StartsWith('E');
+
     private readonly PathGuard _guard = new([@"C:\Windows", @"C:\Program Files", @"C:\Program Files (x86)", @"C:\ProgramData"], [DemoDisk.Profile, DemoDisk.LocalAppData, DemoDisk.LocalAppData + @"\Temp"]);
 
     public Type StepType => typeof(RecycleStep);
+
+    public bool? GoesToBin(string path) => HasBin(path);
 
     public StepState Observe(PlanStep step) => disk.Exists(step.Target)
         ? new StepState("there", Core.Formatting.Format.Bytes(((RecycleStep)step).Bytes))
@@ -552,4 +559,52 @@ internal sealed class DemoRecycleHandler(DemoDisk disk) : IStepHandler
     }
 
     public void Restore(PlanStep step, string restoreData, IProgress<string> activity, CancellationToken cancellation) => disk.Hide(step.Target, false);
+}
+
+internal sealed class DemoDeleteHandler(DemoDisk disk) : IDeleteHandler
+{
+    private static readonly PathGuard Guard = new([], []);
+
+    public Type StepType => typeof(DeleteStep);
+
+    public DeleteStep? Look(string path)
+    {
+        if (!disk.Exists(path))
+        {
+            return null;
+        }
+
+        List<RawEntry> beside = [];
+        disk.Read(Path.GetDirectoryName(path)!, beside);
+        RawEntry entry = beside.First(e => e.Name.Equals(Path.GetFileName(path), StringComparison.OrdinalIgnoreCase));
+        (long files, long bytes) = entry.IsDirectory ? Count(path) : (1, entry.LogicalBytes);
+        return new DeleteStep(path, entry.IsDirectory, files, bytes) { Before = new StepState("there", $"{Core.Formatting.Format.Plural(files, "file", "files")}, {Core.Formatting.Format.Bytes(bytes)}") };
+    }
+
+    public StepState Observe(PlanStep step) => Look(step.Target)?.Before ?? new StepState("missing", "Not there");
+    public bool IsSatisfied(PlanStep step, StepState state) => state.Token == "missing";
+    public string? Refuse(PlanStep step) => Guard.Check(step.Target) ?? (DemoRecycleHandler.HasBin(step.Target) ? "Windows can put this in the Recycle Bin, so SystemLens does not delete it for good." : null);
+
+    public StepOutcome Execute(PlanStep step, IProgress<string> activity, CancellationToken cancellation)
+    {
+        Thread.Sleep(120);
+        disk.Delete(step.Target, ((DeleteStep)step).Bytes);
+        return new StepOutcome(null);
+    }
+
+    public void Restore(PlanStep step, string restoreData, IProgress<string> activity, CancellationToken cancellation) => throw new IOException("It was deleted for good.");
+
+    private (long Files, long Bytes) Count(string folder)
+    {
+        List<RawEntry> entries = [];
+        disk.Read(folder, entries);
+        (long files, long bytes) = (0, 0);
+        foreach (RawEntry entry in entries)
+        {
+            (long f, long b) = entry.IsDirectory ? Count(Path.Combine(folder, entry.Name)) : (1, entry.LogicalBytes);
+            (files, bytes) = (files + f, bytes + b);
+        }
+
+        return (files, bytes);
+    }
 }

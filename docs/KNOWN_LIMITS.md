@@ -12,6 +12,7 @@ Everything SystemLens cannot do, cannot know or has not been tried with. The [fe
 - Drives with FAT32 or exFAT cannot keep Windows permissions or the mark that a file came from the internet. The review tells you when that applies.
 - Alternate streams of files are copied to another drive, but not those attached to a folder itself. They are very rare.
 - Many small files are slow to move to another drive. 3,000 of them took about 11 seconds on one PC.
+- What you delete permanently is gone. SystemLens offers that only where Windows has no Recycle Bin, such as on a USB stick. It was tested on a disk image, not on a real stick.
 - Undo from the Recycle Bin works until the bin is emptied, by you or by Windows. If SystemLens is cut off at the very moment an item goes there, put it back from the Recycle Bin yourself.
 - Files in a synced folder are also removed from your other devices.
 - An app that does not tell Windows where it is installed cannot be recognised, so moving or recycling its folder is not refused.

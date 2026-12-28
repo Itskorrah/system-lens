@@ -10,19 +10,20 @@ internal sealed class DemoDisk : IDirectoryReader, IFileContent
     public const string Profile = @"C:\Users\Alex";
     public const string LocalAppData = Profile + @"\AppData\Local";
     public const long FreeOnC = 368L << 30;
-    private const long FreeOnD = 1204L << 30;
+    public const long StickBytes = 58L << 30;
     private const long GB = 1L << 30;
     private const long MB = 1L << 20;
     private readonly Dictionary<string, List<RawEntry>> _folders = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _hidden = new(StringComparer.OrdinalIgnoreCase);
     private readonly Random _random = new(3);
     private ulong _nextId = 1;
-    private long _movedToD;
+    private readonly Dictionary<char, long> _free = new() { ['C'] = FreeOnC, ['D'] = 1204L << 30, ['E'] = 41L << 30 };
 
     public DemoDisk()
     {
         Folder(@"C:\");
         Folder(@"D:\");
+        Folder(@"E:\");
         Many(@"C:\Windows\System32", "module{0:000}.dll", 700, 12.6 * GB);
         Many(@"C:\Windows\WinSxS\Store", "component{0:000}.dll", 600, 9.1 * GB);
         Many(@"C:\Windows\Installer", "{0:x6}.msi", 60, 3.2 * GB);
@@ -75,6 +76,9 @@ internal sealed class DemoDisk : IDirectoryReader, IFileContent
         File(Profile + @"\Desktop\Install\PhotoStudio-Setup.exe", 310 * MB, 120);
         File(Profile + @"\Downloads\holiday-photos.zip", (long)(3.1 * GB), 75);
         Many(@"D:\Archive", "backup-{0:00}.7z", 12, 659 * GB);
+        Many(@"E:\Trip photos", "P{0:0000}.jpg", 340, 2.6 * GB);
+        Many(@"E:\Old backup", "part{0:00}.zip", 24, 13.4 * GB);
+        File(@"E:\presentation.pptx", 38 * MB, 12);
         foreach ((string project, int age) in new[] { ("shop-app", 4), ("ml-notes", 21), ("inventory", 34), ("old-portfolio", 610), ("recipes", 19), ("trip-planner", 88) })
         {
             File($@"{Profile}\source\{project}\.git\HEAD", MB / 256, age);
@@ -105,7 +109,22 @@ internal sealed class DemoDisk : IDirectoryReader, IFileContent
         }
     }
 
-    public long FreeBytes(string path) => path.StartsWith('D') ? FreeOnD - Interlocked.Read(ref _movedToD) : FreeOnC + Interlocked.Read(ref _movedToD);
+    public long FreeBytes(string path)
+    {
+        lock (_hidden)
+        {
+            return _free.GetValueOrDefault(char.ToUpperInvariant(path[0]));
+        }
+    }
+
+    public void Delete(string path, long bytes)
+    {
+        lock (_hidden)
+        {
+            _hidden.Add(path);
+            _free[char.ToUpperInvariant(path[0])] += bytes;
+        }
+    }
 
     public void Move(string from, string to, long bytes)
     {
@@ -123,7 +142,8 @@ internal sealed class DemoDisk : IDirectoryReader, IFileContent
 
             if (from[0] != to[0])
             {
-                Interlocked.Add(ref _movedToD, to[0] == 'D' ? bytes : -bytes);
+                _free[char.ToUpperInvariant(from[0])] += bytes;
+                _free[char.ToUpperInvariant(to[0])] -= bytes;
             }
         }
     }

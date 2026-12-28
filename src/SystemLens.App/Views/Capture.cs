@@ -65,6 +65,31 @@ internal static class Capture
             storage.DeveloperView = DeveloperView.Folders;
         }
 
+        static async Task Until(Func<bool> condition)
+        {
+            while (!condition())
+            {
+                await Task.Delay(20);
+            }
+        }
+
+        async Task ShootDeletion(string before, string after, double width, double height, double scale)
+        {
+            StorageViewModel storage = shell.Storage;
+            storage.Selection = [(@"C:\Windows", true, 24L << 30)];
+            await Until(() => storage.SelectionNote.Length > 0);
+            await Shoot(before + "selection-stays" + after, width, height, scale);
+            storage.Selection = [(@"E:\Trip photos", true, 3L << 30), (@"E:\presentation.pptx", false, 38L << 20)];
+            await storage.RecycleSelectionAsync();
+            await Shoot(before + "delete-offer" + after, width, height, scale);
+            PlanDialogViewModel offer = shell.Dialog!;
+            offer.ReviewDeletion();
+            await Until(() => shell.Dialog is not null && shell.Dialog != offer);
+            await Shoot(before + "delete-review" + after, width, height, scale);
+            shell.Dialog!.Cancel();
+            storage.Selection = [];
+        }
+
         async Task ShootPreinstalled(AppsViewModel apps, string before, string after, double width, double height, double scale)
         {
             PreinstalledViewModel view = apps.Preinstalled;
@@ -408,6 +433,7 @@ internal static class Capture
                 await Shoot("rename-problem" + suffix, 1280, 820);
                 shell.Prompt.Cancel();
                 storage.Tab = StorageTab.Map;
+                await ShootDeletion("", suffix, 1280, 820, 1);
                 AppsViewModel apps = shell.Pages.OfType<AppsViewModel>().Single();
                 shell.SelectedPage = apps;
                 apps.Tab = AppsTab.Updates;
@@ -497,6 +523,7 @@ internal static class Capture
                 await shell.Prompt.AcceptAsync();
                 await Shoot(label + "-move-review", width, height, scale);
                 shell.Dialog!.Cancel();
+                await ShootDeletion(label + "-", "", width, height, scale);
                 storage.Selection = [];
                 AppsViewModel apps = shell.Pages.OfType<AppsViewModel>().Single();
                 shell.SelectedPage = apps;

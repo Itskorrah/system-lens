@@ -8,7 +8,7 @@ This is a small open-source project with no guaranteed response time. Only the l
 
 ## What counts
 
-SystemLens can move files to the Recycle Bin and change startup entries, so these matter most:
+SystemLens can move and delete files and change startup entries and settings, so these matter most:
 
 - a way to make it change something the user did not review
 - a path, link or file name that gets past the protection of Windows and app folders

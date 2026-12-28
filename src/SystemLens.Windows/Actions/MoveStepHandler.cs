@@ -48,6 +48,8 @@ public sealed class MoveStepHandler(PathGuard guard, Func<IReadOnlyList<AppFolde
 
     public bool KeepsDetails(string folder) => Kernel32.FileSystemOf(folder) is "NTFS" or "ReFS";
 
+    public string? WhyFixed(string path) => MoveRules.WhyFixed(path, guard, apps()) ?? Links.Find(path) ?? RecycleStepHandler.CheckRealPlace(path, guard);
+
     public long SpaceNeeded(MoveStep step) => SpaceNeeded(Read(step.Path), Path.GetDirectoryName(step.Destination)!);
 
     /// <summary>Covers both places, so a change at either end after the review stops the step.</summary>
@@ -214,7 +216,7 @@ public sealed class MoveStepHandler(PathGuard guard, Func<IReadOnlyList<AppFolde
     }
 
     /// <summary>Everything the handler needs to know about one file or folder.</summary>
-    private static Item? Read(string path, bool exactName = false)
+    internal static Item? Read(string path, bool exactName = false)
     {
         if (exactName && Path.GetDirectoryName(path) is { } parent
             && (!Directory.Exists(parent) || !new DirectoryInfo(parent).EnumerateFileSystemInfos().Any(i => i.Name == Path.GetFileName(path))))

@@ -1,6 +1,6 @@
 # SystemLens
 
-SystemLens shows you what your Windows PC is doing, explains it in plain language, and lets you change things with a preview first and an undo after.
+SystemLens shows you what your Windows PC is doing, explains it in plain language, and lets you change things with a preview first and an undo after. Where there is no undo, it says so before you confirm.
 
 It runs entirely on your PC. There is no account and no telemetry. It uses the internet only when you look for apps or updates, use an app list, install something, or test your connection.
 
@@ -14,7 +14,7 @@ It runs entirely on your PC. There is no account and no telemetry. It uses the i
 
 - **Overview.** Runs 12 checks on real evidence, such as crashes, drive health, memory pressure and a display running below its best refresh rate. Each finding shows what was seen, how sure it is, and how to check it yourself. There is no health score.
 - **Activity.** Processor, memory, disk, graphics and network, live and for the last 24 hours. Processes are grouped by app.
-- **Storage.** Scans a drive and shows it as a map and a table. Counts hard links once, separates online-only files, finds the largest files, and finds duplicates by comparing full content. You can rename items or move them to another folder or drive. Names and free space are checked first, and nothing is ever replaced.
+- **Storage.** Scans a drive and shows it as a map and a table. Counts hard links once, separates online-only files, finds the largest files, and finds duplicates by comparing full content. You can rename items or move them to another folder or drive. Names and free space are checked first, and nothing is ever replaced. Deleting uses the Recycle Bin. Where Windows has none, as on USB sticks, you can delete permanently after a separate warning.
 - **For developers.** Shows which Git repositories hold work that exists only on this PC, what `node_modules`, build output and Python environments cost, and which projects use the npm, pip, NuGet and similar caches. Repositories are only read, and Git is never started.
 - **Clean up.** Measures known leftovers and says what you lose by removing them. Nothing is preselected. Items go to the Recycle Bin.
 - **Startup apps.** Turns your own startup entries on or off, the same way Task Manager does.

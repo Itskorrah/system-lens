@@ -32,6 +32,16 @@ public partial class PlanDialog : UserControl
     }
 }
 
+/// <summary>Visible when every value is true.</summary>
+public sealed class AllTrue : IMultiValueConverter
+{
+    public static AllTrue Instance { get; } = new();
+
+    public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture) => values.All(v => v is true) ? Visibility.Visible : Visibility.Collapsed;
+
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) => throw new NotSupportedException();
+}
+
 /// <summary>Shows the check mark only for a step that ran without a problem.</summary>
 public sealed class StepSucceeded : IMultiValueConverter
 {

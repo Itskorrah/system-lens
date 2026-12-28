@@ -154,6 +154,7 @@ public class MoveTests
         public long SpaceNeeded(MoveStep step) => step.Bytes;
         public long FreeBytes(string folder) => Free;
         public bool KeepsDetails(string folder) => true;
+        public string? WhyFixed(string path) => MoveRules.WhyFixed(path, Guard, []);
         public StepState Observe(PlanStep step) => new("there", "10 B");
         public bool IsSatisfied(PlanStep step, StepState state) => false;
         public string? Refuse(PlanStep step) => MoveRules.Check((MoveStep)step, Guard, []);

@@ -56,6 +56,8 @@ Services and scheduled tasks have no place in this order yet.
 - Turning on a provider takes effect a moment later, so the first frames of a program can be missed. Tests wait until frames arrive and count from there.
 - `profiles.json` may name only entries of `windows-settings.json`. [ADR 11](adr/0011-profiles-are-reviewed-setting-changes.md) says how a profile is remembered. `SystemLens.Bench -- --profiles` reads how each would find a real PC and prints counts only.
 - Whether a profile is on is worked out from the record of its change. Do not add a second place that says so. The mark `profile.on` only names the change.
+- `DeleteStep` is new after alpha.14, so alpha.14 and older list a record with it as unreadable. That is the normal price of a new kind of step: say it in the release notes and add a history file.
+- Whether Windows has a Recycle Bin for an item is asked by starting a recycling operation and aborting it in `PreDeleteItem`. See `ShellFileOperation.cs`.
 - A step handler can give what undo needs before the change, through `Prepare`. Do that for new handlers, or a crash in the middle loses it.
 - For the colours, "not set" is not what Windows is delivered with. `defaultText` in the list says what people have, and `default` what Windows does when nothing is stored.
 - WPF stores `AutomationProperties.LiveSetting` but tells nobody when the text changes. Use `LiveText` for any message that a screen reader should say.
