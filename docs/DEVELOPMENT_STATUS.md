@@ -14,7 +14,7 @@ The app, action pipeline, storage tools, findings, explanations, history, demo, 
 
 Do these one at a time and in this order. A feature is finished when it is merged with green checks, this file is up to date, and a small alpha release is out. The [roadmap](ROADMAP.md) says more about each.
 
-1. Version 1.1, in the order of the [roadmap](ROADMAP.md). Part 1, more to measure, part 2, automatic recording, part 3, comparing, and part 4, what else happened at a stutter, are done. Part 5, search, comes next.
+1. Version 1.1, in the order of the [roadmap](ROADMAP.md). Part 1, more to measure, part 2, automatic recording, part 3, comparing, part 4, what else happened at a stutter, and part 5, search, are done. Part 6, a look of your own, comes next.
 2. Fix what testers find.
 3. Signing, once the project is better known and SignPath Foundation accepts it, and then the WinGet catalogue. The [code signing policy](CODE_SIGNING_POLICY.md) says how. They declined on 29 December 2026.
 
@@ -23,6 +23,7 @@ Services and scheduled tasks have no place in this order yet.
 ## Good to know
 
 - `SystemLens.exe --background --demo` shows the icon beside the clock with a made-up game, and `SystemLens.Bench -- --watch` measures what looking for games costs. Neither changes anything. Windows remembers every program that ever showed an icon there.
+- A new page, tab or part of the settings needs an entry in `SearchViewModel`, with the words people use for it. `SearchTests` fails when a tab is not reached. `SystemLens.Bench -- --search` measures the search with the apps of a real PC and prints counts only.
 - `--demo` and `--capture` are the quickest way to see a change. Never commit a capture made without `--demo`.
 - Tests marked `DisposableMachineFact` are skipped on your PC, so a local pass says nothing about them. After changing a step handler, read the CI result before you build on it.
 - WPF allows one `Application` per process, so app tests share one interface thread. See `Ui.cs`.

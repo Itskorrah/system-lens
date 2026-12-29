@@ -485,6 +485,11 @@ internal static class Capture
             shell.Search.Open();
             shell.Search.Query = "mem";
             await Shoot("search" + suffix, 1280, 820);
+            await shell.Search.ReadOwnAsync();
+            shell.Search.Query = "old qeust";
+            await Shoot("search-own" + suffix, 1280, 820);
+            shell.Search.Query = "zzzz";
+            await Shoot("search-nothing" + suffix, 1280, 820);
             shell.Search.Close();
             foreach (HistoryTab tab in Enum.GetValues<HistoryTab>())
             {
@@ -598,6 +603,11 @@ internal static class Capture
 
             if (services.IsDemo)
             {
+                shell.Search.Open();
+                await shell.Search.ReadOwnAsync();
+                shell.Search.Query = "code editr";
+                await Shoot(label + "-search", width, height, scale);
+                shell.Search.Close();
                 await ShootGaming(label + "-", "", width, height, scale);
                 await ShootConnection(label + "-", "", width, height, scale);
                 shell.SelectedPage = storage;

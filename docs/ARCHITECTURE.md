@@ -36,6 +36,8 @@ References only point downward. Core defines interfaces such as `IDirectoryReade
 
 **Connection.** `ConnectionProbe` reads adapters, routes and the proxy into `ConnectionFacts` without sending anything. When the user starts the test, `ConnectionCheck` asks the router, the name server and the test page one after the other and collects a `ConnectionTest`. `ConnectionReport` works out from these two where the way stops or slows down. `ConnectionCheck.Contacts` lists who would be asked, and a test checks that nobody else is. See [ADR 12](adr/0012-what-a-normal-user-may-read-and-test.md).
 
+**Search.** `SearchIndex` holds names, everyday words and short texts in memory and ranks them for a query, also with typing mistakes. `SearchViewModel` fills one with every place in the app and, each time it opens, a second one with the sessions and apps of this PC. See [ADR 19](adr/0019-search-in-memory-and-forgive-mistakes.md).
+
 **Devices.** `DeviceReader` reads the connected devices with their problem codes and drivers. `DeviceReport` groups them for the table, and `DeviceProblems` explains a code in plain words. System files are only explained, as [ADR 13](adr/0013-no-elevated-helper-for-system-files.md) decides.
 
 **Explanations.** `KnowledgeBase` loads topics from `topics.json`. Lines for "On this PC" contain placeholders such as `{memory.inUse}`. A line appears only when every value in it is known.

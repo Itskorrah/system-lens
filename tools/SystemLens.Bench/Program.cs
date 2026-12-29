@@ -11,6 +11,7 @@
 // "--devices" reads the connected devices and their drivers, and prints counts only.
 // "--frames" listens to presented frames for ten seconds, then records the app in front for twenty, and prints counts and costs, without names.
 // "--watch" measures what waiting for a game costs, and counts the games that launchers have installed, without names. It records nothing.
+// "--search" searches the names of the installed apps in memory, and prints counts and times, without names.
 using System.Diagnostics;
 using SystemLens.Core.Apps;
 using SystemLens.Core.Changes;
@@ -21,6 +22,7 @@ using SystemLens.Core.Gaming.Automatic;
 using SystemLens.Core.History;
 using SystemLens.Core.Profiles;
 using SystemLens.Core.Repositories;
+using SystemLens.Core.Search;
 using SystemLens.Core.Settings;
 using SystemLens.Core.Storage;
 using SystemLens.Windows.Apps;
@@ -41,6 +43,34 @@ if (args is ["--updates"])
         AppUpdate? one = check.Updates.Count > 0 ? check.Updates[0] : null;
         bool same = one is null || source.InstalledVersion(one.PackageId) == one.InstalledVersion;
         Console.WriteLine($"updates {run}: {check.Installed} apps, {check.Known} in the catalogue, {check.Updates.Count} updates, {check.Updates.Count(u => u.NeedsAgreement)} need an agreement, {check.Updates.Count(u => u.AsksForAdmin)} may ask for approval, version read back {(same ? "matches" : "DIFFERS")}, {Stopwatch.GetElapsedTime(start).TotalSeconds:N1} s");
+    }
+
+    return;
+}
+
+if (args is ["--search"])
+{
+    long start = Stopwatch.GetTimestamp();
+    var apps = InstalledAppsReader.Read();
+    Console.WriteLine($"apps: {apps.Count} read in {Stopwatch.GetElapsedTime(start).TotalMilliseconds:N0} ms");
+    foreach (int entries in new[] { apps.Count, 5000 })
+    {
+        var index = new SearchIndex<int>();
+        start = Stopwatch.GetTimestamp();
+        for (int i = 0; i < entries; i++)
+        {
+            index.Add(i, apps[i % apps.Count].Name + (i < apps.Count ? "" : " " + (char)(97 + (i % 26)) + i), "session game", apps[i % apps.Count].Publisher ?? "");
+        }
+
+        double built = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        string[] typed = ["m", "mic", "micro", "microsfot", "visual studoi code", "why is my computer so slow", "zzzzzzzz"];
+        double[] times = [.. Enumerable.Range(0, 20).SelectMany(_ => typed).Select(t =>
+        {
+            long at = Stopwatch.GetTimestamp();
+            _ = index.Find(t);
+            return Stopwatch.GetElapsedTime(at).TotalMilliseconds;
+        }).Skip(typed.Length).Order()];
+        Console.WriteLine($"search in {entries} entries: built in {built:N0} ms, a search takes {times[times.Length / 2]:N2} ms, the slowest {times[^1]:N1} ms");
     }
 
     return;

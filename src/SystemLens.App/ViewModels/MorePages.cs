@@ -388,6 +388,9 @@ public sealed partial class HistoryViewModel : PageViewModel
 
 public enum ThemeChoice { System, Light, Dark }
 
+/// <summary>The parts of the page, in its order.</summary>
+public enum SettingsPart { Look, Measurements, Noticing, Recording, Sessions, Privacy, About }
+
 public sealed partial class SettingsViewModel : PageViewModel
 {
     public const string ThemeSetting = "theme";
@@ -405,6 +408,18 @@ public sealed partial class SettingsViewModel : PageViewModel
     }
 
     public AutoRecordingViewModel Auto => _shell.Auto;
+
+    /// <summary>The part that the page should bring into view. The page takes it back once it has.</summary>
+    [ObservableProperty]
+    public partial SettingsPart? Wanted { get; set; }
+
+    /// <summary>Shows one part of the page, for example from search.</summary>
+    public void Open(SettingsPart part)
+    {
+        _shell.SelectedPage = this;
+        Wanted = null; // The same part can be asked for again.
+        Wanted = part;
+    }
 
     /// <summary>What the recorded sessions take up.</summary>
     [ObservableProperty]

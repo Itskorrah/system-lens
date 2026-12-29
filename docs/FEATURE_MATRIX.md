@@ -63,6 +63,7 @@ What each word means:
 | Profiles that switch by themselves | Not planned yet | It would work only while SystemLens is open. See [ADR 11](adr/0011-profiles-are-reviewed-setting-changes.md). |
 | Keeping the history through an update | Verified | A history from each released alpha is opened, read and undone in tests. Damaged records and files are tested too. |
 | Free space over time | Verified | One reading for each day the app is opened. |
+| Search | Verified | A test opens every page, tab, view and part of the settings from it, and another types everyday words and mistakes. A search takes less than a millisecond with the 179 apps of one real PC, and 4 milliseconds with 5,000 entries. **Not tried by a person yet** |
 | Explanations | Verified | 52 topics, checked for sources and valid links between topics. |
 | Light and dark themes, scaling, keyboard | Partly verified | Contrast, names, announcements, scrolling and table keys are tested. The four contrast themes of Windows 11 are tested for contrast and followed while the app is open. Nobody has used it with a screen reader or a contrast theme every day. |
 | Connection: how this PC is connected | Partly verified | Read on one real PC, read-only, and compared with Windows. Wi-Fi signal, mobile networks and real VPN apps have not been checked on real hardware. |

@@ -20,3 +20,4 @@ Each record explains one decision that would be costly to reverse. Add a new rec
 16. [Wait for games in the background, without a service or new rights](0016-wait-for-games-in-the-background.md)
 17. [Say better or worse only beyond chance](0017-better-or-worse-only-beyond-chance.md)
 18. [Say what happened at the same time as a stutter, and not why](0018-say-what-happened-at-the-same-time-as-a-stutter.md)
+19. [Search in memory, by everyday words, and forgive small mistakes](0019-search-in-memory-and-forgive-mistakes.md)
