@@ -60,6 +60,7 @@ internal static class SystemParameters
                 break;
             default:
                 // Newer ones take the number in the third place, and Windows refuses anything but zero in the second.
+                // Microsoft's page says the third for snapping (0x0083) as well, but Windows 11 and Windows Server follow the second. A test on both checks it.
                 uint set = Actions(parameter).Set;
                 Check(set >= 0x1000 ? SettingsNative.SystemParametersInfo(set, 0, number, KeepAndTell) : SettingsNative.SystemParametersInfo(set, (uint)number, 0, KeepAndTell));
                 break;

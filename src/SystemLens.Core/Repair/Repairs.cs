@@ -93,13 +93,21 @@ public sealed class RepairStepHandler(IReadOnlyList<IRepair> repairs) : IStepHan
 
     public string? Refuse(PlanStep step) => Find(step) is { } repair ? repair.WhyNot() : Unknown;
 
-    public string? Prepare(PlanStep step) => Find(step)?.Save();
+    /// <summary>What was written to the journal last. The repair has to use the same, or undo would look for something else.</summary>
+    private (PlanStep? Step, string? Saved) _prepared;
+
+    public string? Prepare(PlanStep step)
+    {
+        string? saved = Find(step)?.Save();
+        _prepared = (step, saved);
+        return saved;
+    }
 
     public StepOutcome Execute(PlanStep step, IProgress<string> activity, CancellationToken cancellation)
     {
         IRepair repair = Find(step) ?? throw new InvalidOperationException(Unknown);
         cancellation.ThrowIfCancellationRequested();
-        return repair.Run(repair.Save(), activity, cancellation);
+        return repair.Run(ReferenceEquals(_prepared.Step, step) ? _prepared.Saved : throw new InvalidOperationException("The repair was not prepared."), activity, cancellation);
     }
 
     public void Restore(PlanStep step, string restoreData, IProgress<string> activity, CancellationToken cancellation)

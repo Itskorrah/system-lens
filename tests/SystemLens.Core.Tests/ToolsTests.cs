@@ -145,6 +145,29 @@ public class ToolsTests
         Assert.Contains("Pro, Enterprise", Assert.Single(plans.SwitchFeature(Features.Find("sandbox")!, true).LeftOut).Reason, StringComparison.Ordinal);
     }
 
+    private sealed class Counting : IRepair
+    {
+        private int _saves;
+        public string? Used { get; private set; }
+        public RepairKind Kind => RepairKind.WindowsUpdate;
+        public StepState Look() => new(Used ?? "before", "");
+        public bool IsDone(StepState before, StepState now) => now != before;
+        public string? WhyNot() => null;
+        public string? Save() => (++_saves).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        public StepOutcome Run(string? saved, IProgress<string> activity, CancellationToken cancellation) => new(Used = saved);
+        public void PutBack(string saved, IProgress<string> activity, CancellationToken cancellation) => Used = null;
+    }
+
+    [Fact]
+    public async Task A_repair_uses_exactly_what_was_written_down_for_undo()
+    {
+        var repair = new Counting();
+        var handler = new RepairStepHandler([repair]);
+        ActionRun run = await Run(handler, new PlanFactory([handler]).Repair(RepairKind.WindowsUpdate));
+        Assert.Equal(StepStatus.Succeeded, run.Steps[0].Result.Status);
+        Assert.Equal("1", repair.Used); // Asked once, so a crash in the middle leaves the right record.
+    }
+
     private static readonly ConnectionFacts Facts = new() { Links = [Link("wifi", LinkKind.WiFi), Link("vpn", LinkKind.Vpn)] };
 
     private static NetworkLink Link(string id, LinkKind kind) => new() { Id = id, Name = id, Adapter = id, Kind = kind, IsUp = true };
