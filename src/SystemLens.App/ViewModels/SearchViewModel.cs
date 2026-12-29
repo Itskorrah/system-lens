@@ -221,6 +221,9 @@ public sealed partial class SearchViewModel : ObservableObject
         Place(activity, "End a task", "kill stop force close quit terminate frozen hung not responding app program process task manager", () => activity.Tab = ActivityTab.Processes);
         Place(activity, "Restart Windows Explorer", "taskbar desktop frozen hangs folder window task manager", () => activity.Find("explorer.exe"));
         Place(activity, "Run new task", "start open program command run dialog task manager", activity.RunNew);
+        Place(activity, "Priority and efficiency mode", "affinity cpu cores processors threads realtime high low eco qos slow down speed up process task manager", () => activity.Tab = ActivityTab.Processes);
+        Place(activity, "App history", "usage over days week month cpu time which app used most total resource task manager", () => activity.Tab = ActivityTab.Apps);
+        Place(activity, "Users", "who is signed in logged on accounts people sessions family disconnect sign out task manager", () => activity.Tab = ActivityTab.Users);
         Place(activity, "Services", "service start stop restart background windows services.msc what does it do depends svchost print spooler task manager", () => activity.Tab = ActivityTab.Services);
         Place(activity, "Network use of each app", "which app program downloads uploads bandwidth internet traffic data wifi task manager", () =>
         {

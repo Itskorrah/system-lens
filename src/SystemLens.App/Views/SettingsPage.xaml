@@ -85,9 +85,11 @@
       <TextBlock x:Name="MeasurementsPart" Text="History" Style="{StaticResource SectionTitle}" />
       <CheckBox Content="Keep a history of activity, free space and folder sizes" IsChecked="{Binding IsRecording}" Margin="0,10,0,0" />
       <TextBlock Style="{StaticResource Muted}" Margin="28,4,0,0" Text="Recorded only while SystemLens is open. Activity is kept for 30 days, and daily free space for two years. This history holds no app names." />
+      <CheckBox Content="Keep what each app uses" IsChecked="{Binding KeepsApps}" Margin="0,12,0,0" />
+      <TextBlock Style="{StaticResource Muted}" Margin="28,4,0,0" Text="For App history on the Activity page. For each day it holds the names of the apps that ran, with their processor time and what they read and wrote. It stays on this PC, for 30 days." />
       <Button Content="Erase recorded measurements" Command="{Binding AskClearCommand}" IsEnabled="{Binding IsConfirmingClear, Converter={x:Static v:Invert.Instance}}" HorizontalAlignment="Left" Margin="28,12,0,0" />
       <StackPanel Margin="28,12,0,0" Visibility="{Binding IsConfirmingClear, Converter={StaticResource Visible}}">
-        <TextBlock Text="This erases all recorded activity, free space and folder sizes. It cannot be undone." TextWrapping="Wrap" />
+        <TextBlock Text="This erases all recorded activity, app use, free space and folder sizes. It cannot be undone." TextWrapping="Wrap" />
         <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
           <Button Content="Keep them" Command="{Binding KeepMeasurementsCommand}" Margin="0,0,8,0" MinWidth="84" />
           <Button Content="Erase now" Command="{Binding ClearCommand}" MinWidth="84" />

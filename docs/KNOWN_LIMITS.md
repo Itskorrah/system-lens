@@ -39,6 +39,17 @@ Everything SystemLens cannot do, cannot know or has not been tried with. The [fe
 - A program can hand its network work to a service of Windows, such as one that downloads updates. That use is then counted for the service.
 - The cost of counting network use has not been measured on a personal PC.
 
+## Compared with Task Manager
+
+- SystemLens cannot sign somebody else out or end their sign-in. That loses work, and it could not be tested on a real PC with several people. Windows does it.
+- App history has no network use. Counting that would need administrator rights and a trace that runs all the time.
+- App history counts only while SystemLens is open. Task Manager gets its numbers for Store apps from Windows, also from before.
+- Realtime priority is left out, because it can stop the mouse and the keyboard.
+- Memory dumps, debugging and the wait chain are for developers and are left out.
+- The processors of an app cannot be chosen on a PC with more than 64 threads.
+- Priority, efficiency mode and processors last until the app ends. SystemLens does not set them again by itself.
+- A process that ends between two readings takes its last seconds with it. In the background, readings are one minute apart.
+
 ## Ending tasks
 
 - An ended task cannot be brought back, and work that was not saved in it is lost.

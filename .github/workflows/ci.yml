@@ -52,7 +52,7 @@ jobs:
       - name: Remove and put back real apps, change and undo real settings, switch every profile on and off, read what changed, record frames, test a connection, read devices, end tasks
         env:
           SYSTEMLENS_DISPOSABLE_MACHINE: 1
-        run: dotnet test --project tests/SystemLens.Windows.Tests -c Release --filter-class SystemLens.Windows.Tests.StorePackagesTests SystemLens.Windows.Tests.SettingsTests SystemLens.Windows.Tests.ProfileTests SystemLens.Windows.Tests.ChangeReaderTests SystemLens.Windows.Tests.FrameTraceTests SystemLens.Windows.Tests.ConnectionProbeTests SystemLens.Windows.Tests.WindowsTasksTests SystemLens.Windows.Tests.AdminRightsTests SystemLens.Windows.Tests.WindowsServicesTests SystemLens.Windows.Tests.NetworkTraceTests --report-xunit-trx --results-directory results
+        run: dotnet test --project tests/SystemLens.Windows.Tests -c Release --filter-class SystemLens.Windows.Tests.StorePackagesTests SystemLens.Windows.Tests.SettingsTests SystemLens.Windows.Tests.ProfileTests SystemLens.Windows.Tests.ChangeReaderTests SystemLens.Windows.Tests.FrameTraceTests SystemLens.Windows.Tests.ConnectionProbeTests SystemLens.Windows.Tests.WindowsTasksTests SystemLens.Windows.Tests.AdminRightsTests SystemLens.Windows.Tests.WindowsServicesTests SystemLens.Windows.Tests.NetworkTraceTests SystemLens.Windows.Tests.WindowsTunerTests --report-xunit-trx --results-directory results
       - name: Show results on the run page
         if: always()
         shell: pwsh

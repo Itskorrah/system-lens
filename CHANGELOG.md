@@ -4,6 +4,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.1.0-alpha.10] - 2026-12-29
+
+### Added
+
+- Priority, efficiency mode and the processor threads an app may use, after a review and with undo. Realtime priority is not offered, and what Windows needs stays as it is.
+- Users, a view on the Activity page: who is signed in, and what their programs use.
+- App history, a view on the Activity page: processor time and data read and written for each app, by day. Off until you want it, because it keeps the names of your apps on this PC.
+
 ## [1.1.0-alpha.9] - 2026-12-29
 
 ### Added

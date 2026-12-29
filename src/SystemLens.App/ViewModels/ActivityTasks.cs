@@ -44,7 +44,7 @@ public sealed partial class ActivityViewModel
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelection), nameof(SelectionTitle), nameof(SelectionText), nameof(EndLabel), nameof(CanEndTree), nameof(IsKnownPlace), nameof(IsKnownTopic), nameof(ShowsSummary), nameof(ShowsPath), nameof(ShowsEnd))]
-    [NotifyCanExecuteChangedFor(nameof(EndCommand), nameof(EndTreeCommand), nameof(OpenPlaceCommand), nameof(PropertiesCommand), nameof(SearchOnlineCommand), nameof(ExplainCommand), nameof(ShowDetailsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(EndCommand), nameof(EndTreeCommand), nameof(OpenPlaceCommand), nameof(PropertiesCommand), nameof(SearchOnlineCommand), nameof(ExplainCommand), nameof(ShowDetailsCommand), nameof(TuneCommand))]
     public partial ProcessRow? Selected { get; set; }
 
     /// <summary>How the last end went. Null when nothing was ended since something else was selected.</summary>
@@ -134,6 +134,16 @@ public sealed partial class ActivityViewModel
         if (Selected is { } row && !_shell.HasLayer && MembersOf(row) is { Count: > 0 } processes)
         {
             _shell.Details = new ProcessDetailsViewModel(_services, _shell, SelectionTitle, processes, FactsOf(new ProcessGroup(row.Program, processes)));
+        }
+    }
+
+    /// <summary>Priority, efficiency mode and processors. Explorer is left out, because it starts most other programs.</summary>
+    [RelayCommand(CanExecute = nameof(CanEndTree))]
+    public void Tune()
+    {
+        if (Selected is { } row && !_shell.HasLayer && MembersOf(row) is { Count: > 0 } processes)
+        {
+            _shell.Tune = new TuneViewModel(_services, _shell, SelectionTitle, [.. processes.Select(p => new RunningProcess(p.Id, p.StartedAt?.ToFileTime() ?? 0, p.Name))]);
         }
     }
 

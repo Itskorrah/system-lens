@@ -5,12 +5,16 @@
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
         <RadioButton Content="Processes" Style="{StaticResource ViewTab}" GroupName="ActivityTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Processes}" />
         <RadioButton Content="Performance" Style="{StaticResource ViewTab}" GroupName="ActivityTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Performance}" />
+        <RadioButton Content="App history" Style="{StaticResource ViewTab}" GroupName="ActivityTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Apps}" />
+        <RadioButton Content="Users" Style="{StaticResource ViewTab}" GroupName="ActivityTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Users}" />
         <RadioButton Content="Services" Style="{StaticResource ViewTab}" GroupName="ActivityTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Services}" />
         <RadioButton Content="Last 24 hours" Style="{StaticResource ViewTab}" GroupName="ActivityTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Day}" Margin="0" />
       </StackPanel>
       <TextBlock Text="Activity" Style="{StaticResource PageTitle}" />
     </DockPanel>
     <v:PerformanceView Grid.Row="1" Grid.RowSpan="4" DataContext="{Binding Performance}" Visibility="{Binding DataContext.ShowsPerformance, RelativeSource={RelativeSource AncestorType=v:ActivityPage}, Converter={StaticResource Visible}}" />
+    <v:AppHistoryView Grid.Row="1" Grid.RowSpan="4" DataContext="{Binding AppHistory}" Visibility="{Binding DataContext.ShowsApps, RelativeSource={RelativeSource AncestorType=v:ActivityPage}, Converter={StaticResource Visible}}" />
+    <v:UsersView Grid.Row="1" Grid.RowSpan="4" DataContext="{Binding Users}" Visibility="{Binding DataContext.ShowsUsers, RelativeSource={RelativeSource AncestorType=v:ActivityPage}, Converter={StaticResource Visible}}" />
     <v:ServicesView x:Name="Services" Grid.Row="1" Grid.RowSpan="4" DataContext="{Binding Services}" Visibility="{Binding DataContext.ShowsServices, RelativeSource={RelativeSource AncestorType=v:ActivityPage}, Converter={StaticResource Visible}}" />
     <Grid Grid.Row="1" Margin="0,14,0,0" Visibility="{Binding ShowsProcesses, Converter={StaticResource Visible}}">
       <ItemsControl ItemsSource="{Binding Measures}" Focusable="False" Visibility="{Binding ShowsNow, Converter={StaticResource Visible}}">
@@ -58,6 +62,7 @@
           <MenuItem Header="End with everything it started" Command="{Binding EndTreeCommand}" Visibility="{Binding CanEndTree, Converter={StaticResource Visible}}" />
           <Separator Style="{StaticResource MenuLine}" />
           <MenuItem Header="Details" Command="{Binding ShowDetailsCommand}" InputGestureText="Alt+Enter" />
+          <MenuItem Header="Priority and processors" Command="{Binding TuneCommand}" />
           <MenuItem Header="What is this?" Command="{Binding ExplainCommand}" InputGestureText="F1" Visibility="{Binding IsKnownTopic, Converter={StaticResource Visible}}" />
           <MenuItem Header="Open file location" Command="{Binding OpenPlaceCommand}" />
           <MenuItem Header="Properties" Command="{Binding PropertiesCommand}" />

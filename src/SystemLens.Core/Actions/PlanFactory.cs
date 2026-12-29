@@ -370,7 +370,52 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
         };
     }
 
+    /// <summary>Changes how Windows runs these processes, until they end.</summary>
+    public ProposedPlan Tune(string name, IReadOnlyList<RunningProcess> processes, IReadOnlyList<(TuneKind Kind, long Value)> changes)
+    {
+        IStepHandler handler = _handlers[typeof(TuneStep)];
+        TuneStep[] drafts = [.. changes.Select(c => new TuneStep(name, processes, c.Kind, c.Value) { Before = new StepState("", "") })];
+        string? refusal = drafts.Select(handler.Refuse).FirstOrDefault(r => r is not null);
+        return new ProposedPlan(
+            new ActionPlan
+            {
+                Title = $"Change how {name} runs",
+                Why = "You asked for it on the Activity page.",
+                Steps = refusal is null ? [.. drafts.Select(d => d with { Before = handler.Observe(d) }).Where(d => !handler.IsSatisfied(d, d.Before))] : [],
+                ExpectedBenefit = "Windows shares the processor the way you want. You notice it only while the processor is busy.",
+                SideEffects = [.. WhatTuningMeans(changes), "Processes that it starts later can run in another way.", "A game with cheat protection may refuse this, or take it for tampering. Leave such a game as it is."],
+                Reversibility = Reversibility.Conditional,
+                HowToReverse = "Undo it here or in History while the app runs. The next time it starts, it is as before anyway.",
+            },
+            refusal is null ? [] : [(name, refusal)]);
+    }
+
+    /// <summary>What to expect from each of these changes.</summary>
+    public static IEnumerable<string> WhatTuningMeans(IEnumerable<(TuneKind Kind, long Value)> changes)
+    {
+        foreach ((TuneKind kind, long value) in changes)
+        {
+            if (kind == TuneKind.Priority && value > (long)Telemetry.ProcessPriority.Normal)
+            {
+                yield return "Everything else has to wait for it when the processor is busy. Sound, the mouse and other apps can stutter.";
+            }
+            else if (kind == TuneKind.Priority && value < (long)Telemetry.ProcessPriority.Normal)
+            {
+                yield return "It can become slow while other apps are busy.";
+            }
+            else if (kind == TuneKind.Efficiency && value != 0)
+            {
+                yield return "It runs slower and uses less power. Not for something you are waiting for.";
+            }
+            else if (kind == TuneKind.Processors)
+            {
+                yield return "It can use only the processor threads you chose, which often makes it slower.";
+            }
+        }
+    }
+
     /// <summary>Starts one service.</summary>
+
     public ProposedPlan StartService(Services.ServiceEntry service) => Service(service, "Start", Services.ServiceRules.WhyNotStart(service),
         [Change(service, run: true)], ["It stops again when the PC restarts, unless it starts with Windows."], "Stop it again.");
 

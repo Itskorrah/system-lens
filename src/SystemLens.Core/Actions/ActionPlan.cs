@@ -22,6 +22,7 @@ namespace SystemLens.Core.Actions;
 [JsonDerivedType(typeof(EndTaskStep), "end-task")]
 [JsonDerivedType(typeof(RestartExplorerStep), "restart-explorer")]
 [JsonDerivedType(typeof(Services.ServiceStep), "service")]
+[JsonDerivedType(typeof(TuneStep), "tune")]
 public abstract record PlanStep
 {
     /// <summary>State seen when the plan was made. If it differs at run time, the step is skipped.</summary>

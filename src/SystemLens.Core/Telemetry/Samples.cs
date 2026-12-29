@@ -38,6 +38,15 @@ public sealed record ProcessReading(
 {
     /// <summary>Received and sent over the network, without what stays inside this PC. Null when it is not measured.</summary>
     public double? NetworkBytesPerSecond { get; init; }
+
+    /// <summary>The number of the sign-in it belongs to. Services of Windows have zero.</summary>
+    public int SessionId { get; init; }
+
+    /// <summary>All processor time since its start, in steps of 100 nanoseconds.</summary>
+    public long ProcessorTicks { get; init; }
+
+    /// <summary>Everything it has read and written since its start.</summary>
+    public long IoBytes { get; init; }
 }
 
 public interface ITelemetrySource : IDisposable

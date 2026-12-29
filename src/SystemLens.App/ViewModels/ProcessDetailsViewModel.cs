@@ -123,7 +123,7 @@ public sealed partial class ProcessDetailsViewModel : ObservableObject
             ("Process ID", process.Id.ToString(CultureInfo.CurrentCulture)),
             ("Started by", parent is null ? "A program that has ended" : $"{parent} (ID {process.ParentId})"),
             ("Started", process.StartedAt is { } started ? $"{started.LocalDateTime:g}, {Format.Ago(started, DateTimeOffset.Now)}" : null),
-            ("Priority", Name(_details?.Priority)),
+            ("Priority", _details?.Priority is { } priority ? TuneStepHandler.Say(priority) : null),
             ("Built for", _details?.Architecture),
             ("Processor", last.CpuPercent.ToString("0.0", CultureInfo.CurrentCulture) + "%" + (_details?.ProcessorTime is { } time ? $", {Format.Duration(time)} of work so far" : "")),
             ("Memory", $"{Format.Bytes(last.PrivateWorkingSetBytes)}, {Format.Bytes(last.CommitBytes)} promised"),
@@ -136,15 +136,4 @@ public sealed partial class ProcessDetailsViewModel : ObservableObject
             : _details is null ? "Asking Windows"
             : _details.User is null || _details.CommandLine is null ? _shell.Rights.CanGet ? "Windows tells the rest only with administrator rights." : "Windows does not tell the rest." : null;
     }
-
-    internal static string? Name(ProcessPriority? priority) => priority switch
-    {
-        ProcessPriority.Idle => "Low",
-        ProcessPriority.BelowNormal => "Below normal",
-        ProcessPriority.Normal => "Normal",
-        ProcessPriority.AboveNormal => "Above normal",
-        ProcessPriority.High => "High",
-        ProcessPriority.Realtime => "Realtime",
-        _ => null,
-    };
 }

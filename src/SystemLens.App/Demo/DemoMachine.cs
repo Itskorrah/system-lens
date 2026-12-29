@@ -28,6 +28,7 @@ internal static class DemoMachine
     {
         string folder = Directory.CreateTempSubdirectory("systemlens-demo-").FullName;
         var history = new HistoryStore(Path.Combine(folder, "history.db"));
+        history.SetSetting(MonitorService.AppsSetting, "on"); // So that the page has something to show.
         var disk = new DemoDisk();
         var startup = new DemoStartup();
         var packages = new DemoStorePackages();
@@ -36,10 +37,11 @@ internal static class DemoMachine
         var ownStartup = new DemoOwnStartup();
         var telemetry = new DemoTelemetry();
         var services = new DemoServices(telemetry);
-        IStepHandler[] handlers = [new DemoRecycleHandler(disk), new DemoMoveHandler(disk), new DemoDeleteHandler(disk), new Windows.Actions.StartupStepHandler(startup), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()), new SettingStepHandler(settings, SettingsCatalog.Load()), new AutoStartStepHandler(ownStartup), new Core.Services.ServiceStepHandler(services)];
         var tasks = new DemoTasks(telemetry);
+        var tuner = new DemoTuner();
+        IStepHandler[] handlers = [new DemoRecycleHandler(disk), new DemoMoveHandler(disk), new DemoDeleteHandler(disk), new Windows.Actions.StartupStepHandler(startup), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()), new SettingStepHandler(settings, SettingsCatalog.Load()), new AutoStartStepHandler(ownStartup), new Core.Services.ServiceStepHandler(services), new TuneStepHandler(tasks, tuner)];
         IStepHandler[] ending = [new EndTaskStepHandler(tasks), new RestartExplorerStepHandler(tasks)];
-        var monitor = new MonitorService(telemetry, history, dispatcher);
+        var monitor = new MonitorService(telemetry, history, dispatcher, tasks.Describe);
         foreach (SystemSample sample in telemetry.Past(150))
         {
             monitor.Feed(sample);
@@ -47,6 +49,7 @@ internal static class DemoMachine
 
         history.Batch(() => FillHistory(history));
         DemoGameRecorder.Fill(history, DateTimeOffset.Now);
+        DemoAppUse.Fill(history, DateOnly.FromDateTime(DateTime.Now));
         return new AppServices
         {
             IsDemo = true,
@@ -68,6 +71,9 @@ internal static class DemoMachine
             Processes = tasks,
             Performance = new Lazy<Core.Telemetry.IPerformanceSource>(() => new DemoPerformance()),
             ServiceControl = services,
+            Tasks = tasks,
+            Tuner = tuner,
+            Users = new DemoUsers(),
             Rights = new DemoRights(),
             Plans = new PlanFactory([.. handlers, .. ending]),
             Monitor = monitor,
@@ -477,7 +483,11 @@ internal sealed class DemoTelemetry : ITelemetrySource
                 }
 
                 double part = count == 1 ? 1 : i == 0 ? 0.4 : 0.6 / (count - 1);
-                list.Add(new ProcessReading(id, 1000, name, name == "explorer.exe" ? ExplorerStarted : _started.AddHours(-3).AddMinutes(-i), cpu * cpuShare * part, (long)(megabytes * part * MB), (long)(megabytes * part * 1.3 * MB), disk * diskShare * 1.8 * MB * part, gpu * part, 24, 610) { NetworkBytesPerSecond = network * (0.8 + (cpu / 100)) * MB * part });
+                list.Add(new ProcessReading(id, 1000, name, name == "explorer.exe" ? ExplorerStarted : _started.AddHours(-3).AddMinutes(-i), cpu * cpuShare * part, (long)(megabytes * part * MB), (long)(megabytes * part * 1.3 * MB), disk * diskShare * 1.8 * MB * part, gpu * part, 24, 610)
+                {
+                    NetworkBytesPerSecond = network * (0.8 + (cpu / 100)) * MB * part,
+                    SessionId = name switch { "GameLauncher.exe" => DemoUsers.Sam, "svchost.exe" or "Memory Compression" or "MsMpEng.exe" or "SearchIndexer.exe" or "Registry" or "System" => 0, _ => DemoUsers.Alex },
+                });
             }
         }
 
