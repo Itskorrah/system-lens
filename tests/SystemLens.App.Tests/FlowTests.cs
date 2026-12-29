@@ -255,6 +255,14 @@ public class FlowTests
         find.ClearChosen();
         Assert.False(find.HasChosen);
         Assert.DoesNotContain(find.Rows, r => r.IsChosen);
+
+        find.Words = "note";
+        Task searching = find.SearchAsync();
+        find.Words = ""; // Cleared before the answer is there, so the way back has nothing left to clear.
+        await searching;
+        Assert.Equal(FindPhase.Ready, find.Phase);
+        find.Browse();
+        Assert.Equal(FindPhase.Ask, find.Phase);
     });
 
     [Fact]
