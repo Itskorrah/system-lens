@@ -15,7 +15,7 @@ public sealed partial class RightsViewModel(AppServices services, ShellViewModel
     public bool CanGet => !Has && services.Rights.CanGet;
 
     public string Text => Has ? "SystemLens has administrator rights now. Everything you do in it has them until you close it. Apps and pages that it opens do not get them."
-        : CanGet ? "SystemLens runs without administrator rights. With them you can also end tasks of Windows and of other users, start and stop services, switch startup apps of all users, change settings of the whole PC, and see frame rates and what each app does on the network. Everything else works without them."
+        : CanGet ? "SystemLens runs without administrator rights. With them you can also end tasks of Windows and of other users, start and stop services, switch startup apps of all users, change settings of the whole PC, Windows features and DNS servers, repair Windows, and see frame rates and what each app does on the network. Everything else works without them."
         : "This account has no administrator rights to give. If you enter the password of another account, SystemLens shows and changes what belongs to that account.";
 
     /// <summary>Off as delivered.</summary>
@@ -43,7 +43,7 @@ public sealed partial class RightsViewModel(AppServices services, ShellViewModel
 
     [RelayCommand]
     public void Offer() => shell.Confirm = new ConfirmViewModel("Use administrator rights?",
-        "With them you can also end tasks of Windows and of other users, start and stop services, switch startup apps of all users, change settings of the whole PC, and see frame rates and what each app does on the network. Everything else works without them.\n\n"
+        "With them you can also end tasks of Windows and of other users, start and stop services, switch startup apps of all users, change settings of the whole PC, Windows features and DNS servers, repair Windows, and see frame rates and what each app does on the network. Everything else works without them.\n\n"
         + "SystemLens starts again, and Windows asks you first. It shows an unknown publisher, because SystemLens is not signed. Everything you do in SystemLens then has these rights until you close it.",
         "Start again with them", "Ask Windows each time SystemLens starts", isAlways =>
         {

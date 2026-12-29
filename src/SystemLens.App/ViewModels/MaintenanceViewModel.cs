@@ -9,7 +9,7 @@ using SystemLens.Core.Machine;
 
 namespace SystemLens.App.ViewModels;
 
-public enum MaintenanceTab { Drivers, SystemFiles }
+public enum MaintenanceTab { Drivers, Fixes, Features, SystemFiles }
 
 public enum DriverList { Makers, All }
 
@@ -58,11 +58,11 @@ public sealed record DriverRow(DeviceRow Row)
     };
 }
 
-/// <summary>One step of the repair of Windows. SystemLens starts none of them.</summary>
+/// <summary>One step of the repair of Windows. The user starts them. Fixes does the third one without a command.</summary>
 /// <param name="Command">Exactly what to type, or null.</param>
 public sealed record GuideStep(int Number, string Title, string What, string Time, string Changes, string? Command, FindingAction? Action);
 
-/// <summary>Shows the state of the drivers and explains the check of the system files. Both need administrator rights to change, so this page only reads and leads.</summary>
+/// <summary>Shows the state of the drivers and explains the check of the system files. Repairs and Windows features have parts of their own.</summary>
 public sealed partial class MaintenanceViewModel : PageViewModel
 {
     private static readonly FindingAction Updates = new("Open Windows Update", "ms-settings:windowsupdate");
@@ -71,16 +71,29 @@ public sealed partial class MaintenanceViewModel : PageViewModel
     private readonly ShellViewModel _shell;
     private DeviceReport? _report;
 
-    public MaintenanceViewModel(SystemState state, ShellViewModel shell)
+    public MaintenanceViewModel(AppServices services, SystemState state, ShellViewModel shell)
         : base("maintenance", "Maintenance", "\uE90F")
     {
         _state = state;
         _shell = shell;
+        Fixes = new FixesViewModel(services, shell);
+        Features = new FeaturesViewModel(services, shell);
         state.Changed += (_, _) => Load();
     }
 
+    public FixesViewModel Fixes { get; }
+    public FeaturesViewModel Features { get; }
+
     [ObservableProperty]
     public partial MaintenanceTab Tab { get; set; }
+
+    partial void OnTabChanged(MaintenanceTab value)
+    {
+        if (value == MaintenanceTab.Features)
+        {
+            _ = Features.ReadAsync();
+        }
+    }
 
     [ObservableProperty]
     public partial DriverList List { get; set; }

@@ -28,3 +28,4 @@ Each record explains one decision that would be costly to reverse. Add a new rec
 24. [Install and update in one click, if you ask for it](0024-install-in-one-click.md)
 25. [Uninstall several apps, one after another](0025-uninstall-several-apps.md)
 26. [More settings, for the whole PC as well, and tweaks that say what they cost](0026-more-settings-and-tweaks.md)
+27. [Windows features, repairs and DNS servers, without commands](0027-features-repairs-and-name-servers.md)

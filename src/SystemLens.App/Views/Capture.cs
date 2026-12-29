@@ -396,7 +396,21 @@ internal static class Capture
             maintenance.List = DriverList.Makers;
             maintenance.Tab = MaintenanceTab.SystemFiles;
             await Shoot(before + "maintenance-files" + after, width, height, scale);
+            maintenance.Tab = MaintenanceTab.Fixes;
+            await Shoot(before + "tools-fixes" + after, width, height, scale);
+            maintenance.Fixes.Review(Core.Repair.RepairKind.WindowsUpdate);
+            await Shoot(before + "tools-fixes-review" + after, width, height, scale);
+            shell.Dialog = null;
+            maintenance.Tab = MaintenanceTab.Features;
+            await maintenance.Features.ReadAsync();
+            await Shoot(before + "tools-features" + after, width, height, scale);
             maintenance.Tab = MaintenanceTab.Drivers;
+            shell.SelectedPage = view;
+            view.Tab = ConnectionTab.NameServers;
+            await view.Names.ReadAsync();
+            view.Names.Choice = view.Names.Choices.Single(c => c.Id == "quad9");
+            await Shoot(before + "tools-dns" + after, width, height, scale);
+            view.Tab = ConnectionTab.Test;
         }
 
         async Task ShootGaming(string before, string after, double width, double height, double scale)

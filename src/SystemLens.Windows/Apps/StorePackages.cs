@@ -43,8 +43,8 @@ public sealed class StorePackages : IStorePackages
     public void Remove(string fullName, IProgress<string> activity) =>
         Wait(Manager.RemovePackageAsync(fullName, RemovalOptions.None), "Removing", activity, Explain);
 
-    public void PutBack(string familyName, IProgress<string> activity) =>
-        Wait(Manager.RegisterPackageByFamilyNameAsync(familyName, [], DeploymentOptions.None, null, []), "Setting up", activity,
+    public void PutBack(string familyName, IProgress<string> activity, bool closeFirst = false) =>
+        Wait(Manager.RegisterPackageByFamilyNameAsync(familyName, [], closeFirst ? DeploymentOptions.ForceTargetApplicationShutdown : DeploymentOptions.None, null, []), "Setting up", activity,
             code => code switch
             {
                 NotFound => "Windows kept no copy of this app. ",

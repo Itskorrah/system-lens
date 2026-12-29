@@ -1,4 +1,4 @@
-<UserControl x:Class="SystemLens.App.Views.MaintenancePage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="clr-namespace:SystemLens.App.Controls">
+<UserControl x:Class="SystemLens.App.Views.MaintenancePage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="clr-namespace:SystemLens.App.Controls" xmlns:views="clr-namespace:SystemLens.App.Views">
   <UserControl.Resources>
     <DataTemplate x:Key="DeviceItem">
       <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,9">
@@ -17,7 +17,7 @@
     <DockPanel>
       <StackPanel DockPanel.Dock="Top">
         <TextBlock Text="Maintenance" Style="{StaticResource PageTitle}" />
-        <TextBlock Text="The state of your drivers, and how Windows checks its own files. This page only reads. Changes here need administrator rights, so it leads you to the right place." Style="{StaticResource Muted}" Margin="0,4,0,0" />
+        <TextBlock Text="The state of your drivers, and how Windows checks its own files. Repairs and optional parts of Windows are here as well." Style="{StaticResource Muted}" Margin="0,4,0,0" />
       </StackPanel>
       <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Margin="0,12,0,0">
         <DockPanel>
@@ -27,12 +27,16 @@
           </Grid>
           <StackPanel Orientation="Horizontal">
             <RadioButton Content="Drivers" Style="{StaticResource ViewTab}" GroupName="MaintenanceTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Drivers}" />
-            <RadioButton Content="System files" Style="{StaticResource ViewTab}" GroupName="MaintenanceTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=SystemFiles}" />
+            <RadioButton Content="Fixes" Style="{StaticResource ViewTab}" GroupName="MaintenanceTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Fixes}" />
+            <RadioButton Content="Windows features" Style="{StaticResource ViewTab}" GroupName="MaintenanceTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Features}" />
+            <RadioButton Content="By hand" Style="{StaticResource ViewTab}" GroupName="MaintenanceTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=SystemFiles}" />
           </StackPanel>
         </DockPanel>
       </Border>
 
       <Grid>
+        <views:FixesView DataContext="{Binding Fixes}" Visibility="{Binding DataContext.Tab, RelativeSource={RelativeSource AncestorType=Grid}, Converter={StaticResource Matches}, ConverterParameter=Fixes}" />
+        <views:FeaturesView DataContext="{Binding Features}" Visibility="{Binding DataContext.Tab, RelativeSource={RelativeSource AncestorType=Grid}, Converter={StaticResource Matches}, ConverterParameter=Features}" />
         <Grid SizeChanged="OnDriversResized" Visibility="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Drivers}" Margin="0,14,0,0">
           <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
           <ScrollViewer x:Name="Needs" VerticalScrollBarVisibility="Auto" Focusable="False">
@@ -82,7 +86,7 @@
             <TextBlock Text="None of this proves that system files are damaged or in order. Only the check can tell." Style="{StaticResource Muted}" />
 
             <TextBlock Text="Step by step" Style="{StaticResource SectionTitle}" FontSize="13" Margin="0,18,0,4" />
-            <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,8" Text="SystemLens does not run these commands, because they need administrator rights. Right-click the Start button, choose Terminal (Admin) and confirm. Then paste one command at a time and press Enter." />
+            <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,8" Text="The first repair of Windows files under Fixes does step 3 for you. For the others Windows gives programs no way, and SystemLens never runs commands. Right-click the Start button, choose Terminal (Admin) and confirm. Then paste one command at a time and press Enter." />
             <ItemsControl ItemsSource="{Binding Steps}" Focusable="False" AutomationProperties.Name="Steps">
               <ItemsControl.ItemTemplate>
                 <DataTemplate>

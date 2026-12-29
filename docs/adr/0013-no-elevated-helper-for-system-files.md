@@ -1,6 +1,6 @@
 # 13. Explain the system file check, and do not run it
 
-Accepted, December 2026. [ADR 22](0022-administrator-rights-by-starting-again.md) later allowed SystemLens to start again with administrator rights. There is still no helper.
+Accepted, December 2026. [ADR 22](0022-administrator-rights-by-starting-again.md) later allowed SystemLens to start again with administrator rights. There is still no helper. [Record 27](0027-features-repairs-and-name-servers.md) then added repairs that need no command, among them the one for the store of Windows files.
 
 ## Context
 

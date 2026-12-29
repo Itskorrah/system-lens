@@ -39,7 +39,7 @@ public interface IStorePackages
     void Remove(string fullName, IProgress<string> activity);
 
     /// <summary>Sets the app up again from the copy that Windows keeps. Throws <see cref="AppSourceException"/> when there is none.</summary>
-    void PutBack(string familyName, IProgress<string> activity);
+    void PutBack(string familyName, IProgress<string> activity, bool closeFirst = false);
 }
 
 /// <param name="Reason">Why it is not offered, or null.</param>

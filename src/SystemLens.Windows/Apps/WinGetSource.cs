@@ -190,6 +190,9 @@ public sealed class WinGetSource(TimeProvider? time = null) : IAppSource
         return (IReadOnlyList<string>)[.. entries.Where(e => ids.Any(id => IsEntry(id, e)))];
     });
 
+    /// <summary>Fails with the reason if WinGet cannot say what is on this PC. Read-only and without the internet.</summary>
+    public static void Ask() => Guard(() => OnThisPc(new PackageManager()));
+
     private static CatalogPackage[] OnThisPc(PackageManager manager) =>
         manager.GetLocalPackageCatalog(LocalPackageCatalog.InstalledPackages).Connect() is { Status: ConnectResultStatus.Ok } connection
             ? Packages(Query(connection.PackageCatalog, new FindPackagesOptions()))

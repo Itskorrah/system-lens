@@ -217,7 +217,7 @@ public sealed class PreinstalledTests : IDisposable
             _here.Remove(_here.Values.Single(p => p.FullName == fullName).FamilyName);
         }
 
-        public void PutBack(string familyName, IProgress<string> activity)
+        public void PutBack(string familyName, IProgress<string> activity, bool closeFirst = false)
         {
             if (!KeepsCopies)
             {

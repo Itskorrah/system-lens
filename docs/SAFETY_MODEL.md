@@ -64,11 +64,22 @@ Recording a session reads what Windows reports and nothing else. [ADR 10](adr/00
 - **Few names of other apps.** Only those that were busy during a stutter are kept, for 30 days, and the page lists them. [ADR 18](adr/0018-say-what-happened-at-the-same-time-as-a-stutter.md) gives the reasons.
 - **No tweaks.** The page measures and compares. If a setting may help, it opens the place in Windows that has it.
 
-## Connections, drivers and system files are only read
+## Repairs, Windows features and DNS
+
+[ADR 27](adr/0027-features-repairs-and-name-servers.md) gives the reasons.
+
+- **Only entries of fixed lists.** Seven features, four repairs and six choices of DNS servers. No step can carry a command, a path or an address. Each needs a review, and all but the repair of WinGet need administrator rights.
+- **What is lost comes first.** Every repair says so on the page and again in the review. The network and Windows Update can be put back. Repaired Windows files cannot, and the review says that.
+- **DNS is checked.** After a change SystemLens looks up one name of Microsoft at the new servers. Without an answer, the earlier servers come back by themselves.
+- **Not on a managed PC.** If a policy sets the DNS servers, neither they nor the network are changed.
+- **No restart by itself.** Windows Update is not reset while an update waits for a restart.
+
+## Connections and drivers
+
 
 [ADR 12](adr/0012-what-a-normal-user-may-read-and-test.md) and [ADR 13](adr/0013-no-elevated-helper-for-system-files.md) give the reasons.
 
-- **Nothing is changed.** SystemLens does not reset adapters, change name servers, the firewall or Wi-Fi, install or remove drivers, or repair system files. All of that needs administrator rights. It opens the right place in Windows instead.
+- **Little is changed.** Apart from the DNS servers and the network reset above, SystemLens does not change adapters, the firewall or Wi-Fi, and it does not install or remove drivers. It opens the right place in Windows instead.
 - **The connection test waits for the button.** The page first lists who is contacted and what each gets to see: your router, your name servers, Windows' own test page at Microsoft, a proxy if one is set, and one public server of Cloudflare only if a step fails. The connection is read again at that moment. If the list would be different, nothing is sent and the new list is shown first. Leaving the page stops the test.
 - **Little is sent.** Short pings, questions for two names, and requests for one small page without cookies, account or the name of the program. A proxy that asks who you are gets no answer.
 - **What comes back is not trusted.** The page is compared with a known text and never shown. A sign-in page opens in your browser, and only when you click.

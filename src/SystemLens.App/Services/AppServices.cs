@@ -7,11 +7,13 @@ using SystemLens.Core.Changes;
 using SystemLens.Core.Connection;
 using SystemLens.Core.Devices;
 using SystemLens.Core.Diagnostics;
+using SystemLens.Core.Features;
 using SystemLens.Core.Gaming;
 using SystemLens.Core.History;
 using SystemLens.Core.Knowledge;
 using SystemLens.Core.Machine;
 using SystemLens.Core.Profiles;
+using SystemLens.Core.Repair;
 using SystemLens.Core.Repositories;
 using SystemLens.Core.Services;
 using SystemLens.Core.Settings;
@@ -22,6 +24,7 @@ using SystemLens.Windows.Apps;
 using SystemLens.Windows.Connection;
 using SystemLens.Windows.Gaming;
 using SystemLens.Windows.Machine;
+using SystemLens.Windows.Repair;
 using SystemLens.Windows.Settings;
 using SystemLens.Windows.Storage;
 using SystemLens.Windows.Telemetry;
@@ -115,6 +118,8 @@ public sealed class AppServices : IDisposable
     /// <summary>Opened when somebody looks at the performance of one part.</summary>
     public required Lazy<IPerformanceSource> Performance { get; init; }
     public required IServiceControl ServiceControl { get; init; }
+    public required IWindowsFeatures WindowsFeatures { get; init; }
+    public required INameServers NameServers { get; init; }
     public required ITaskControl Tasks { get; init; }
     public required IProcessTuner Tuner { get; init; }
     public required IUserSessions Users { get; init; }
@@ -137,6 +142,8 @@ public sealed class AppServices : IDisposable
     public PreinstalledCatalog Preinstalled { get; } = PreinstalledCatalog.Load();
     public ServiceCatalog ServiceList { get; } = ServiceCatalog.Load();
     public SettingsCatalog Settings { get; } = SettingsCatalog.Load();
+    public FeatureCatalog FeatureList { get; } = FeatureCatalog.Load();
+    public NameServerCatalog NameServerList { get; } = NameServerCatalog.Load();
     public ProfileCatalog ProfileList { get; } = ProfileCatalog.Load();
     public DiagnosticEngine Diagnostics { get; } = DiagnosticEngine.CreateDefault();
     public HiddenFindings HiddenFindings => new(History);
@@ -169,6 +176,8 @@ public sealed class AppServices : IDisposable
         Processes = Processes,
         Performance = Performance,
         ServiceControl = ServiceControl,
+        WindowsFeatures = WindowsFeatures,
+        NameServers = NameServers,
         Tasks = Tasks,
         Tuner = Tuner,
         Users = Users,
@@ -194,9 +203,11 @@ public sealed class AppServices : IDisposable
         var libraries = new GameLibraries(Core.Gaming.Automatic.GameCatalog.Load());
         var rights = new AdminRights();
         var windowsServices = new WindowsServices();
+        var features = new WindowsFeatures();
+        var names = new NameServers();
         var tasks = new WindowsTasks();
         var tuner = new WindowsTuner();
-        IStepHandler[] handlers = [new RecycleStepHandler(RecycleStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new MoveStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new DeleteStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders, RecycleStepHandler.AsksForBin), new StartupStepHandler(approvals, isAdministrator: rights.Has), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()), new UninstallStepHandler(new DesktopApps(), packages, PreinstalledCatalog.Load()), new SettingStepHandler(settings, SettingsCatalog.Load()), new AutoStartStepHandler(ownStartup), new ServiceStepHandler(windowsServices), new TuneStepHandler(tasks, tuner)];
+        IStepHandler[] handlers = [new RecycleStepHandler(RecycleStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new MoveStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new DeleteStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders, RecycleStepHandler.AsksForBin), new StartupStepHandler(approvals, isAdministrator: rights.Has), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()), new UninstallStepHandler(new DesktopApps(), packages, PreinstalledCatalog.Load()), new SettingStepHandler(settings, SettingsCatalog.Load()), new AutoStartStepHandler(ownStartup), new ServiceStepHandler(windowsServices), new TuneStepHandler(tasks, tuner), new FeatureStepHandler(features, FeatureCatalog.Load()), new RepairStepHandler([new NetworkRepair(names), new UpdateRepair(windowsServices), new FilesRepair(), new WinGetRepair(packages, WinGetSource.Ask)]), new NameServerStepHandler(names, NameServerCatalog.Load())];
         IStepHandler[] ending = [new EndTaskStepHandler(tasks), new RestartExplorerStepHandler(tasks)];
         return new AppServices
         {
@@ -219,6 +230,8 @@ public sealed class AppServices : IDisposable
             Processes = tasks,
             Performance = new Lazy<IPerformanceSource>(() => new WindowsPerformanceSource()),
             ServiceControl = windowsServices,
+            WindowsFeatures = features,
+            NameServers = names,
             Tasks = tasks,
             Tuner = tuner,
             Users = new UserSessions(),

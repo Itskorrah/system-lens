@@ -55,7 +55,7 @@ public sealed partial class ShellViewModel : ObservableObject
         Gaming = new GamingViewModel(services, State, Changes, this);
         Profiles = new ProfilesViewModel(services, ProfileOn, this);
         Connection = new ConnectionViewModel(services, this);
-        Maintenance = new MaintenanceViewModel(State, this);
+        Maintenance = new MaintenanceViewModel(services, State, this);
         ProfileOn.Changed += (_, _) =>
         {
             OnPropertyChanged(nameof(ProfileMarker));

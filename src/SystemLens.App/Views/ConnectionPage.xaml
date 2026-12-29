@@ -1,4 +1,4 @@
-<UserControl x:Class="SystemLens.App.Views.ConnectionPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="clr-namespace:SystemLens.App.Controls">
+<UserControl x:Class="SystemLens.App.Views.ConnectionPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="clr-namespace:SystemLens.App.Controls" xmlns:views="clr-namespace:SystemLens.App.Views">
   <UserControl.Resources>
     <Style x:Key="Mark" TargetType="Border">
       <Setter Property="Width" Value="26" />
@@ -44,7 +44,15 @@
           <TextBlock Text="Finds out where a slow or broken connection gets stuck between this PC and the internet." Style="{StaticResource Muted}" Margin="0,4,0,0" />
         </StackPanel>
       </DockPanel>
-
+      <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Margin="0,12,0,0">
+        <StackPanel Orientation="Horizontal">
+          <RadioButton Content="Test" Style="{StaticResource ViewTab}" GroupName="ConnectionTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Test}" />
+          <RadioButton Content="DNS servers" Style="{StaticResource ViewTab}" GroupName="ConnectionTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=NameServers}" />
+        </StackPanel>
+      </Border>
+      <Grid>
+      <views:NameServersView DataContext="{Binding Names}" Visibility="{Binding DataContext.Tab, RelativeSource={RelativeSource AncestorType=Grid}, Converter={StaticResource Matches}, ConverterParameter=NameServers}" />
+      <DockPanel Visibility="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Test}">
       <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,10" Visibility="{Binding CanTest, Converter={StaticResource Visible}}">
         <DockPanel>
           <Button DockPanel.Dock="Right" Content="Stop" Command="{Binding StopCommand}" MinWidth="88" Margin="16,0,0,0" VerticalAlignment="Center" Visibility="{Binding IsTesting, Converter={StaticResource Visible}}" AutomationProperties.Name="Stop the test" />
@@ -117,6 +125,8 @@
           </StackPanel>
         </StackPanel>
       </ScrollViewer>
+      </DockPanel>
+      </Grid>
     </DockPanel>
   </Grid>
 </UserControl>

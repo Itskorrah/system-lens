@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "features": [
+    {
+      "id": "wsl", "name": "Windows Subsystem for Linux",
+      "what": "Runs Linux tools and programs beside Windows, without a second PC. Developers use it.",
+      "downside": "You still need the app WSL and a Linux from the Microsoft Store. The part “Virtual machine platform” is also used by other programs, such as Docker. Some older programs for virtual machines, and the protection against cheating in a few games, do not get along with it.",
+      "off": "Your Linux systems stay on the drive, but they do not start.",
+      "restart": true,
+      "parts": ["VirtualMachinePlatform", "Microsoft-Windows-Subsystem-Linux"],
+      "more": "https://learn.microsoft.com/windows/wsl/install-manual"
+    },
+    {
+      "id": "hyper-v", "name": "Hyper-V",
+      "what": "Runs whole virtual PCs, each with its own Windows or Linux.",
+      "editions": "Only in Windows Pro, Enterprise and Education. The processor must support it, and it must be switched on in the firmware of the PC.",
+      "downside": "Windows itself then runs on top of Hyper-V. Older versions of VirtualBox and VMware become slow or stop, and some games lose a little speed.",
+      "off": "Your virtual PCs stay on the drive, but they do not start.",
+      "restart": true,
+      "parts": ["Microsoft-Hyper-V-All", "Microsoft-Hyper-V-Tools-All", "Microsoft-Hyper-V-Management-Clients", "Microsoft-Hyper-V-Management-PowerShell", "Microsoft-Hyper-V", "Microsoft-Hyper-V-Hypervisor", "Microsoft-Hyper-V-Services"],
+      "more": "https://learn.microsoft.com/windows-server/virtualization/hyper-v/get-started/install-hyper-v"
+    },
+    {
+      "id": "sandbox", "name": "Windows Sandbox",
+      "what": "Opens a fresh Windows in a window, to try a program you do not trust. Closing the window deletes everything in it.",
+      "editions": "Only in Windows Pro, Enterprise and Education. The processor must support virtual machines.",
+      "downside": "It uses the same technology as Hyper-V, with the same effect on older programs for virtual machines.",
+      "off": "The app Windows Sandbox disappears. It keeps no data anyway.",
+      "restart": true,
+      "parts": ["Containers-DisposableClientVM"],
+      "more": "https://learn.microsoft.com/windows/security/application-security/application-isolation/windows-sandbox/windows-sandbox-install"
+    },
+    {
+      "id": "net-framework-3", "name": ".NET Framework 3.5",
+      "what": "Older programs need it, also those for versions 2.0 and 3.0. Newer programs use other versions, which stay as they are.",
+      "downside": "It is one more part that needs updates. Turn it on only if a program asks for it.",
+      "off": "Programs that need it do not start any more.",
+      "downloads": true,
+      "parts": ["NetFx3"],
+      "more": "https://learn.microsoft.com/dotnet/framework/install/dotnet-35-windows"
+    },
+    {
+      "id": "media-player", "name": "Windows Media Player Legacy",
+      "what": "The older player for music and videos, and parts of it that some older programs use. The newer app Media Player does not depend on it.",
+      "downside": "Hardly anything needs it today.",
+      "off": "Older programs may no longer play sound or video. Your music and videos stay.",
+      "usuallyOn": true,
+      "parts": ["MediaPlayback", "WindowsMediaPlayer"],
+      "more": "https://support.microsoft.com/windows/windows-media-player-legacy-81718e0d-cfce-25b1-aee3-94596b658287"
+    },
+    {
+      "id": "direct-play", "name": "DirectPlay for old games",
+      "what": "Games from about 1996 to 2006 used it to connect players. Some of them do not start without it.",
+      "downside": "Microsoft gave it up long ago. Turn it on only for a game that asks for it.",
+      "off": "Games that need it may not start.",
+      "parts": ["LegacyComponents", "DirectPlay"],
+      "more": "https://learn.microsoft.com/previous-versions/windows/desktop/bb153244(v=vs.85)"
+    },
+    {
+      "id": "nfs", "name": "Client for NFS",
+      "what": "Opens shared folders of Linux and Unix servers that use NFS. Shared folders of other Windows PCs and most home storage boxes do not need it.",
+      "editions": "Not in Windows Home.",
+      "downside": "Such connections are usually not encrypted, so use them only in a network you trust.",
+      "off": "Folders on NFS servers can no longer be opened.",
+      "parts": ["ServicesForNFS-ClientOnly", "ClientForNFS-Infrastructure", "NFS-Administration"],
+      "more": "https://learn.microsoft.com/windows-server/storage/nfs/nfs-overview"
+    }
+  ]
+}

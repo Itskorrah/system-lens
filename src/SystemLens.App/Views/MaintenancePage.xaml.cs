@@ -15,7 +15,7 @@ public partial class MaintenancePage : UserControl
     /// <summary>Leaves half of a small window to the table. What needs more room above it scrolls.</summary>
     private void OnDriversResized(object sender, SizeChangedEventArgs e) => Needs.MaxHeight = Math.Max(80, e.NewSize.Height * 0.5);
 
-    /// <summary>Copies the command. The user runs it, because SystemLens has no administrator rights and starts no commands.</summary>
+    /// <summary>Copies the command. The user runs it, because SystemLens starts no commands.</summary>
     private void OnCopy(object sender, RoutedEventArgs e)
     {
         var button = (Button)sender;
