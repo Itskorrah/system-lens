@@ -31,6 +31,35 @@ internal static unsafe partial class ProgramNative
     /// <summary>The processes that run a program with this file name.</summary>
     public static List<int> ProcessesOf(string program)
     {
+        var found = new List<int>();
+        Visit(p =>
+        {
+            char* name = *(char**)((byte*)p + 64);
+            if (name is not null && new ReadOnlySpan<char>(name, *(ushort*)((byte*)p + 56) / sizeof(char)).Equals(program, StringComparison.OrdinalIgnoreCase))
+            {
+                found.Add((int)*(long*)((byte*)p + 80));
+            }
+        });
+        return found;
+    }
+
+    /// <summary>When each running process was started, by its number.</summary>
+    public static Dictionary<int, long> Started()
+    {
+        var found = new Dictionary<int, long>();
+        Visit(p =>
+        {
+            // One without threads has ended, and is listed only because somebody still holds on to it.
+            if (*(uint*)((byte*)p + 4) > 0)
+            {
+                found[(int)*(long*)((byte*)p + 80)] = *(long*)((byte*)p + 32);
+            }
+        });
+        return found;
+    }
+
+    private static void Visit(Action<nint> look)
+    {
         // Offsets follow the 64-bit SYSTEM_PROCESS_INFORMATION, as in WindowsTelemetrySource.
         byte[] list = GC.AllocateUninitializedArray<byte>(1 << 20, pinned: true); // The names in it are pointers into it.
         while (true)
@@ -44,22 +73,16 @@ internal static unsafe partial class ProgramNative
                     continue;
                 }
 
-                var found = new List<int>();
                 for (byte* p = start; status == 0; p += *(uint*)p)
                 {
-                    char* name = *(char**)(p + 64);
-                    if (name is not null && new ReadOnlySpan<char>(name, *(ushort*)(p + 56) / sizeof(char)).Equals(program, StringComparison.OrdinalIgnoreCase))
-                    {
-                        found.Add((int)*(long*)(p + 80));
-                    }
-
+                    look((nint)p);
                     if (*(uint*)p == 0)
                     {
                         break;
                     }
                 }
 
-                return found;
+                return;
             }
         }
     }

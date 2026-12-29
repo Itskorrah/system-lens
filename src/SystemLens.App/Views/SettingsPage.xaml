@@ -70,6 +70,18 @@
       </StackPanel>
 
 
+      <TextBlock x:Name="EndingPart" Text="Ending tasks" Style="{StaticResource SectionTitle}" />
+      <CheckBox Content="Ask before ending a task" IsChecked="{Binding AsksBeforeEnding}" Margin="0,10,0,0" />
+      <TextBlock Style="{StaticResource Muted}" Margin="28,4,0,24" Text="When this is off, the Delete key on the Activity page ends a task at once. An app that seems to ask about unsaved work still stays open until you press it again, and what Windows needs to run cannot be ended." />
+
+      <TextBlock x:Name="RightsPart" Text="Administrator rights" Style="{StaticResource SectionTitle}" />
+      <TextBlock Text="{Binding Rights.Text}" Style="{StaticResource Muted}" Margin="0,6,0,0" />
+      <StackPanel Visibility="{Binding Rights.CanGet, Converter={StaticResource Visible}}">
+        <Button Content="Start again with administrator rights" Command="{Binding Rights.GetCommand}" HorizontalAlignment="Left" Margin="0,12,0,0" />
+        <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0" Text="Windows asks you first, and shows an unknown publisher, because SystemLens is not signed. Say yes only right after you pressed this button or opened SystemLens." />
+      </StackPanel>
+      <CheckBox Content="Ask Windows for them each time SystemLens starts" IsChecked="{Binding Rights.AsksAtStart}" Margin="0,12,0,24" />
+
       <TextBlock x:Name="MeasurementsPart" Text="History" Style="{StaticResource SectionTitle}" />
       <CheckBox Content="Keep a history of activity, free space and folder sizes" IsChecked="{Binding IsRecording}" Margin="0,10,0,0" />
       <TextBlock Style="{StaticResource Muted}" Margin="28,4,0,0" Text="Recorded only while SystemLens is open. Activity is kept for 30 days, and daily free space for two years. This history holds no app names." />

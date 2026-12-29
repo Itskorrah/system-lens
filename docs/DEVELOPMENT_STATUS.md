@@ -14,11 +14,11 @@ The app, action pipeline, storage tools, findings, explanations, history, demo, 
 
 Do these one at a time and in this order. A feature is finished when it is merged with green checks, this file is up to date, and a small alpha release is out. The [roadmap](ROADMAP.md) says more about each.
 
-1. Version 1.1, in the order of the [roadmap](ROADMAP.md). Part 1, more to measure, part 2, automatic recording, part 3, comparing, part 4, what else happened at a stutter, part 5, search, and part 6, a look of your own, are done and out as alpha.6. No person has tried parts 1 to 6 with a real game yet. Next comes 1.1.0 itself, and only when the owner says so.
+1. Version 1.1, in the order of the [roadmap](ROADMAP.md). Part 1, more to measure, part 2, automatic recording, part 3, comparing, part 4, what else happened at a stutter, part 5, search, part 6, a look of your own, and part 7, ending tasks and administrator rights, are done and out as alpha.7. No person has tried any of them yet. Next come parts 8 to 10, which bring the rest of Task Manager to the Activity page, and then 1.1.0 itself, only when the owner says so.
 2. Fix what testers find.
 3. Signing, once the project is better known and SignPath Foundation accepts it, and then the WinGet catalogue. The [code signing policy](CODE_SIGNING_POLICY.md) says how. They declined on 29 December 2026.
 
-Services and scheduled tasks have no place in this order yet.
+Scheduled tasks have no place in this order yet.
 
 ## Good to know
 
@@ -81,4 +81,7 @@ Services and scheduled tasks have no place in this order yet.
 - Driver dates are set by the maker. Windows' own are from 2006, and some makers use 1968. Never judge by them.
 - [ADR 13](adr/0013-no-elevated-helper-for-system-files.md) says why SystemLens does not run `sfc` or `DISM`, and what would have to be true first.
 - A new kind of step makes history unreadable for older versions, as "move" did for alpha.3 "remove-app" for alpha.6 and "setting" for alpha.7. Say so in the release notes.
+- Ending a task goes through `AppServices.Quick`, an executor of its own, so that it never waits for a long change. [ADR 21](adr/0021-end-a-task-without-a-review.md) says why it needs no review and what it still checks. Tests end only processes that they started themselves.
+- In the demo, Photo Studio always asks about unsaved work, and Antimalware Service Executable needs administrator rights.
+- [ADR 22](adr/0022-administrator-rights-by-starting-again.md) says how SystemLens gets administrator rights. Open links and folders through `WindowsLinks` or `DesktopShell`, never with `Process.Start`, or what opens has the rights as well. GitHub's machines always have them, so what happens without them is tested on a PC only.
 - Reading a Recycle Bin item back means moving its `$R` file and deleting the matching `$I` file.

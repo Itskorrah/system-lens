@@ -114,7 +114,8 @@ public interface IActionJournal
 }
 
 /// <summary>The single path through which SystemLens changes anything outside its own data folder.</summary>
-public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJournal journal, TimeProvider? time = null) : IDisposable
+/// <param name="atOnce">How many plans may run at the same time. More than one only for plans that cannot get in each other's way.</param>
+public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJournal journal, TimeProvider? time = null, int atOnce = 1) : IDisposable
 {
     /// <summary>How the message of a step begins when it was changed and an undo could not put it back.</summary>
     public const string UndoFailed = "Undo did not finish. ";
@@ -124,9 +125,9 @@ public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJo
 
     private readonly Dictionary<Type, IStepHandler> _handlers = handlers.ToDictionary(h => h.StepType);
     private readonly TimeProvider _time = time ?? TimeProvider.System;
-    private readonly SemaphoreSlim _oneAtATime = new(1, 1);
+    private readonly SemaphoreSlim _turns = new(atOnce, atOnce);
 
-    public void Dispose() => _oneAtATime.Dispose();
+    public void Dispose() => _turns.Dispose();
 
     public async Task<ActionRun> RunAsync(ApprovedPlan approved, IProgress<StepRecord>? progress, CancellationToken cancellation)
     {
@@ -136,14 +137,14 @@ public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJo
             _ = HandlerFor(step); // Fail before the first change, not in the middle.
         }
 
-        await _oneAtATime.WaitAsync(cancellation).ConfigureAwait(false);
+        await _turns.WaitAsync(cancellation).ConfigureAwait(false);
         try
         {
             return await Task.Run(() => Run(plan, progress, cancellation), CancellationToken.None).ConfigureAwait(false);
         }
         finally
         {
-            _oneAtATime.Release();
+            _turns.Release();
         }
     }
 
@@ -151,14 +152,14 @@ public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJo
     /// <param name="settle">A step whose target was changed since is settled as it is, instead of being kept for another try.</param>
     public async Task<ActionRun> RestoreAsync(ActionRun run, IProgress<StepRecord>? progress, CancellationToken cancellation, bool settle = false)
     {
-        await _oneAtATime.WaitAsync(cancellation).ConfigureAwait(false);
+        await _turns.WaitAsync(cancellation).ConfigureAwait(false);
         try
         {
             return await Task.Run(() => Restore(run, progress, settle, cancellation), CancellationToken.None).ConfigureAwait(false);
         }
         finally
         {
-            _oneAtATime.Release();
+            _turns.Release();
         }
     }
 

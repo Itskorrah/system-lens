@@ -15,7 +15,7 @@ SystemLens can move and delete files and change startup entries and settings, so
 - content in a file name, app name or event that the app treats as an instruction
 - any network traffic, or private data written outside `%LOCALAPPDATA%\SystemLens`
 
-SystemLens never asks for administrator rights. It does not defend against software that already runs as the same user, because that software can change the same files directly.
+SystemLens runs without administrator rights unless you choose otherwise. It does not defend against software that already runs as the same user, because that software can change the same files directly.
 
 ## Downloads
 

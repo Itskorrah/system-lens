@@ -49,6 +49,7 @@ public sealed partial class ShellViewModel : ObservableObject
         Storage = new StorageViewModel(services, State, this);
         WindowsSettings = new WindowsSettingsViewModel(services, this);
         Auto = new AutoRecordingViewModel(services, this);
+        Rights = new RightsViewModel(services, this);
         Gaming = new GamingViewModel(services, State, Changes, this);
         Profiles = new ProfilesViewModel(services, ProfileOn, this);
         Connection = new ConnectionViewModel(services, this);
@@ -62,7 +63,7 @@ public sealed partial class ShellViewModel : ObservableObject
         Pages =
         [
             new OverviewViewModel(services, State, this),
-            new ActivityViewModel(services),
+            new ActivityViewModel(services, this),
             Storage,
             new StartupViewModel(services, State, this),
             new AppsViewModel(this, services),
@@ -86,6 +87,7 @@ public sealed partial class ShellViewModel : ObservableObject
     public StorageViewModel Storage { get; }
     public WindowsSettingsViewModel WindowsSettings { get; }
     public AutoRecordingViewModel Auto { get; }
+    public RightsViewModel Rights { get; }
     public GamingViewModel Gaming { get; }
     public ProfileState ProfileOn { get; }
     public ProfilesViewModel Profiles { get; }
@@ -142,7 +144,24 @@ public sealed partial class ShellViewModel : ObservableObject
     public partial PlacePromptViewModel? Prompt { get; set; }
 
     /// <summary>True while the page behind must wait for an answer.</summary>
-    public bool HasLayer => Dialog is not null || Prompt is not null;
+    /// <summary>Says so when a change is running, because closing now would cut it off.</summary>
+    public bool MayCloseNow()
+    {
+        if (Dialog is not { Phase: PlanPhase.Running })
+        {
+            return true;
+        }
+
+        Notice = "A change is still running. Stop it or let it finish before closing.";
+        return false;
+    }
+
+    public bool HasLayer => Dialog is not null || Prompt is not null || Confirm is not null;
+
+    /// <summary>A short question without a review, such as before ending a task.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLayer))]
+    public partial ConfirmViewModel? Confirm { get; set; }
 
     [ObservableProperty]
     public partial string? Notice { get; set; }

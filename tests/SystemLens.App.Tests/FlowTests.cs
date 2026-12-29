@@ -919,7 +919,7 @@ public class FlowTests
         Assert.StartsWith(taskbar.Name + " changed from", page.Rows[0].What);
 
         StartupEntry chat = services.Machine.ReadStartup().Single(e => e.Name == "Chat");
-        shell.Pages.OfType<StartupViewModel>().Single().Change(new StartupRow(chat));
+        shell.Pages.OfType<StartupViewModel>().Single().Change(new StartupRow(chat, false));
         await shell.Dialog!.ConfirmAsync();
         shell.Dialog.Cancel();
         await shell.Changes.RefreshAsync();

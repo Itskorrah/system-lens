@@ -107,6 +107,11 @@ public sealed class AppServices : IDisposable
     public required IReadOnlyDictionary<string, string> KnownFolders { get; init; }
     public required HistoryStore History { get; init; }
     public required ActionExecutor Executor { get; init; }
+
+    /// <summary>Only for ending tasks, so that this never waits for a long update. Everything else goes through <see cref="Executor"/>, one after the other.</summary>
+    public required ActionExecutor Quick { get; init; }
+    public required IProcessReader Processes { get; init; }
+    public required IAdminRights Rights { get; init; }
     public required PlanFactory Plans { get; init; }
     public required MonitorService Monitor { get; init; }
     public required AutoRecording Auto { get; init; }
@@ -148,6 +153,9 @@ public sealed class AppServices : IDisposable
         KnownFolders = KnownFolders,
         History = History,
         Executor = Executor,
+        Quick = Quick,
+        Processes = Processes,
+        Rights = Rights,
         Plans = Plans,
         Monitor = Monitor,
         Auto = Auto,
@@ -167,7 +175,10 @@ public sealed class AppServices : IDisposable
         var content = new SharedFileContent();
         var ownStartup = new OwnStartup(Environment.ProcessPath!);
         var libraries = new GameLibraries(Core.Gaming.Automatic.GameCatalog.Load());
-        IStepHandler[] handlers = [new RecycleStepHandler(RecycleStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new MoveStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new DeleteStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders, RecycleStepHandler.AsksForBin), new StartupStepHandler(approvals), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()), new SettingStepHandler(settings, SettingsCatalog.Load()), new AutoStartStepHandler(ownStartup)];
+        var rights = new AdminRights();
+        IStepHandler[] handlers = [new RecycleStepHandler(RecycleStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new MoveStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new DeleteStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders, RecycleStepHandler.AsksForBin), new StartupStepHandler(approvals, isAdministrator: rights.Has), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()), new SettingStepHandler(settings, SettingsCatalog.Load()), new AutoStartStepHandler(ownStartup)];
+        var tasks = new WindowsTasks();
+        IStepHandler[] ending = [new EndTaskStepHandler(tasks), new RestartExplorerStepHandler(tasks)];
         return new AppServices
         {
             IsDemo = false,
@@ -185,7 +196,10 @@ public sealed class AppServices : IDisposable
             KnownFolders = Windows.Storage.KnownFolders.ForCatalog(),
             History = history,
             Executor = new ActionExecutor(handlers, history),
-            Plans = new PlanFactory(handlers),
+            Quick = new ActionExecutor(ending, history, atOnce: 8),
+            Processes = tasks,
+            Rights = rights,
+            Plans = new PlanFactory([.. handlers, .. ending]),
             Monitor = new MonitorService(new WindowsTelemetrySource(), history, dispatcher),
             Auto = new AutoRecording(ownStartup, new BackgroundPart(), history, libraries.Read, libraries.AntiCheatIn, GameWatch.PathOf),
             OtherAccount = AccountReader.Read(),
@@ -196,6 +210,7 @@ public sealed class AppServices : IDisposable
     {
         Monitor.Dispose();
         Executor.Dispose();
+        Quick.Dispose();
         History.Dispose();
     }
 }

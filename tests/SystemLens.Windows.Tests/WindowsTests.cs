@@ -454,25 +454,27 @@ public class StartupHandlerTests
     public void Entries_for_all_users_are_refused() =>
         Assert.NotNull(new StartupStepHandler(new FakeApprovals()).Refuse(new StartupStep("x", StartupSource.MachineRegistry, false) { Command = "", Before = new StepState("", "") }));
 
-    [DisposableMachineFact]
-    public void The_real_registry_round_trips()
+    [DisposableMachineTheory]
+    [InlineData(StartupSource.UserRegistry)]
+    [InlineData(StartupSource.MachineRegistry)]
+    public void The_real_registry_round_trips(StartupSource source)
     {
         const string run = @"Software\Microsoft\Windows\CurrentVersion\Run";
         const string name = "SystemLensTestEntry";
-        using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(run);
+        using var key = (source == StartupSource.UserRegistry ? Microsoft.Win32.Registry.CurrentUser : Microsoft.Win32.Registry.LocalMachine).CreateSubKey(run);
         const string command = @"C:\Windows\System32\cmd.exe /c exit";
         key.SetValue(name, command);
         try
         {
             var approvals = new RegistryStartupApprovals();
-            var handler = new StartupStepHandler(approvals);
-            var step = new StartupStep(name, StartupSource.UserRegistry, false) { Command = command, Before = new StepState("none", "On") };
+            var handler = new StartupStepHandler(approvals, isAdministrator: source == StartupSource.MachineRegistry);
+            var step = new StartupStep(name, source, false) { Command = command, Before = new StepState("none", "On") };
             Assert.Equal("none|" + command, handler.Observe(step).Token);
             Assert.Null(handler.Refuse(step));
             string data = handler.Execute(step, Silent, default).RestoreData!;
             Assert.False(StartupReader.Read(approvals).Single(e => e.Name == name).IsEnabled);
             handler.Restore(step, data, Silent, default);
-            Assert.Null(approvals.Read(StartupSource.UserRegistry, name));
+            Assert.Null(approvals.Read(source, name));
         }
         finally
         {

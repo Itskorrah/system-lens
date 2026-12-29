@@ -5,7 +5,8 @@ using SystemLens.Windows.Machine;
 namespace SystemLens.Windows.Actions;
 
 /// <summary>Switches a startup entry on or off through the same record Task Manager uses. The entry itself is never edited.</summary>
-public sealed class StartupStepHandler(IStartupApprovals approvals, TimeProvider? time = null) : IStepHandler
+/// <param name="isAdministrator">Entries of all users can be changed only then.</param>
+public sealed class StartupStepHandler(IStartupApprovals approvals, TimeProvider? time = null, bool isAdministrator = false) : IStepHandler
 {
     private const string NoRecord = "none";
     private readonly TimeProvider _time = time ?? TimeProvider.System;
@@ -30,8 +31,8 @@ public sealed class StartupStepHandler(IStartupApprovals approvals, TimeProvider
     public string? Refuse(PlanStep step)
     {
         var startup = (StartupStep)step;
-        return startup.Source is not (StartupSource.UserRegistry or StartupSource.UserFolder)
-            ? "This entry applies to every user of the PC and needs administrator rights, which SystemLens does not use."
+        return !isAdministrator && startup.Source is not (StartupSource.UserRegistry or StartupSource.UserFolder)
+            ? "This entry applies to every user of the PC, so changing it needs administrator rights."
             : approvals.Find(startup.Source, startup.Name) is { } target && target.Command != startup.Command
                 ? "This entry now runs something else. Open Startup apps again to see the current one."
                 : null;

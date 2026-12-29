@@ -13,6 +13,8 @@ What each word means:
 |---|---|---|
 | Processor, memory, disk, graphics and network readings | Verified | Compared with Windows on one desktop PC. Graphics shows the busiest engine. |
 | Processes grouped by app | Verified | Network use per app is not available without administrator rights. |
+| End tasks, restart Windows Explorer | Verified in CI | Ending, asking to close, refusing what Windows needs and a window that stays open run with small test programs, Explorer on a temporary machine. No person has tried it yet. |
+| Administrator rights | Partly verified | The offer, waiting for the earlier copy and opening links without the rights are tested. Nobody has agreed to the question of Windows yet. |
 | Activity for the last 24 hours | Verified | Only covers time when SystemLens was open. |
 | Temperatures | Unsupported | Needs a kernel driver or administrator rights on most PCs. |
 | Hardware and Windows details | Partly verified | Battery, hard disk and Arm paths have not run on such hardware. |
@@ -30,7 +32,7 @@ What each word means:
 | Clean-up of temporary files, crash dumps and shader cache | Partly verified | Measuring is verified on a real PC. The move uses the same step as above. |
 | Clean-up guidance for npm, pip, NuGet and Windows files | Verified | Measures and explains only. |
 | Startup apps on and off for the current user | Verified in CI | Real registry on a temporary machine. A person tried one and its undo on a personal Windows 11 PC with alpha.15. |
-| Startup apps for all users | Partial | Shown. Changing them needs administrator rights, so the app opens Windows Settings. |
+| Startup apps for all users | Verified in CI | Changing them needs administrator rights. Without them the app opens Windows Settings. |
 | Installed apps list | Verified | Desktop and Store apps. Sizes are what each installer stated. |
 | Checking for app updates | Verified | Real WinGet catalogue on one PC, read-only. Apps that WinGet does not know are not covered, and the page gives the count. |
 | Updating apps | Partly verified | CI installs an old version of one small tool and updates it for real. Large installers and ones that ask for approval have not been tried. Not run on a personal PC by the developers. |

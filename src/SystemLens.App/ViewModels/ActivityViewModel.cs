@@ -3,20 +3,48 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SystemLens.App.Controls;
 using SystemLens.App.Services;
+using SystemLens.Core.Actions;
 using SystemLens.Core.Formatting;
 using SystemLens.Core.History;
 using SystemLens.Core.Telemetry;
 
 namespace SystemLens.App.ViewModels;
 
-public sealed partial class ProcessRow(string key, string name, bool isChild, string? topicId = null) : ObservableObject
+/// <param name="key">The program file name of an app, and that with the number for one of its processes.</param>
+/// <param name="program">The file name of the program.</param>
+public sealed partial class ProcessRow(string key, string name, string program, bool isChild, string? topicId = null) : ObservableObject
 {
     /// <summary>What a screen reader calls the row.</summary>
     public override string ToString() => Name;
 
+    public string Program { get; } = program;
+
+    /// <summary>Set for a single process of an app.</summary>
+    public int? Id { get; init; }
+    public DateTimeOffset? StartedAt { get; init; }
+
+    /// <summary>Shows the taskbar and the desktop, so it is restarted instead of ended.</summary>
+    public bool IsShell => !IsChild && Key.Equals("explorer.exe", StringComparison.OrdinalIgnoreCase);
+
+    [ObservableProperty]
+    public partial string? Path { get; set; }
+
+    [ObservableProperty]
+    public partial string? Maker { get; set; }
+
+    [ObservableProperty]
+    public partial System.Windows.Media.ImageSource? Icon { get; set; }
+
+    /// <summary>It is being ended right now.</summary>
+    [ObservableProperty]
+    public partial bool IsEnding { get; set; }
+
     public string? TopicId { get; } = topicId;
     public string Key { get; } = key;
-    public string Name { get; } = name;
+
+    /// <summary>What its maker calls it, once that is known.</summary>
+    [ObservableProperty]
+    public partial string Name { get; set; } = name;
     public bool IsChild { get; } = isChild;
 
     [ObservableProperty]
@@ -50,15 +78,21 @@ public sealed partial class ProcessRow(string key, string name, bool isChild, st
 
 public enum ProcessSort { Name, Cpu, Memory, Disk, Gpu }
 
+public enum ProcessKind { All, Apps, Background, Windows }
+
 public sealed partial class ActivityViewModel : PageViewModel
 {
     private readonly AppServices _services;
+    private readonly ShellViewModel _shell;
     private readonly HashSet<string> _expanded = new(StringComparer.OrdinalIgnoreCase);
+    private IReadOnlyDictionary<int, ProcessFacts> _facts = new Dictionary<int, ProcessFacts>();
+    private bool _isDescribing;
 
-    public ActivityViewModel(AppServices services)
+    public ActivityViewModel(AppServices services, ShellViewModel shell)
         : base("activity", "Activity", "\uE9D9")
     {
         _services = services;
+        _shell = shell;
         services.Monitor.Sampled += (_, _) => Update();
     }
 
@@ -67,6 +101,10 @@ public sealed partial class ActivityViewModel : PageViewModel
 
     [ObservableProperty]
     public partial string Filter { get; set; } = "";
+
+    /// <summary>Apps have a window. Everything else runs in the background, as part of Windows or not.</summary>
+    [ObservableProperty]
+    public partial ProcessKind Kind { get; set; }
 
     [ObservableProperty]
     public partial ProcessSort Sort { get; set; } = ProcessSort.Memory;
@@ -91,6 +129,13 @@ public sealed partial class ActivityViewModel : PageViewModel
 
     [ObservableProperty]
     public partial string DayNote { get; private set; } = "";
+
+    /// <summary>Shows one program and selects it, for example from search.</summary>
+    public void Find(string program)
+    {
+        (ShowDay, Kind, Filter) = (false, ProcessKind.All, program);
+        Selected = Rows.FirstOrDefault(r => r.Key.Equals(program, StringComparison.OrdinalIgnoreCase));
+    }
 
     public void SortBy(ProcessSort column)
     {
@@ -118,6 +163,8 @@ public sealed partial class ActivityViewModel : PageViewModel
 
     partial void OnFilterChanged(string value) => Refresh(reorder: true);
 
+    partial void OnKindChanged(ProcessKind value) => Refresh(reorder: true);
+
     partial void OnShowDayChanged(bool value) => LoadDay();
 
     private void Update()
@@ -135,6 +182,39 @@ public sealed partial class ActivityViewModel : PageViewModel
         }
 
         Refresh(reorder: !HoldOrder);
+        _ = DescribeAsync();
+    }
+
+    /// <summary>Finds out names, icons and windows beside the interface, because that opens files.</summary>
+    private async Task DescribeAsync()
+    {
+        if (_isDescribing)
+        {
+            return; // The next reading asks again.
+        }
+
+        _isDescribing = true;
+        try
+        {
+            IReadOnlyList<ProcessReading> processes = _services.Monitor.Processes;
+            IReadOnlyDictionary<int, ProcessFacts> facts = await Task.Run(() =>
+            {
+                IReadOnlyDictionary<int, ProcessFacts> found = _services.Processes.Describe(processes);
+                foreach (string path in _services.IsDemo ? [] : found.Values.Select(f => f.Path).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
+                {
+                    _ = ProgramIcons.Of(path);
+                }
+
+                return found;
+            });
+            bool isFirst = _facts.Count == 0;
+            _facts = facts;
+            Refresh(reorder: isFirst && !HoldOrder);
+        }
+        finally
+        {
+            _isDescribing = false;
+        }
     }
 
     private void LoadDay()
@@ -169,11 +249,16 @@ public sealed partial class ActivityViewModel : PageViewModel
             return;
         }
 
+        // What was just ended is still in the last reading.
+        _gone.RemoveWhere(g => !processes.Any(p => IsSame(p, g)));
+        processes = _gone.Count == 0 ? processes : [.. processes.Where(p => !_gone.Any(g => IsSame(p, g)))];
+
         long totalMemory = Math.Max(1, _services.Monitor.Samples.Latest?.Memory.TotalBytes ?? 1);
-        var groups = ProcessGroups.ByName(processes).Where(g => g.Name.Contains(Filter.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+        var groups = ProcessGroups.ByName(processes).Where(g => (Kind == ProcessKind.All || KindOf(g) == Kind)
+            && (g.Name.Contains(Filter.Trim(), StringComparison.OrdinalIgnoreCase) || NameOf(g).Contains(Filter.Trim(), StringComparison.OrdinalIgnoreCase))).ToList();
         IEnumerable<ProcessGroup> sorted = Sort switch
         {
-            ProcessSort.Name => groups.OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase),
+            ProcessSort.Name => groups.OrderBy(NameOf, StringComparer.CurrentCultureIgnoreCase),
             ProcessSort.Cpu => groups.OrderBy(g => g.CpuPercent).ThenBy(g => g.MemoryBytes),
             ProcessSort.Memory => groups.OrderBy(g => g.MemoryBytes),
             ProcessSort.Disk => groups.OrderBy(g => g.IoBytesPerSecond).ThenBy(g => g.MemoryBytes),
@@ -188,7 +273,11 @@ public sealed partial class ActivityViewModel : PageViewModel
         var wanted = new List<ProcessRow>();
         foreach (ProcessGroup group in sorted)
         {
-            ProcessRow row = existing.GetValueOrDefault(group.Name) ?? new ProcessRow(group.Name, group.Name, false, _services.Knowledge.ForProcess(group.Name)?.Id);
+            ProcessRow row = existing.GetValueOrDefault(group.Name) ?? new ProcessRow(group.Name, group.Name, group.Name, false, _services.Knowledge.ForProcess(group.Name)?.Id);
+            ProcessFacts? facts = FactsOf(group);
+            row.Name = NameOf(group);
+            (row.Path, row.Maker) = (facts?.Path, facts?.Maker);
+            row.Icon = facts?.Path is { } path && !_services.IsDemo ? ProgramIcons.Of(path) : null;
             row.CanExpand = group.Members.Count > 1;
             row.IsExpanded = row.CanExpand && _expanded.Contains(group.Name);
             row.Detail = group.Members.Count > 1 ? Format.Count(group.Members.Count) + " processes" : "ID " + group.Members[0].Id;
@@ -202,7 +291,8 @@ public sealed partial class ActivityViewModel : PageViewModel
             foreach (ProcessReading member in group.Members)
             {
                 string key = group.Name + "/" + member.Id;
-                ProcessRow child = existing.GetValueOrDefault(key) ?? new ProcessRow(key, "ID " + member.Id, true);
+                ProcessRow child = existing.GetValueOrDefault(key) ?? new ProcessRow(key, "ID " + member.Id, group.Name, true) { Id = member.Id, StartedAt = member.StartedAt };
+                (child.Path, child.Maker) = (_facts.GetValueOrDefault(member.Id)?.Path, _facts.GetValueOrDefault(member.Id)?.Maker);
                 child.Detail = member.StartedAt is { } started ? "Started " + Format.Ago(started, DateTimeOffset.Now) : "";
                 Fill(child, member.CpuPercent, member.PrivateWorkingSetBytes, member.IoBytesPerSecond, member.GpuPercent, totalMemory);
                 wanted.Add(child);
@@ -210,8 +300,30 @@ public sealed partial class ActivityViewModel : PageViewModel
         }
 
         Apply(wanted, reorder);
+        if (Selected is { } selected && !Rows.Contains(selected))
+        {
+            Selected = null; // Never the next row instead, because Delete would end that one.
+        }
+
+        OnPropertyChanged(nameof(SelectionTitle));
+        OnPropertyChanged(nameof(SelectionText));
         Summary = $"{Format.Plural(groups.Count, "app", "apps")} with {Format.Plural(groups.Sum(g => g.Members.Count), "process", "processes")}";
     }
+
+    private static bool IsSame(ProcessReading process, RunningProcess other) => process.Id == other.Id && (process.StartedAt?.ToFileTime() ?? 0) == other.StartedAt;
+
+    /// <summary>What speaks for the whole app: the process with a window, or else the largest.</summary>
+    private ProcessFacts? FactsOf(ProcessGroup group) =>
+        group.Members.Select(m => _facts.GetValueOrDefault(m.Id)).OfType<ProcessFacts>().OrderByDescending(f => f.HasWindow).ThenByDescending(f => f.Path is not null).FirstOrDefault();
+
+    private string NameOf(ProcessGroup group) => FactsOf(group)?.Title ?? group.Name;
+
+    private ProcessKind KindOf(ProcessGroup group) => FactsOf(group) switch
+    {
+        { HasWindow: true } => ProcessKind.Apps,
+        { IsOfWindows: true } => ProcessKind.Windows,
+        _ => ProcessKind.Background,
+    };
 
     private static void Fill(ProcessRow row, double cpu, long memory, double disk, double gpu, long totalMemory)
     {

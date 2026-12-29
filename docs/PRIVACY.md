@@ -16,6 +16,7 @@ Only after you press the button for it. Nothing is repeated in the background, a
 | Install or update an app | The address that the publisher of the app gave to the catalogue | Your internet address, and that you download this app |
 | Put back a removed app | Nobody. Windows uses its own copy. | Nothing |
 | Test the connection | Your router, your name servers, Windows' own test page at Microsoft, and your proxy if one is set. Only if a step fails, also a public server of Cloudflare. | Your internet address and the time. The page lists every address and what it gets to see before you start. |
+| Search online for a running program | Your browser opens DuckDuckGo | The name of the program |
 | Click a link | Your browser, Windows Settings or the Microsoft Store opens it | What they see on any visit |
 
 These services have privacy policies of their own: the [Microsoft privacy statement](https://privacy.microsoft.com/privacystatement) covers WinGet, the Store and the test page, and the [Cloudflare privacy policy](https://www.cloudflare.com/privacypolicy/) the public server. WinGet is part of Windows and can send usage data to Microsoft by itself. An app that you install follows the policy of its publisher, not this one.
@@ -24,7 +25,7 @@ These services have privacy policies of their own: the [Microsoft privacy statem
 
 Everything SystemLens saves is in `%LOCALAPPDATA%\SystemLens`:
 
-- each change it made, with the names and places of the items and what undo needs
+- each change it made, with the names and places of the items and what undo needs. That includes the tasks you ended
 - readings of how busy the PC was, and free space over time
 - the names and versions of your apps, your startup entries and a list of Windows settings, to show what changed. Changes are kept for 30 days.
 - game recordings that you started. After 30 days only their results stay, unless you keep one in full
