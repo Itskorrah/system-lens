@@ -300,6 +300,7 @@ public sealed class ChangeMemoryTests : IDisposable
     {
         public Dictionary<string, int> Stored { get; } = [];
         public int Build => 30000;
+        public bool HasAdminRights => false;
         public StoredValue Read(WindowsSetting setting) => Stored.TryGetValue(setting.Id, out int number) ? new StoredValue(StoredKind.Number, number) : StoredValue.NotSet;
         public IReadOnlyList<StoredValue> ReadPolicy(SettingPolicy policy) => [];
         public PowerTimes ReadPower(PowerReading reading) => new(600, 300, 600, 300, true, false);

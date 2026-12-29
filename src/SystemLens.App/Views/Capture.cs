@@ -246,6 +246,12 @@ internal static class Capture
                 view.Current!.Chosen = view.Current.State.Setting.Choice(data);
             }
 
+            foreach (string id in new[] { "tweak-diagnostics", "tweak-service-search", "input-pointer" })
+            {
+                view.Open(id);
+                await Shoot(before + "settings-" + id + after, width, height, scale);
+            }
+
             view.Open("notifications-start-tips");
             await Shoot(before + "settings-managed" + after, width, height, scale);
             Choose("privacy-online-speech", 0);

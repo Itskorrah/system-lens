@@ -4,6 +4,43 @@ namespace SystemLens.Windows.Native;
 
 internal static partial class SettingsNative
 {
+    public const uint GetMouse = 0x0003;
+    public const uint SetMouse = 0x0004;
+    public const uint GetStickyKeys = 0x003A;
+    public const uint SetStickyKeys = 0x003B;
+    public const int ReserveHibernationFile = 10;
+
+    [LibraryImport("user32", EntryPoint = "SystemParametersInfoW", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SystemParametersInfo(uint action, uint number, nint value, uint flags);
+
+    [LibraryImport("powrprof")]
+    public static unsafe partial byte GetPwrCapabilities(PowerCapabilities* able);
+
+    [LibraryImport("powrprof")]
+    public static unsafe partial int CallNtPowerInformation(int level, void* into, uint size, void* from, uint fromSize);
+
+    /// <summary>The usual error number for a status of the kernel.</summary>
+    [LibraryImport("ntdll", EntryPoint = "RtlNtStatusToDosError")]
+    public static partial int ErrorOf(int status);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct StickyKeys
+    {
+        public uint Size;
+        public uint Flags;
+    }
+
+    /// <summary>SYSTEM_POWER_CAPABILITIES, of which only two parts are used.</summary>
+    [StructLayout(LayoutKind.Explicit, Size = 128)]
+    public struct PowerCapabilities
+    {
+        [FieldOffset(6)]
+        public byte HasHibernation;
+        [FieldOffset(8)]
+        public byte HasHibernationFile;
+    }
+
     public const int DisabledByPolicy = 1260;
     private const uint SettingChange = 0x001A;
     private const uint AbortIfHung = 0x0002;

@@ -1,6 +1,6 @@
 # 8. Change Windows settings for one user, from a list of documented settings
 
-Accepted, December 2026.
+Accepted, December 2026. [Record 26](0026-more-settings-and-tweaks.md) later allowed settings for the whole PC, undocumented values with a mark, and tweaks in the groups "Recommended" and "Advanced".
 
 ## Context
 

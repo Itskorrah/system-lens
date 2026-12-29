@@ -1,10 +1,20 @@
+using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace SystemLens.Core.Settings;
 
-public enum SettingGroup { Taskbar, Explorer, Privacy, Notifications, Power, Other }
+/// <summary>The last two are tweaks. They say what they cost and whether they are known to make anything faster.</summary>
+public enum SettingGroup { Taskbar, Explorer, Privacy, Notifications, Power, Other, Input, Recommended, Advanced }
+
+public enum SettingScope { User, Pc }
+
+/// <summary>Settings that Windows keeps behind a function of its own instead of a documented place.</summary>
+public enum SystemParameter { Pointer, StickyKeys, Snap, Animations, MenuDelay, WindowContents, Hibernation }
+
+/// <summary>What has to happen before a change can be seen, where that is more than waiting.</summary>
+public enum SettingTakes { Nothing, App, Explorer, SignOut, Restart }
 
 /// <summary>Which part of Windows has to be told about a change before it shows.</summary>
 public enum SettingListener { None, Taskbar, Explorer, Colours }
@@ -19,6 +29,12 @@ public sealed record SettingChoice
 
     /// <summary>What changes for someone who switches to it.</summary>
     public required string Effect { get; init; }
+
+    /// <summary>What is stored for it where Windows keeps text. Null when that is the number.</summary>
+    public string? Text { get; init; }
+
+    /// <summary>Choosing it removes what is stored, as with a policy that is no longer there. Its number is never written.</summary>
+    public bool IsUnset { get; init; }
 
     /// <summary>Why SystemLens does not switch to it, or null. An undo can still lead back to it.</summary>
     public string? OnlyInWindows { get; init; }
@@ -55,9 +71,32 @@ public sealed record WindowsSetting
     /// <summary>What an undo cannot bring back, or null.</summary>
     public string? UndoNote { get; init; }
 
-    /// <summary>Where Windows keeps it for the current user. Null for a setting that only Windows Settings changes.</summary>
+    /// <summary>What someone loses who switches a tweak. Null for ordinary settings.</summary>
+    public string? Downside { get; init; }
+
+    /// <summary>What is known about speed, for tweaks.</summary>
+    public string? Speed { get; init; }
+
+    /// <summary>Whether it belongs to the current user or to everyone who uses the PC. The second needs administrator rights.</summary>
+    public SettingScope Scope { get; init; }
+
+    /// <summary>Where Windows keeps it in the registry. A setting has this, a parameter or a service, or only Windows Settings changes it.</summary>
     public string? Key { get; init; }
     public string? Value { get; init; }
+
+    public SystemParameter? Parameter { get; init; }
+
+    /// <summary>The service whose start this is: 2 with Windows, 12 shortly after it, 3 when needed, 4 never.</summary>
+    public string? Service { get; init; }
+
+    /// <summary>Windows keeps text there instead of a number.</summary>
+    public bool IsText { get; init; }
+
+    /// <summary>The key alone already has an effect, even without the value.</summary>
+    public bool KeyCounts { get; init; }
+
+    /// <summary>Known from use, and not from Microsoft's documentation.</summary>
+    public bool Undocumented { get; init; }
 
     /// <summary>What Windows uses when nothing is stored.</summary>
     public int? Default { get; init; }
@@ -69,6 +108,7 @@ public sealed record WindowsSetting
     public int MinBuild { get; init; }
     public bool ShowsAtOnce { get; init; }
     public SettingListener Tells { get; init; }
+    public SettingTakes Takes { get; init; }
     public IReadOnlyList<SettingChoice> Choices { get; init; } = [];
     public IReadOnlyList<SettingPolicy> Policies { get; init; } = [];
     public PowerReading? Reads { get; init; }
@@ -79,10 +119,24 @@ public sealed record WindowsSetting
     /// <summary>The page in Windows Settings, or null when Windows Settings has none.</summary>
     public string? Page { get; init; }
 
-    /// <summary>Where Microsoft describes it.</summary>
+    /// <summary>Where it is described, by Microsoft unless it is marked as undocumented.</summary>
     public required string Source { get; init; }
 
+    public bool IsTweak => Group is SettingGroup.Recommended or SettingGroup.Advanced;
+
+    /// <summary>SystemLens knows where it is kept, so it can read and change it.</summary>
+    public bool IsKept => Key is not null || Parameter is not null || Service is not null;
+
+    /// <summary>Windows takes it as a rule for the whole PC, and then calls the PC managed.</summary>
+    public bool IsPolicy => Scope == SettingScope.Pc && Key?.Contains(@"\Policies\", StringComparison.OrdinalIgnoreCase) == true;
+
     public SettingChoice? Choice(int? data) => Choices.FirstOrDefault(c => c.Data == data);
+
+    /// <summary>The choice that a stored number stands for. Choices that store nothing have none.</summary>
+    public SettingChoice? Stored(int number) => Choices.FirstOrDefault(c => c.Data == number && !c.IsUnset);
+
+    /// <summary>What Windows keeps for a choice of a setting that is text.</summary>
+    public string TextOf(int number) => Choice(number)?.Text ?? number.ToString(CultureInfo.InvariantCulture);
 }
 
 public sealed class SettingsCatalog

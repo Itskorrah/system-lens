@@ -23,7 +23,12 @@ internal sealed class DemoSettings : IWindowsSettings
 
     public int Build => 26200;
 
-    public StoredValue Read(WindowsSetting setting) => _stored.TryGetValue(setting.Id, out int number) ? new StoredValue(StoredKind.Number, number) : StoredValue.NotSet;
+    /// <summary>The demo changes nothing, so it lets people try everything.</summary>
+    public bool HasAdminRights => true;
+
+    public StoredValue Read(WindowsSetting setting) => _stored.TryGetValue(setting.Id, out int number) ? new StoredValue(StoredKind.Number, number)
+        : setting.Key is null && setting.Default is { } usual ? new StoredValue(StoredKind.Number, usual) // Windows always knows these.
+        : StoredValue.NotSet;
 
     public IReadOnlyList<StoredValue> ReadPolicy(SettingPolicy policy) => policy.Value is { } name && Policies.Contains(name) ? [new StoredValue(StoredKind.Number, 1)] : [];
 

@@ -37,12 +37,20 @@ public class SettingsTests
         var factory = new PlanFactory([handler]);
         string folder = Directory.CreateTempSubdirectory("systemlens-test-").FullName;
         int changes = 0;
+        var missing = new HashSet<string>(); // A virtual machine cannot hibernate, and Windows Server lacks some services.
         using (var history = new HistoryStore(Path.Combine(folder, "h.db")))
         using (var executor = new ActionExecutor([handler], history))
         {
-            foreach (WindowsSetting setting in Catalog.Settings.Where(s => s.Key is not null))
+            foreach (WindowsSetting setting in Catalog.Settings.Where(s => s.IsKept))
             {
-                foreach (int? before in setting.Choices.Select(c => (int?)c.Data).Prepend(null))
+                StoredValue original = windows.Read(setting);
+                if (original.Kind == StoredKind.NotHere)
+                {
+                    missing.Add(setting.Id);
+                    continue;
+                }
+
+                foreach (int? before in setting.Choices.Where(c => !c.IsUnset).Select(c => (int?)c.Data).Concat(setting.Key is null ? [] : new int?[] { null }))
                 {
                     if (before is { } number)
                     {
@@ -56,13 +64,13 @@ public class SettingsTests
                     StoredValue stored = windows.Read(setting);
                     string keys = Keys(setting);
                     SettingState state = SettingsCheck.Of(setting, windows);
-                    Assert.True(state.CanChange, setting.Id + ": " + state.Reason);
+                    Assert.True(state.CanChange, $"{setting.Id} from {before}: {state.Now}, {state.Reason}");
                     foreach (SettingChoice choice in state.Offered)
                     {
                         ActionPlan plan = Assert.Single(new[] { factory.ChangeSettings([new SettingRequest(setting, choice)]) }, p => p.LeftOut.Count == 0).Plan;
                         ActionRun run = await executor.RunAsync(plan.Approve(plan.Fingerprint), null, default);
                         Assert.True(run.Status == RunStatus.Completed, setting.Id + ": " + run.Steps[0].Result.Message);
-                        Assert.Equal(new StoredValue(StoredKind.Number, choice.Data), windows.Read(setting));
+                        Assert.Equal(choice.IsUnset ? StoredValue.NotSet : new StoredValue(StoredKind.Number, choice.Data), windows.Read(setting));
                         Assert.Equal(choice, SettingsCheck.Of(setting, windows).Current);
 
                         run = await executor.RestoreAsync(history.Recent(1)[0], null, default);
@@ -71,11 +79,18 @@ public class SettingsTests
                         changes++;
                     }
                 }
+
+                // Several settings decide about others, so each one is put back before the next. The last round left nothing stored.
+                if (original.Kind == StoredKind.Number)
+                {
+                    windows.Write(setting, original.Number);
+                }
             }
         }
 
         Directory.Delete(folder, true);
-        Assert.InRange(changes, 40, 200);
+        Assert.InRange(changes, 200, 500);
+        Assert.Subset(new HashSet<string>(["tweak-hibernation", "tweak-service-diagnostics", "tweak-service-maps", "tweak-service-search"]), missing);
     }
 
     [DisposableMachineFact]
@@ -148,7 +163,12 @@ public class SettingsTests
 
     private static string Keys(WindowsSetting setting)
     {
-        using RegistryKey? key = Registry.CurrentUser.OpenSubKey(setting.Key!);
+        if (setting.Key is null)
+        {
+            return "";
+        }
+
+        using RegistryKey? key = (setting.Scope == SettingScope.Pc ? Registry.LocalMachine : Registry.CurrentUser).OpenSubKey(setting.Key);
         return key is null ? "no key" : string.Join('|', key.GetValueNames().Order(StringComparer.Ordinal));
     }
 }

@@ -301,6 +301,697 @@
         { "data": 1, "name": "On", "effect": "The taskbar, Start and some windows let a little of what is behind them through." }
       ],
       "page": "ms-settings:personalization-colors", "source": "https://learn.microsoft.com/windows/apps/develop/settings/settings-common"
+    },
+    {
+      "id": "taskbar-end-task", "group": "taskbar", "name": "End task on the taskbar",
+      "what": "Adds End task to the menu that opens when you right-click an app on the taskbar.",
+      "limits": "It stops the app at once, without asking about unsaved work.",
+      "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarDeveloperSettings", "value": "TaskbarEndTask", "default": 0, "minBuild": 22631, "undocumented": true,
+      "choices": [
+        { "data": 0, "name": "Off", "effect": "The menu has Close window only." },
+        { "data": 1, "name": "On", "effect": "The menu also has End task, which stops an app that no longer answers." }
+      ],
+      "page": "ms-settings:developers", "source": "https://learn.microsoft.com/windows/advanced-settings/"
+    },
+    {
+      "id": "taskbar-seconds", "group": "taskbar", "name": "Seconds in the clock",
+      "what": "Shows the time on the taskbar with seconds.",
+      "limits": "The clock is then drawn every second, which uses a little more energy on a laptop.",
+      "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "value": "ShowSecondsInSystemClock", "default": 0, "minBuild": 22631,
+      "choices": [
+        { "data": 0, "name": "Hidden", "effect": "The clock shows hours and minutes." },
+        { "data": 1, "name": "Shown", "effect": "The clock shows hours, minutes and seconds." }
+      ],
+      "page": "ms-settings:taskbar", "source": "https://github.com/microsoft/winget-dsc/blob/main/resources/Microsoft.Windows.Developer/Microsoft.Windows.Developer.psm1"
+    },
+    {
+      "id": "taskbar-battery", "group": "taskbar", "name": "Battery percentage",
+      "what": "Shows a number beside the battery on the taskbar.",
+      "limits": "A PC without a battery shows nothing. Older versions of Windows 11 show the number only when you point at the battery.",
+      "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "value": "IsBatteryPercentageEnabled", "default": 0, "minBuild": 26100, "undocumented": true,
+      "choices": [
+        { "data": 0, "name": "Hidden", "effect": "You see the number when you point at the battery." },
+        { "data": 1, "name": "Shown", "effect": "The number is always there." }
+      ],
+      "page": "ms-settings:powersleep", "source": "https://github.com/ChrisTitusTech/winutil/blob/main/config/tweaks.json"
+    },
+    {
+      "id": "taskbar-corner", "group": "taskbar", "name": "Desktop in the corner",
+      "what": "Lets a click in the far corner of the taskbar show the desktop.",
+      "limits": "Windows key + D does the same, with or without the corner.",
+      "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "value": "TaskbarSd", "default": 1, "minBuild": 22000,
+      "choices": [
+        { "data": 0, "name": "Off", "effect": "A click in the corner does nothing." },
+        { "data": 1, "name": "On", "effect": "A click in the corner shows the desktop, and another brings the windows back." }
+      ],
+      "page": "ms-settings:taskbar", "source": "https://learn.microsoft.com/windows/apps/develop/settings/settings-windows-11"
+    },
+    {
+      "id": "start-layout", "group": "taskbar", "name": "Room for suggestions in Start",
+      "what": "How Start shares its room between your pinned apps and the suggested files and apps.",
+      "limits": "The newer Start that came at the end of 2025 no longer follows this.",
+      "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "value": "Start_Layout", "default": 0, "minBuild": 22000,
+      "choices": [
+        { "data": 0, "name": "Equal", "effect": "Start has as much room for pinned apps as Windows usually gives them." },
+        { "data": 1, "name": "More pinned apps", "effect": "Pinned apps get one more row, and suggestions get less room." },
+        { "data": 2, "name": "More suggestions", "effect": "Suggestions get more room, and pinned apps one row less." }
+      ],
+      "page": "ms-settings:personalization-start", "source": "https://learn.microsoft.com/windows/apps/develop/settings/settings-windows-11"
+    },
+    {
+      "id": "start-new-apps", "group": "taskbar", "name": "New apps in Start",
+      "what": "Shows apps that you installed lately among the suggestions in Start.",
+      "limits": "Suggested files and tips have switches of their own, under Privacy and Notifications.",
+      "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Start", "value": "ShowRecentList", "default": 1, "minBuild": 22000,
+      "choices": [
+        { "data": 0, "name": "Not shown", "effect": "New apps appear only in the list of all apps." },
+        { "data": 1, "name": "Shown", "effect": "New apps appear among the suggestions for a while." }
+      ],
+      "policies": [ { "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\Explorer", "value": "HideRecentlyAddedApps", "free": 0 }, { "mdm": "Start/HideRecentlyAddedApps", "free": 0 } ],
+      "page": "ms-settings:personalization-start", "source": "https://learn.microsoft.com/windows/apps/develop/settings/settings-common"
+    },
+    {
+      "id": "start-suggestions", "group": "taskbar", "name": "Suggestions in Start",
+      "what": "Whether Start has a part for suggested apps, files and tips at all.",
+      "limits": "Microsoft names the editions Pro, Enterprise and Education for it. On Windows Home it may do nothing.",
+      "scope": "pc", "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\Explorer", "value": "HideRecommendedSection", "default": -1, "minBuild": 22621, "takes": "signOut",
+      "choices": [
+        { "data": -1, "name": "As usual", "effect": "Start shows the part, and each account chooses what is in it.", "isUnset": true },
+        { "data": 1, "name": "Removed", "effect": "The part disappears from Start for everyone who uses this PC." }
+      ],
+      "page": "ms-settings:personalization-start", "source": "https://learn.microsoft.com/windows/client-management/mdm/policy-csp-start"
+    },
+    {
+      "id": "explorer-opens-to", "group": "explorer", "name": "File Explorer opens to",
+      "what": "What you see first when you open File Explorer.",
+      "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "value": "LaunchTo", "default": 2, "minBuild": 22000, "undocumented": true,
+      "choices": [
+        { "data": 1, "name": "This PC", "effect": "You see your drives first." },
+        { "data": 2, "name": "Home", "effect": "You see pinned folders and files you used lately first." },
+        { "data": 3, "name": "Downloads", "effect": "You see the folder Downloads first." }
+      ],
+      "source": "https://github.com/ChrisTitusTech/winutil/blob/main/config/tweaks.json"
+    },
+    {
+      "id": "explorer-home", "group": "explorer", "name": "Home in File Explorer",
+      "what": "The entry Home at the top of the list on the left.",
+      "limits": "Without it, set what File Explorer opens to as well, or it still opens Home.",
+      "key": "Software\\Classes\\CLSID\\{f874310e-b6b7-47dc-bc84-b9e6b38f5903}", "value": "System.IsPinnedToNameSpaceTree", "default": 1, "minBuild": 22621, "undocumented": true, "takes": "explorer",
+      "choices": [
+        { "data": 0, "name": "Hidden", "effect": "Home leaves the list on the left." },
+        { "data": 1, "name": "Shown", "effect": "Home is at the top of the list on the left." }
+      ],
+      "source": "https://github.com/ChrisTitusTech/winutil/blob/main/config/tweaks.json"
+    },
+    {
+      "id": "explorer-gallery", "group": "explorer", "name": "Gallery in File Explorer",
+      "what": "The entry Gallery, which shows the pictures of your PC by date.",
+      "limits": "It removes only the entry. Your pictures stay where they are.",
+      "key": "Software\\Classes\\CLSID\\{e88865ea-0e1c-4e20-9aa6-edcd0212c87c}", "value": "System.IsPinnedToNameSpaceTree", "default": 1, "minBuild": 22631, "undocumented": true, "takes": "explorer",
+      "choices": [
+        { "data": 0, "name": "Hidden", "effect": "Gallery leaves the list on the left." },
+        { "data": 1, "name": "Shown", "effect": "Gallery is in the list on the left." }
+      ],
+      "source": "https://github.com/ChrisTitusTech/winutil/blob/main/config/tweaks.json"
+    },
+    {
+      "id": "explorer-full-menu", "group": "explorer", "name": "Right-click menu",
+      "what": "Which menu a right-click in File Explorer and on the desktop opens.",
+      "limits": "Shift + F10 or Show more options opens the full menu at any time.",
+      "key": "Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32", "value": "", "default": -1, "minBuild": 22000, "isText": true, "keyCounts": true, "undocumented": true, "takes": "explorer",
+      "choices": [
+        { "data": -1, "name": "Short", "effect": "The menu of Windows 11, with Show more options at the end.", "isUnset": true },
+        { "data": 1, "name": "Full", "effect": "The long menu of Windows 10 opens straight away.", "text": "" }
+      ],
+      "source": "https://github.com/ChrisTitusTech/winutil/blob/main/config/tweaks.json"
+    },
+    {
+      "id": "privacy-web-search", "group": "privacy", "name": "Bing in Start",
+      "what": "Whether searching in Start also asks Bing and shows results from the web.",
+      "limits": "What you type in Start is then not sent to Bing for results. Searching in a browser stays as it is.",
+      "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Search", "value": "BingSearchEnabled", "default": 1, "minBuild": 22000, "undocumented": true, "takes": "signOut",
+      "choices": [
+        { "data": 0, "name": "Off", "effect": "Start finds only apps, files and settings on this PC." },
+        { "data": 1, "name": "On", "effect": "Start adds results from the web to your own files and apps." }
+      ],
+      "page": "ms-settings:search", "source": "https://github.com/ChrisTitusTech/winutil/blob/main/config/tweaks.json"
+    },
+    {
+      "id": "privacy-search-highlights", "group": "privacy", "name": "Pictures and news in search",
+      "what": "The picture in the search box and the page with news and games that opens with it.",
+      "limits": "Windows then does not fetch this content. What you search for is not affected.",
+      "key": "Software\\Microsoft\\Windows\\CurrentVersion\\SearchSettings", "value": "IsDynamicSearchBoxEnabled", "default": 1, "minBuild": 22000, "undocumented": true,
+      "choices": [
+        { "data": 0, "name": "Off", "effect": "Search opens with your own apps and searches only." },
+        { "data": 1, "name": "On", "effect": "Search shows a new picture and suggestions every day." }
+      ],
+      "policies": [ { "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search", "value": "EnableDynamicContentInWSB", "free": 1 } ],
+      "page": "ms-settings:search", "source": "https://learn.microsoft.com/windows/client-management/mdm/policy-csp-search"
+    },
+    {
+      "id": "input-pointer", "group": "input", "name": "Mouse acceleration",
+      "what": "Moves the pointer further when you move the mouse fast. Windows calls it Enhance pointer precision.",
+      "limits": "Many games read the mouse directly and ignore this.",
+      "parameter": "pointer", "default": 1, "showsAtOnce": true,
+      "choices": [
+        { "data": 0, "name": "Off", "effect": "The same movement of the hand always moves the pointer by the same distance. Many players prefer that. It takes some days to get used to." },
+        { "data": 1, "name": "On", "effect": "A fast movement goes further than a slow one, so you need less room on the desk." }
+      ],
+      "page": "ms-settings:mousetouchpad", "source": "https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-systemparametersinfow"
+    },
+    {
+      "id": "input-sticky-keys", "group": "input", "name": "Sticky Keys by pressing Shift",
+      "what": "Whether pressing Shift five times offers Sticky Keys, which let you press shortcuts one key at a time.",
+      "limits": "It switches only the shortcut. Sticky Keys themselves can still be turned on in Windows Settings.",
+      "parameter": "stickyKeys", "default": 1, "showsAtOnce": true,
+      "choices": [
+        { "data": 0, "name": "Off", "effect": "Pressing Shift often, as in games, no longer brings up the question." },
+        { "data": 1, "name": "On", "effect": "Pressing Shift five times asks whether to turn on Sticky Keys." }
+      ],
+      "page": "ms-settings:easeofaccess-keyboard", "source": "https://learn.microsoft.com/windows/win32/api/winuser/ns-winuser-stickykeys"
+    },
+    {
+      "id": "input-snap", "group": "input", "name": "Snap windows",
+      "what": "Fits a window to half or a quarter of the screen when you drag it to an edge or press Windows key + an arrow.",
+      "parameter": "snap", "default": 1, "showsAtOnce": true,
+      "choices": [
+        { "data": 0, "name": "Off", "effect": "Windows stay where you drop them, and the shortcuts with arrows do nothing." },
+        { "data": 1, "name": "On", "effect": "Windows fit themselves to the edges and suggest what goes beside them." }
+      ],
+      "page": "ms-settings:multitasking", "source": "https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-systemparametersinfow"
+    },
+    {
+      "id": "input-num-lock", "group": "input", "name": "Num Lock at sign-in",
+      "what": "Whether the number keys are ready to type numbers after you sign in.",
+      "limits": "The screen where you enter your password follows a setting of its own. The firmware of the PC and fast startup can also decide.",
+      "key": "Control Panel\\Keyboard", "value": "InitialKeyboardIndicators", "default": 0, "isText": true, "undocumented": true, "takes": "signOut",
+      "choices": [
+        { "data": 0, "name": "Off", "effect": "The number keys move the cursor until you press Num Lock." },
+        { "data": 2, "name": "On", "effect": "The number keys type numbers as soon as you are signed in." },
+        { "data": -2, "name": "As it was last time", "effect": "Windows keeps what was on when you signed out.", "text": "2147483648", "onlyInWindows": "Windows writes this itself, so SystemLens only recognises it." }
+      ],
+      "source": "https://github.com/ChrisTitusTech/winutil/blob/main/config/tweaks.json"
+    },
+    {
+      "id": "look-scrollbars", "group": "other", "name": "Scroll bars",
+      "what": "Whether scroll bars shrink to a thin line when you do not use them.",
+      "limits": "Only newer apps follow this. Older ones always show the full bar.",
+      "key": "Control Panel\\Accessibility", "value": "DynamicScrollbars", "default": 1, "minBuild": 22000,
+      "choices": [
+        { "data": 0, "name": "Always shown", "effect": "Scroll bars stay wide and visible." },
+        { "data": 1, "name": "Hidden until used", "effect": "Scroll bars turn into a thin line until you point at them." }
+      ],
+      "page": "ms-settings:easeofaccess-visualeffects", "source": "https://github.com/microsoft/winget-dsc/blob/main/resources/Microsoft.Windows.Setting.Accessibility/Microsoft.Windows.Setting.Accessibility.psm1"
+    },
+    {
+      "id": "storage-sense", "group": "other", "name": "Storage Sense",
+      "what": "Lets Windows delete temporary files and old items in the Recycle Bin by itself when space runs low.",
+      "limits": "How old something must be is chosen in Windows Settings. The page Storage here shows what takes space without deleting anything.",
+      "key": "Software\\Microsoft\\Windows\\CurrentVersion\\StorageSense\\Parameters\\StoragePolicy", "value": "01", "default": 0, "minBuild": 22000, "undocumented": true,
+      "choices": [
+        { "data": 0, "name": "Off", "effect": "Windows deletes nothing by itself, apart from what it always tidies up." },
+        { "data": 1, "name": "On", "effect": "Windows tidies up by itself, by the rules in Windows Settings." }
+      ],
+      "policies": [ { "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\StorageSense", "value": "AllowStorageSenseGlobal" }, { "mdm": "Storage/AllowStorageSenseGlobal" } ],
+      "page": "ms-settings:storagesense", "source": "https://learn.microsoft.com/windows/client-management/mdm/policy-csp-storage"
+    },
+    {
+      "id": "pc-long-paths", "group": "other", "name": "Long file paths",
+      "what": "Lets programs use paths with more than 260 characters.",
+      "limits": "A program must support it too. File Explorer does not. A restart may be needed for programs that are open.",
+      "scope": "pc", "key": "SYSTEM\\CurrentControlSet\\Control\\FileSystem", "value": "LongPathsEnabled", "default": 0, "minBuild": 14393,
+      "choices": [
+        { "data": 0, "name": "Off", "effect": "Deeply nested folders can fail in some tools, for example with Node.js or Git." },
+        { "data": 1, "name": "On", "effect": "Programs that support it can reach deeply nested files." }
+      ],
+      "source": "https://learn.microsoft.com/windows/win32/fileio/maximum-file-path-limitation"
+    },
+    {
+      "id": "pc-startup-details", "group": "other", "name": "Details at startup and sign-in",
+      "what": "Shows what Windows is doing while it starts, signs you in and shuts down.",
+      "limits": "It helps to find out what a slow start waits for.",
+      "scope": "pc", "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System", "value": "VerboseStatus", "default": 0, "takes": "restart",
+      "choices": [
+        { "data": 0, "name": "Short", "effect": "You see Welcome or Shutting down." },
+        { "data": 1, "name": "Detailed", "effect": "You see each step by name." }
+      ],
+      "source": "https://learn.microsoft.com/troubleshoot/windows-server/performance/enable-verbose-startup-shutdown-logon-logoff-status-messages"
+    },
+    {
+      "id": "pc-sign-in-blur", "group": "other", "name": "Blurred picture at sign-in",
+      "what": "Whether the picture behind the sign-in screen is blurred.",
+      "scope": "pc", "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\System", "value": "DisableAcrylicBackgroundOnLogon", "default": -1, "minBuild": 18362,
+      "choices": [
+        { "data": -1, "name": "Blurred", "effect": "The picture is blurred while you enter your password.", "isUnset": true },
+        { "data": 1, "name": "Clear", "effect": "The picture stays sharp." }
+      ],
+      "source": "https://learn.microsoft.com/windows/client-management/mdm/policy-csp-admx-logon"
+    },
+    {
+      "id": "pc-crash-details", "group": "other", "name": "Details on the crash screen",
+      "what": "Shows the technical numbers of a crash on the screen that appears when Windows stops.",
+      "limits": "It changes only what the screen shows. The page Overview lists past crashes either way.",
+      "scope": "pc", "key": "SYSTEM\\CurrentControlSet\\Control\\CrashControl", "value": "DisplayParameters", "default": 0, "undocumented": true, "takes": "restart",
+      "choices": [
+        { "data": 0, "name": "Short", "effect": "The screen shows the name of the error." },
+        { "data": 1, "name": "Detailed", "effect": "The screen also shows four technical numbers, which help an expert." }
+      ],
+      "source": "https://github.com/ChrisTitusTech/winutil/blob/main/config/tweaks.json"
+    },
+    {
+      "id": "pc-settings-home", "group": "other", "name": "Home page of Windows Settings",
+      "what": "The first page of Windows Settings, with suggestions and offers of Microsoft.",
+      "scope": "pc", "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer", "value": "SettingsPageVisibility", "default": -1, "minBuild": 22631, "isText": true,
+      "choices": [
+        { "data": -1, "name": "Shown", "effect": "Windows Settings opens on Home.", "isUnset": true },
+        { "data": 1, "name": "Hidden", "effect": "Windows Settings opens on System.", "text": "hide:home" }
+      ],
+      "source": "https://learn.microsoft.com/windows/client-management/mdm/policy-csp-settings"
+    },
+    {
+      "id": "tweak-animations", "group": "recommended", "name": "Animations inside windows",
+      "what": "Lets lists, buttons and pages inside windows fade and slide.",
+      "limits": "Windows and menus that open or close have an animation of their own, which stays. Some programs do not follow this.",
+      "downside": "Content appears abruptly, and it can be harder to see what moved where.",
+      "speed": "It feels quicker because you no longer wait for the movement. Programs do not run faster.",
+      "parameter": "animations", "default": 1, "showsAtOnce": true,
+      "choices": [
+        { "data": 0, "name": "Off", "effect": "Content inside windows appears at once." },
+        { "data": 1, "name": "On", "effect": "Content inside windows fades and slides." }
+      ],
+      "page": "ms-settings:easeofaccess-visualeffects", "source": "https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-systemparametersinfow"
+    },
+    {
+      "id": "tweak-menu-delay", "group": "recommended", "name": "Wait before a submenu opens",
+      "what": "How long you point at an entry before its submenu opens.",
+      "limits": "Only older menus follow it, such as the full right-click menu.",
+      "downside": "Submenus open by accident more easily.",
+      "speed": "You wait up to 0.4 seconds less for each submenu. Nothing else gets faster.",
+      "parameter": "menuDelay", "default": 400, "showsAtOnce": true,
+      "choices": [
+        { "data": 0, "name": "None", "effect": "Submenus open as soon as you point at them." },
+        { "data": 100, "name": "Short", "effect": "Submenus open after a tenth of a second." },
+        { "data": 400, "name": "Usual", "effect": "Submenus open after 0.4 seconds." }
+      ],
+      "source": "https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-systemparametersinfow"
+    },
+    {
+      "id": "tweak-window-contents", "group": "recommended", "name": "Show windows while dragging",
+      "what": "Shows the whole window while you move it, or only its outline.",
+      "downside": "With an outline you see less well where the window will land.",
+      "speed": "It helps only over a slow remote connection. On the PC itself no gain is proven.",
+      "parameter": "windowContents", "default": 1, "showsAtOnce": true,
+      "choices": [
+        { "data": 0, "name": "Outline only", "effect": "You move a frame, and the window follows when you let go." },
+        { "data": 1, "name": "Whole window", "effect": "The window moves with the mouse." }
+      ],
+      "source": "https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-systemparametersinfow"
+    },
+    {
+      "id": "tweak-diagnostics", "group": "recommended", "name": "Diagnostic data for everyone",
+      "what": "How much Windows reports to Microsoft about this PC and how it is used.",
+      "limits": "What Windows needs to stay secure and up to date is still sent. Only the editions Enterprise and Education can turn that off too.",
+      "downside": "Windows Settings no longer lets you choose this, and Microsoft learns less about faults on PCs like yours. Previews of Windows need the optional data.",
+      "speed": "Not proven. No measurement shows a faster PC.",
+      "scope": "pc", "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection", "value": "AllowTelemetry", "default": -1, "minBuild": 22000,
+      "choices": [
+        { "data": -1, "name": "Your own choice", "effect": "Each account decides in Windows Settings.", "isUnset": true },
+        { "data": 1, "name": "Required only", "effect": "Windows sends only what Microsoft calls required." },
+        { "data": 0, "name": "Off", "effect": "Windows sends none of it.", "onlyInWindows": "Only the editions Enterprise and Education follow this." },
+        { "data": 3, "name": "Optional too", "effect": "Windows also sends which apps and websites you use.", "onlyInWindows": "SystemLens does not force this on everyone who uses the PC." }
+      ],
+      "page": "ms-settings:privacy-feedback", "source": "https://learn.microsoft.com/windows/client-management/mdm/policy-csp-system"
+    },
+    {
+      "id": "tweak-feedback", "group": "recommended", "name": "Questions about Windows",
+      "what": "Lets Windows ask now and then what you think of it.",
+      "limits": "It stops only the questions. Diagnostic data has a switch of its own.",
+      "downside": "You can still send feedback yourself with the app Feedback Hub.",
+      "speed": "Not proven. No measurement shows a faster PC.",
+      "scope": "pc", "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection", "value": "DoNotShowFeedbackNotifications", "default": -1, "minBuild": 10240,
+      "choices": [
+        { "data": -1, "name": "Now and then", "effect": "Windows asks when Microsoft wants to know something.", "isUnset": true },
+        { "data": 1, "name": "Never", "effect": "Windows does not ask." }
+      ],
+      "page": "ms-settings:privacy-feedback", "source": "https://learn.microsoft.com/windows/privacy/manage-connections-from-windows-operating-system-components-to-microsoft-services"
+    },
+    {
+      "id": "tweak-advertising", "group": "recommended", "name": "Advertising ID for everyone",
+      "what": "A number by which apps recognise you, so that they can show advertising that fits you.",
+      "limits": "You see as much advertising as before. It only fits you less.",
+      "downside": "Windows Settings no longer lets you choose this.",
+      "speed": "Not proven. No measurement shows a faster PC.",
+      "scope": "pc", "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\AdvertisingInfo", "value": "DisabledByGroupPolicy", "default": -1, "minBuild": 10240,
+      "choices": [
+        { "data": -1, "name": "Your own choice", "effect": "Each account decides in Windows Settings.", "isUnset": true },
+        { "data": 1, "name": "Off for everyone", "effect": "Apps get no such number on this PC." }
+      ],
+      "page": "ms-settings:privacy-general", "source": "https://learn.microsoft.com/windows/privacy/manage-connections-from-windows-operating-system-components-to-microsoft-services"
+    },
+    {
+      "id": "tweak-activity", "group": "recommended", "name": "Activity history",
+      "what": "Keeps a list of the apps, files and websites you used.",
+      "limits": "What browsers and apps remember themselves is not affected.",
+      "downside": "Features that continue where you stopped know less.",
+      "speed": "Not proven. No measurement shows a faster PC.",
+      "scope": "pc", "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\System", "value": "PublishUserActivities", "default": -1, "minBuild": 10240,
+      "choices": [
+        { "data": -1, "name": "Your own choice", "effect": "Each account decides in Windows Settings.", "isUnset": true },
+        { "data": 0, "name": "Off for everyone", "effect": "Windows keeps no such list." }
+      ],
+      "page": "ms-settings:privacy-activityhistory", "source": "https://learn.microsoft.com/windows/privacy/manage-connections-from-windows-operating-system-components-to-microsoft-services"
+    },
+    {
+      "id": "tweak-typing", "group": "recommended", "name": "Samples of your typing",
+      "what": "Sends samples of typing and handwriting to Microsoft to improve suggestions.",
+      "limits": "Windows says it removes what could name you. Your own dictionary on this PC stays.",
+      "downside": "Microsoft improves its suggestions without your samples.",
+      "speed": "Not proven. No measurement shows a faster PC.",
+      "scope": "pc", "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\TextInput", "value": "AllowLinguisticDataCollection", "default": -1, "minBuild": 14393,
+      "choices": [
+        { "data": -1, "name": "Your own choice", "effect": "Each account decides in Windows Settings.", "isUnset": true },
+        { "data": 0, "name": "Off for everyone", "effect": "No samples are sent." }
+      ],
+      "page": "ms-settings:privacy-feedback", "source": "https://learn.microsoft.com/windows/client-management/mdm/policy-csp-textinput"
+    },
+    {
+      "id": "tweak-recall", "group": "recommended", "name": "Snapshots for Recall",
+      "what": "Lets PCs with Copilot+ save pictures of the screen, so that you can search for what you saw.",
+      "limits": "Only Copilot+ PCs have Recall, and there it is off until someone turns it on.",
+      "downside": "Nobody on this PC can use Recall, and Windows deletes the snapshots it has.",
+      "speed": "Not proven. No measurement shows a faster PC.",
+      "undoNote": "Undo allows Recall again and does not bring back deleted snapshots.",
+      "scope": "pc", "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI", "value": "DisableAIDataAnalysis", "default": -1, "minBuild": 26100, "takes": "restart",
+      "choices": [
+        { "data": -1, "name": "Allowed", "effect": "Each account decides whether to use Recall.", "isUnset": true },
+        { "data": 1, "name": "Not allowed", "effect": "Windows saves no snapshots and deletes those it has." }
+      ],
+      "page": "ms-settings:privacy-recall", "source": "https://learn.microsoft.com/windows/client-management/mdm/policy-csp-windowsai"
+    },
+    {
+      "id": "tweak-sharing-updates", "group": "recommended", "name": "Sending updates to other PCs",
+      "what": "Lets Windows pass on updates it has downloaded to other PCs.",
+      "limits": "Updates still arrive, straight from Microsoft.",
+      "downside": "Several PCs at home each download their updates from the internet.",
+      "speed": "It saves upload, which matters on a slow connection. The PC itself does not get faster.",
+      "scope": "pc", "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization", "value": "DODownloadMode", "default": -1, "minBuild": 10240,
+      "choices": [
+        { "data": -1, "name": "Your own choice", "effect": "Usually Windows shares only with PCs in your own network.", "isUnset": true },
+        { "data": 0, "name": "Never", "effect": "Windows gets updates from Microsoft only and passes none on." },
+        { "data": 1, "name": "In your network only", "effect": "Windows shares with PCs behind the same router." }
+      ],
+      "page": "ms-settings:delivery-optimization", "source": "https://learn.microsoft.com/windows/deployment/do/waas-delivery-optimization-reference"
+    },
+    {
+      "id": "tweak-device-apps", "group": "recommended", "name": "Apps that come with a device",
+      "what": "Lets Windows fetch the picture, details and app of the maker when you connect a device.",
+      "limits": "Drivers still arrive. Only the extra apps and pictures stay away.",
+      "downside": "A mouse, keyboard or printer may need its app from the website of the maker.",
+      "speed": "It avoids programs you did not ask for. A gain on its own is not proven.",
+      "scope": "pc", "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\Device Metadata", "value": "PreventDeviceMetadataFromNetwork", "default": -1, "minBuild": 10240,
+      "choices": [
+        { "data": -1, "name": "Fetched", "effect": "Windows fetches them from the internet.", "isUnset": true },
+        { "data": 1, "name": "Not fetched", "effect": "Windows installs the driver and nothing else." }
+      ],
+      "source": "https://learn.microsoft.com/windows/privacy/manage-connections-from-windows-operating-system-components-to-microsoft-services"
+    },
+    {
+      "id": "tweak-edge-background", "group": "recommended", "name": "Edge after you close it",
+      "what": "Lets Microsoft Edge go on running after its last window is closed.",
+      "limits": "Only Edge is affected. It then says that it is managed.",
+      "downside": "Messages from websites and extensions of Edge arrive only while it is open.",
+      "speed": "Edge gives its memory back when you close it. That helps on a PC with little memory.",
+      "scope": "pc", "key": "SOFTWARE\\Policies\\Microsoft\\Edge", "value": "BackgroundModeEnabled", "default": -1, "takes": "app",
+      "choices": [
+        { "data": -1, "name": "Your own choice", "effect": "Each account decides in the settings of Edge.", "isUnset": true },
+        { "data": 0, "name": "It ends", "effect": "Edge ends when you close its last window." }
+      ],
+      "source": "https://learn.microsoft.com/deployedge/microsoft-edge-browser-policies/backgroundmodeenabled"
+    },
+    {
+      "id": "tweak-edge-boost", "group": "recommended", "name": "Edge before you open it",
+      "what": "Starts parts of Microsoft Edge with Windows, so that its first window opens sooner.",
+      "limits": "Only Edge is affected. It then says that it is managed.",
+      "downside": "The first window of Edge takes a little longer.",
+      "speed": "Windows starts a little less at sign-in and Edge a little slower. Microsoft gives no general number.",
+      "scope": "pc", "key": "SOFTWARE\\Policies\\Microsoft\\Edge", "value": "StartupBoostEnabled", "default": -1, "takes": "app",
+      "choices": [
+        { "data": -1, "name": "Your own choice", "effect": "Each account decides in the settings of Edge.", "isUnset": true },
+        { "data": 0, "name": "Not started", "effect": "Edge starts only when you open it." }
+      ],
+      "source": "https://learn.microsoft.com/deployedge/microsoft-edge-browser-policies/startupboostenabled"
+    },
+    {
+      "id": "tweak-edge-shopping", "group": "recommended", "name": "Shopping help in Edge",
+      "what": "Lets Edge compare prices and offer coupons on the pages of shops.",
+      "limits": "Only Edge is affected. It then says that it is managed.",
+      "downside": "Edge no longer points out a lower price.",
+      "speed": "Not proven. No measurement shows a faster PC.",
+      "scope": "pc", "key": "SOFTWARE\\Policies\\Microsoft\\Edge", "value": "EdgeShoppingAssistantEnabled", "default": -1, "takes": "app",
+      "choices": [
+        { "data": -1, "name": "Your own choice", "effect": "Each account decides in the settings of Edge.", "isUnset": true },
+        { "data": 0, "name": "Off for everyone", "effect": "Edge does not look at what you are shopping for." }
+      ],
+      "source": "https://learn.microsoft.com/deployedge/microsoft-edge-browser-policies/edgeshoppingassistantenabled"
+    },
+    {
+      "id": "tweak-edge-suggestions", "group": "recommended", "name": "Suggestions of Edge",
+      "what": "Lets Edge suggest its own features with messages and pictures.",
+      "limits": "Only Edge is affected. It then says that it is managed.",
+      "downside": "You find new features of Edge only by looking for them.",
+      "speed": "Not proven. No measurement shows a faster PC.",
+      "scope": "pc", "key": "SOFTWARE\\Policies\\Microsoft\\Edge", "value": "ShowRecommendationsEnabled", "default": -1, "takes": "app",
+      "choices": [
+        { "data": -1, "name": "Your own choice", "effect": "Each account decides in the settings of Edge.", "isUnset": true },
+        { "data": 0, "name": "Off for everyone", "effect": "Edge leaves you alone with them." }
+      ],
+      "source": "https://learn.microsoft.com/deployedge/microsoft-edge-browser-policies/showrecommendationsenabled"
+    },
+    {
+      "id": "tweak-edge-history", "group": "recommended", "name": "Your browsing for advertising",
+      "what": "Lets Microsoft use what you look at in Edge for advertising, search and news that fit you.",
+      "limits": "Websites go on using their own ways to follow you.",
+      "downside": "Advertising and news from Microsoft fit you less.",
+      "speed": "Not proven. No measurement shows a faster PC.",
+      "scope": "pc", "key": "SOFTWARE\\Policies\\Microsoft\\Edge", "value": "PersonalizationReportingEnabled", "default": -1, "takes": "app",
+      "choices": [
+        { "data": -1, "name": "Your own choice", "effect": "Each account decides in the settings of Edge.", "isUnset": true },
+        { "data": 0, "name": "Off for everyone", "effect": "Edge does not send your browsing for this." }
+      ],
+      "source": "https://learn.microsoft.com/deployedge/microsoft-edge-browser-policies/personalizationreportingenabled"
+    },
+    {
+      "id": "tweak-hibernation", "group": "advanced", "name": "Hibernation",
+      "what": "Saves everything that is open to the drive and turns the PC off completely. Fast startup uses the same file.",
+      "limits": "The file takes a large part of the size of your memory, often several gigabytes. The page Storage shows it.",
+      "downside": "Fast startup ends too, so the PC may start more slowly. A laptop with an empty battery loses unsaved work, and one that sleeps long uses more of its battery.",
+      "speed": "It frees space on the drive. The PC does not run faster.",
+      "scope": "pc", "parameter": "hibernation", "default": 1, "showsAtOnce": true,
+      "choices": [
+        { "data": 0, "name": "Off", "effect": "Windows deletes the file and no longer hibernates." },
+        { "data": 1, "name": "On", "effect": "Windows keeps the file ready." }
+      ],
+      "page": "ms-settings:powersleep", "source": "https://learn.microsoft.com/windows/win32/api/powerbase/nf-powerbase-callntpowerinformation"
+    },
+    {
+      "id": "tweak-location", "group": "advanced", "name": "Location",
+      "what": "Lets Windows and apps know where this PC is.",
+      "limits": "A website can still guess your town from the internet address.",
+      "downside": "Find my device, the weather, maps and the automatic time zone stop working. Windows can also no longer list Wi-Fi networks to some apps.",
+      "speed": "Not proven. No measurement shows a faster PC.",
+      "scope": "pc", "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\LocationAndSensors", "value": "DisableLocation", "default": -1, "minBuild": 10240,
+      "choices": [
+        { "data": -1, "name": "Your own choice", "effect": "Each account decides in Windows Settings.", "isUnset": true },
+        { "data": 1, "name": "Off for everyone", "effect": "No app and no part of Windows gets the location." }
+      ],
+      "page": "ms-settings:privacy-location", "source": "https://learn.microsoft.com/windows/privacy/manage-connections-from-windows-operating-system-components-to-microsoft-services"
+    },
+    {
+      "id": "tweak-background-apps", "group": "advanced", "name": "Store apps in the background",
+      "what": "Lets apps from the Microsoft Store work while they are closed.",
+      "limits": "Ordinary desktop programs do not follow this. The page Startup apps handles those.",
+      "downside": "Mail, alarms, messages and calendars from the Store no longer tell you anything while they are closed.",
+      "speed": "It can save battery and memory if you have many such apps. How much is not measured, and with few of them you will notice nothing.",
+      "scope": "pc", "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\AppPrivacy", "value": "LetAppsRunInBackground", "default": -1, "minBuild": 10240, "takes": "signOut",
+      "choices": [
+        { "data": -1, "name": "Chosen for each app", "effect": "Each app has its own choice in Windows Settings.", "isUnset": true },
+        { "data": 2, "name": "Never", "effect": "No Store app works while it is closed." },
+        { "data": 1, "name": "Always", "effect": "Every Store app may work while it is closed.", "onlyInWindows": "SystemLens does not force this on every app." },
+        { "data": 0, "name": "Chosen for each app, by a policy", "effect": "Each app has its own choice.", "onlyInWindows": "This is the same as not having the policy at all." }
+      ],
+      "page": "ms-settings:appsfeatures", "source": "https://learn.microsoft.com/windows/privacy/manage-connections-from-windows-operating-system-components-to-microsoft-services"
+    },
+    {
+      "id": "tweak-click-to-do", "group": "advanced", "name": "Click to Do",
+      "what": "Lets Copilot+ PCs offer actions for text and pictures on the screen.",
+      "limits": "Only Copilot+ PCs have it.",
+      "downside": "The shortcut Windows key + click does nothing.",
+      "speed": "Not proven. No measurement shows a faster PC.",
+      "scope": "pc", "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI", "value": "DisableClickToDo", "default": -1, "minBuild": 26100, "takes": "restart",
+      "choices": [
+        { "data": -1, "name": "Allowed", "effect": "Each account decides whether to use it.", "isUnset": true },
+        { "data": 1, "name": "Not allowed", "effect": "Windows does not look at the screen for this." }
+      ],
+      "source": "https://learn.microsoft.com/windows/client-management/mdm/policy-csp-windowsai"
+    },
+    {
+      "id": "tweak-notepad-ai", "group": "advanced", "name": "AI in Notepad",
+      "what": "Offers in Notepad to rewrite, shorten or sum up a text with a service of Microsoft.",
+      "limits": "Only Notepad is affected.",
+      "downside": "The menu for it disappears for everyone who uses this PC.",
+      "speed": "Not proven. No measurement shows a faster PC.",
+      "scope": "pc", "key": "SOFTWARE\\Policies\\WindowsNotepad", "value": "DisableAIFeatures", "default": -1, "minBuild": 22000, "takes": "app",
+      "choices": [
+        { "data": -1, "name": "Offered", "effect": "Each account decides in Notepad.", "isUnset": true },
+        { "data": 1, "name": "Removed", "effect": "Notepad only edits text." }
+      ],
+      "source": "https://learn.microsoft.com/windows/client-management/manage-notepad"
+    },
+    {
+      "id": "tweak-sleep-network", "group": "advanced", "name": "Network during sleep, on battery",
+      "what": "Lets a laptop with modern standby stay connected while it sleeps on battery.",
+      "limits": "Only PCs with modern standby follow it. Older ones cut the network in any case.",
+      "downside": "Mail and messages arrive only after you wake the PC, and it takes a moment to connect.",
+      "speed": "It can save battery while the PC sleeps. How much depends on the PC, so compare a night with and without it.",
+      "scope": "pc", "key": "SOFTWARE\\Policies\\Microsoft\\Power\\PowerSettings\\f15576e8-98b7-4186-b944-eafa664402d9", "value": "DCSettingIndex", "default": -1, "minBuild": 17134, "takes": "restart",
+      "choices": [
+        { "data": -1, "name": "As Windows decides", "effect": "The power plan of the PC decides.", "isUnset": true },
+        { "data": 0, "name": "Cut", "effect": "The PC cuts the network when it goes to sleep." },
+        { "data": 1, "name": "Kept", "effect": "The PC stays connected while it sleeps." }
+      ],
+      "page": "ms-settings:powersleep", "source": "https://learn.microsoft.com/windows/client-management/mdm/policy-csp-admx-power"
+    },
+    {
+      "id": "tweak-ip-version", "group": "advanced", "name": "IPv6",
+      "what": "Which kind of internet address Windows prefers when both work.",
+      "limits": "Microsoft advises against turning IPv6 off, because parts of Windows expect it.",
+      "downside": "Connections that work better over IPv6 may get slower, for example with mobile providers.",
+      "speed": "It helps only when the IPv6 of your provider is broken. In a healthy network nothing gets faster.",
+      "scope": "pc", "key": "SYSTEM\\CurrentControlSet\\Services\\Tcpip6\\Parameters", "value": "DisabledComponents", "default": 0, "takes": "restart",
+      "choices": [
+        { "data": 0, "name": "Windows decides", "effect": "Windows usually prefers IPv6 and falls back to IPv4." },
+        { "data": 32, "name": "Prefer IPv4", "effect": "Windows tries IPv4 first and still uses IPv6 where it must." },
+        { "data": 1, "name": "No tunnels", "effect": "Windows does not send IPv6 through IPv4 with Teredo and similar ways. Ordinary IPv6 stays." },
+        { "data": 255, "name": "Off", "effect": "Windows does not use IPv6.", "onlyInWindows": "Microsoft advises against it, because parts of Windows expect IPv6." }
+      ],
+      "source": "https://learn.microsoft.com/troubleshoot/windows-server/networking/configure-ipv6-in-windows"
+    },
+    {
+      "id": "tweak-overlays", "group": "advanced", "name": "Multiplane overlay",
+      "what": "Lets the graphics card put layers of the picture together, so that Windows has to do less.",
+      "limits": "It is worth a try only when the screen flickers or goes black for a moment, for example with two monitors.",
+      "downside": "Video and games in a window can use more energy and may react later.",
+      "speed": "It is a cure for flicker. It makes nothing faster, and can make some things slower.",
+      "scope": "pc", "key": "SOFTWARE\\Microsoft\\Windows\\Dwm", "value": "OverlayTestMode", "default": -1, "minBuild": 19041, "undocumented": true, "takes": "restart",
+      "choices": [
+        { "data": -1, "name": "On", "effect": "Windows and the driver use it where they can.", "isUnset": true },
+        { "data": 5, "name": "Off", "effect": "Windows puts the whole picture together itself." }
+      ],
+      "source": "https://github.com/ChrisTitusTech/winutil/blob/main/config/tweaks.json"
+    },
+    {
+      "id": "tweak-clock-utc", "group": "advanced", "name": "Clock of the PC in universal time",
+      "what": "Tells Windows that the clock inside the PC runs in universal time, as Linux expects.",
+      "limits": "It is only useful when you also start Linux on this PC. The time you see stays your local time.",
+      "downside": "Windows shows the wrong time until it next sets the clock over the internet. Firmware and rescue tools show another hour.",
+      "speed": "It has nothing to do with speed.",
+      "scope": "pc", "key": "SYSTEM\\CurrentControlSet\\Control\\TimeZoneInformation", "value": "RealTimeIsUniversal", "default": 0, "undocumented": true, "takes": "restart",
+      "choices": [
+        { "data": 0, "name": "Local time", "effect": "The clock inside the PC runs in your time zone." },
+        { "data": 1, "name": "Universal time", "effect": "The clock inside the PC runs in universal time." }
+      ],
+      "page": "ms-settings:dateandtime", "source": "https://wiki.archlinux.org/title/System_time"
+    },
+    {
+      "id": "tweak-firmware-programs", "group": "advanced", "name": "Programs from the firmware",
+      "what": "Lets the maker of the PC have a program started by the firmware, even after Windows was installed again.",
+      "limits": "Makers use it for their own update tools and for finding stolen PCs.",
+      "downside": "Theft protection and some tools of the maker may stop working.",
+      "speed": "Not proven. No measurement shows a faster PC.",
+      "scope": "pc", "key": "SYSTEM\\CurrentControlSet\\Control\\Session Manager", "value": "DisableWpbtExecution", "default": 0, "undocumented": true, "takes": "restart",
+      "choices": [
+        { "data": 0, "name": "Allowed", "effect": "Windows starts such a program if the firmware has one." },
+        { "data": 1, "name": "Not allowed", "effect": "Windows ignores it." }
+      ],
+      "source": "https://github.com/ChrisTitusTech/winutil/blob/main/config/tweaks.json"
+    },
+    {
+      "id": "tweak-folder-types", "group": "advanced", "name": "Guessing what a folder holds",
+      "what": "Lets File Explorer decide by the content of a folder whether to show pictures, music or a plain list.",
+      "limits": "Folders whose view you or Windows already chose keep it.",
+      "downside": "New folders with pictures or music open as a plain list.",
+      "speed": "People report that large folders open faster. Nobody has published a measurement we could check.",
+      "key": "Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\\AllFolders\\Shell", "value": "FolderType", "default": -1, "isText": true, "undocumented": true, "takes": "explorer",
+      "choices": [
+        { "data": -1, "name": "Guess", "effect": "File Explorer looks into the folder and chooses a view.", "isUnset": true },
+        { "data": 1, "name": "Always a plain view", "effect": "File Explorer uses the general view everywhere.", "text": "NotSpecified" }
+      ],
+      "source": "https://github.com/ChrisTitusTech/winutil/blob/main/config/tweaks.json"
+    },
+    {
+      "id": "tweak-service-diagnostics", "group": "advanced", "name": "Service for diagnostic data",
+      "what": "The service Connected User Experiences and Telemetry collects and sends diagnostic data.",
+      "limits": "The setting Diagnostic data for everyone is the gentler way. This one stops the service itself.",
+      "downside": "Previews of Windows and some reports for administrators stop. An update of Windows may start the service again.",
+      "speed": "Not proven. No measurement shows a faster PC.",
+      "scope": "pc", "service": "DiagTrack", "default": 2, "takes": "restart",
+      "choices": [
+        { "data": 2, "name": "With Windows", "effect": "The service starts with Windows." },
+        { "data": 3, "name": "When needed", "effect": "The service starts only when something asks for it." },
+        { "data": 4, "name": "Never", "effect": "The service does not start." },
+        { "data": 12, "name": "Shortly after Windows", "effect": "The service starts a little later.", "onlyInWindows": "Windows does not start this service that way." }
+      ],
+      "source": "https://learn.microsoft.com/windows/privacy/configure-windows-diagnostic-data-in-your-organization"
+    },
+    {
+      "id": "tweak-service-maps", "group": "advanced", "name": "Service for offline maps",
+      "what": "The service Downloaded Maps Manager gives apps the maps you downloaded and keeps them up to date.",
+      "limits": "Maps on websites and in other apps are not affected.",
+      "downside": "Downloaded maps are updated only while an app uses them.",
+      "speed": "One small service less at startup. No gain you could notice is proven.",
+      "scope": "pc", "service": "MapsBroker", "default": 12, "takes": "restart",
+      "choices": [
+        { "data": 12, "name": "Shortly after Windows", "effect": "The service starts a little after Windows." },
+        { "data": 3, "name": "When needed", "effect": "The service starts only when an app asks for it." },
+        { "data": 4, "name": "Never", "effect": "The service does not start, and apps cannot use downloaded maps." },
+        { "data": 2, "name": "With Windows", "effect": "The service starts with Windows.", "onlyInWindows": "Windows does not start this service that way." }
+      ],
+      "page": "ms-settings:maps", "source": "https://learn.microsoft.com/windows-server/security/windows-services/security-guidelines-for-disabling-system-services-in-windows-server"
+    },
+    {
+      "id": "tweak-service-search", "group": "advanced", "name": "Search index",
+      "what": "The service Windows Search keeps a list of your files and mails, so that searching is fast.",
+      "limits": "You can also leave out single folders in Windows Settings, which is usually the better way.",
+      "downside": "Searching in Start, File Explorer and Outlook gets much slower and finds less.",
+      "speed": "It saves work in the background, mainly after many files changed. In daily use most people lose more time than they win.",
+      "scope": "pc", "service": "WSearch", "default": 12, "takes": "restart",
+      "choices": [
+        { "data": 12, "name": "Shortly after Windows", "effect": "The service starts a little after Windows." },
+        { "data": 4, "name": "Never", "effect": "The service does not start, and Windows looks through files one by one." },
+        { "data": 2, "name": "With Windows", "effect": "The service starts with Windows.", "onlyInWindows": "Windows does not start this service that way." },
+        { "data": 3, "name": "When needed", "effect": "The service starts only when something asks for it.", "onlyInWindows": "Search would be slow at first and catch up at a bad moment." }
+      ],
+      "page": "ms-settings:cortana-windowssearch", "source": "https://learn.microsoft.com/troubleshoot/windows-client/shell-experience/windows-search-performance-issues"
+    },
+    {
+      "id": "open-windows-update", "group": "advanced", "name": "Windows Update",
+      "what": "Keeps Windows safe. Updates can be put off for up to five weeks in Windows Settings.",
+      "limits": "SystemLens does not turn updates off, because a PC without them is open to known attacks.",
+      "downside": "Without updates, known holes stay open.",
+      "speed": "Not proven. No measurement shows a faster PC.",
+      "defaultText": "On",
+      "onlyInWindows": "Only pausing makes sense, and Windows Settings does that.",
+      "page": "ms-settings:windowsupdate", "source": "https://support.microsoft.com/windows/pause-updates-in-windows-643e9ea7-3cf6-7da6-a25c-95d4f7f099fe"
+    },
+    {
+      "id": "open-device-encryption", "group": "advanced", "name": "BitLocker and device encryption",
+      "what": "Encrypts the drive, so that a thief cannot read your files.",
+      "limits": "Before you change anything here, make sure you have the recovery key.",
+      "downside": "Without it, anyone who has the drive can read it.",
+      "speed": "Drives can be a little faster without it. On a PC with a modern processor you will hardly notice.",
+      "defaultText": "Depends on the PC",
+      "onlyInWindows": "Turning it off takes hours and lowers the protection, so do it in Windows Settings if you must.",
+      "page": "ms-settings:deviceencryption", "source": "https://support.microsoft.com/windows/device-encryption-in-windows-cf7e2b6f-3e70-4882-9532-18633605b7df"
     }
   ]
 }

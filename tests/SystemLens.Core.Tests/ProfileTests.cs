@@ -290,6 +290,7 @@ public sealed class ProfileTests : IDisposable
         private int _writes;
 
         public int Build => 26200;
+        public bool HasAdminRights => false;
         public Dictionary<string, int> Stored { get; } = [];
         public HashSet<string> Managed { get; } = [];
 

@@ -337,6 +337,16 @@ public sealed partial class SearchViewModel : ObservableObject
             Add(title, "Opens Windows Settings", "\uE713", SearchKind.WindowsSetting, words, () => _shell.Navigate(uri));
         }
 
+        foreach ((SettingGroup group, string title, string words) in new[]
+        {
+            (SettingGroup.Recommended, "Recommended tweaks", "tweak debloat faster speed optimise optimize winutil telemetry clean privacy"),
+            (SettingGroup.Advanced, "Advanced tweaks", "tweak debloat faster speed optimise optimize winutil services disable"),
+            (SettingGroup.Input, "Mouse and keys", "keyboard pointer shift sticky snap num lock"),
+        })
+        {
+            Add(title, "Windows settings", _shell.WindowsSettings.Icon, SearchKind.Place, words, () => _shell.WindowsSettings.Show(group));
+        }
+
         foreach (WindowsSetting setting in _services.Settings.Settings)
         {
             Add(setting.Name, "Windows settings", _shell.WindowsSettings.Icon, SearchKind.WindowsSetting, setting.Group + " " + string.Join(' ', setting.Choices.Select(c => c.Name)), () => _shell.WindowsSettings.Open(setting.Id), setting.What);

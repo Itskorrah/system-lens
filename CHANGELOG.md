@@ -12,6 +12,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Install and update apps in one click, a new switch in Settings. It leaves out the review and ends with one summary. Off until you want it.
 - Accept publishers' agreements for me, a second switch. History keeps which agreements were accepted. Off until you want it.
 
+- 24 more Windows settings, such as mouse acceleration, Sticky Keys, snapping, Num Lock, End task on the taskbar, battery percentage, seconds in the clock, Bing in Start, suggestions in Start, the full right-click menu, Home and Gallery in File Explorer, long paths and details on the crash screen.
+- Tweaks in two groups, Recommended and Advanced. Each says what it does, what you lose and whether a gain in speed is proven. Nothing is chosen for you, and every tweak can be undone. [What is left out](docs/TWEAKS.md) lists the rest with the reasons.
+- Settings for the whole PC, if SystemLens has administrator rights. Version 1.2.0-alpha.1 and older cannot undo these changes.
+
 ### Changed
 
 - Apps that ask for administrator approval are installed first, so you do not have to wait for the questions.

@@ -53,13 +53,42 @@ public sealed partial class SettingRow : ObservableObject
     public string Now => State.Now;
     public string Normally => State.DefaultText;
     public string? Limits => State.Setting.Limits;
+    public string? Downside => State.Setting.Downside;
+    public string? Speed => State.Setting.Speed;
+    public bool LacksRights => State.LacksRights;
+
+    /// <summary>What is unusual about how it is changed.</summary>
+    public string? Note
+    {
+        get
+        {
+            WindowsSetting setting = State.Setting;
+            string?[] parts =
+            [
+                setting.Undocumented ? "Microsoft does not describe this, so an update of Windows can change or ignore it." : null,
+                setting.Scope == SettingScope.Pc && !State.LacksRights ? "It applies to everyone who uses this PC." : null,
+                setting.IsPolicy ? "Windows takes it as a rule and may then say that your organisation manages some settings." : null,
+                setting.Takes switch
+                {
+                    SettingTakes.Restart => "You see the change after a restart.",
+                    SettingTakes.SignOut => "You see the change after you sign out and in again.",
+                    SettingTakes.Explorer => "You see the change after you sign out and in again, or restart Windows Explorer on the page Activity.",
+                    SettingTakes.App => "You see the change the next time the app starts.",
+                    _ => null,
+                },
+            ];
+            return string.Join(" ", parts.OfType<string>()) is { Length: > 0 } text ? text : null;
+        }
+    }
+
+    public string SourceLabel => State.Setting.Undocumented ? "Read where it is described" : "Read about it at Microsoft";
     public string LimitsLabel => State.Setting.Group == SettingGroup.Privacy ? "What it stops" : "Good to know";
     public string? Page => State.Setting.Page;
     public string Source => State.Setting.Source;
     public IReadOnlyList<SettingOption> Options { get; }
 
     /// <summary>Why it, or one of its choices, cannot be changed here.</summary>
-    public string? WhyNot => State.Reason ?? State.Setting.Choices.FirstOrDefault(c => c.OnlyInWindows is not null && c != State.Current)?.OnlyInWindows;
+    public string? WhyNot => State.Reason ?? (State.Setting.Choices.FirstOrDefault(c => c.OnlyInWindows is not null && c != State.Current) is { } left ? $"{left.Name}: {left.OnlyInWindows}" : null);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Change), nameof(HasChange))]
@@ -70,6 +99,7 @@ public sealed partial class SettingRow : ObservableObject
     public string Change => Chosen is { } chosen ? "To: " + chosen.Name
         : Options.Count > 0 ? "Can be changed"
         : State.Reason == SettingsCheck.Managed ? "Managed"
+        : State.LacksRights ? "Needs rights"
         : State.CanChange || State.Setting.OnlyInWindows is not null ? "In Windows Settings"
         : "Left alone";
 
@@ -84,14 +114,28 @@ public sealed partial class SettingRow : ObservableObject
     }
 }
 
-/// <summary>Settings of Windows that Microsoft describes: what they do, how they are set, and a reviewed way to switch some of them.</summary>
+/// <summary>Settings and tweaks of Windows: what they do, how they are set, and a reviewed way to switch most of them.</summary>
 public sealed partial class WindowsSettingsViewModel(AppServices services, ShellViewModel shell) : PageViewModel("windows-settings", "Windows settings", "\uE9E9")
 {
     private IReadOnlyList<SettingRow> _all = [];
     private string? _open;
     private int _reading;
 
+    public RightsViewModel Rights => shell.Rights;
+
+    /// <summary>What the two groups of tweaks mean. Null for ordinary settings.</summary>
+    public string? About => Group switch
+    {
+        SettingGroup.Recommended => "Little to lose for most people, and easy to put back. None of these is needed, and nothing is chosen for you.",
+        SettingGroup.Advanced => "For people who know why they want it. Read the downside first. Something you use may stop working.",
+        _ => null,
+    };
+
+    public string TermLabel => About is null ? "What is “not set”?" : "What do tweaks do?";
+    public string TermTopic => About is null ? "windows-settings" : "tweaks";
+
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(About), nameof(TermLabel), nameof(TermTopic))]
     public partial SettingGroup Group { get; set; }
 
     [ObservableProperty]
@@ -131,6 +175,12 @@ public sealed partial class WindowsSettingsViewModel(AppServices services, Shell
         {
             Group = group; // Shows it as well, and that uses up the wish to open this one.
         }
+    }
+
+    public void Show(SettingGroup group)
+    {
+        shell.SelectedPage = this;
+        Group = group;
     }
 
     /// <summary>Reads again each time the page is shown, because settings also change in Windows Settings. Choices stay.</summary>

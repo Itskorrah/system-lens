@@ -9,8 +9,10 @@ public enum StoredKind
     /// <summary>Nothing is stored, so Windows uses its default.</summary>
     NotSet,
     Number,
-    /// <summary>Something that is not a number, which none of these settings should be.</summary>
+    /// <summary>Something that the setting should not hold.</summary>
     Other,
+    /// <summary>This PC does not have what the setting is about.</summary>
+    NotHere,
 }
 
 public readonly record struct StoredValue(StoredKind Kind, int Number = 0)
@@ -22,11 +24,14 @@ public readonly record struct StoredValue(StoredKind Kind, int Number = 0)
 /// <param name="OnBattery">Null as well when the PC has no battery.</param>
 public sealed record PowerTimes(int? PluggedIn, int? OnBattery, int? DefaultPluggedIn, int? DefaultOnBattery, bool HasBattery, bool IsManaged);
 
-/// <summary>Settings of the current user. Nothing here needs administrator rights.</summary>
+/// <summary>Settings of the current user and of the PC. Reading needs no administrator rights, and only changes for the whole PC do.</summary>
 public interface IWindowsSettings
 {
     /// <summary>The build number of Windows.</summary>
     int Build { get; }
+
+    /// <summary>Whether settings of the whole PC can be changed.</summary>
+    bool HasAdminRights { get; }
 
     StoredValue Read(WindowsSetting setting);
 
@@ -52,12 +57,17 @@ public sealed record SettingState(WindowsSetting Setting, StoredValue Stored, Se
 {
     public bool CanChange => Reason is null;
 
+    /// <summary>Only the rights are missing.</summary>
+    public bool LacksRights => Reason == SettingsCheck.NeedsRights;
+
     /// <summary>The choices that SystemLens can switch to from here.</summary>
     public IEnumerable<SettingChoice> Offered => CanChange ? Setting.Choices.Where(c => c != Current && c.OnlyInWindows is null) : [];
 }
 
 public static class SettingsCheck
 {
+    public const string NeedsRights = "It applies to everyone who uses this PC, so Windows lets only administrators change it.";
+    public const string NotOnThisPc = "This PC does not have it.";
     public const string Managed = "A policy decides this, usually one from an employer or school. SystemLens leaves it alone.";
 
     public static IReadOnlyList<SettingState> Of(SettingsCatalog catalog, IWindowsSettings windows) => [.. catalog.Settings.Select(s => Of(s, windows))];
@@ -74,7 +84,7 @@ public static class SettingsCheck
                 return new SettingState(setting, StoredValue.NotSet, null, Describe(times.PluggedIn, times.OnBattery, times.HasBattery), Describe(times.DefaultPluggedIn, times.DefaultOnBattery, times.HasBattery), times.IsManaged ? Managed : setting.OnlyInWindows);
             }
 
-            if (setting.Key is null || setting.OnlyInWindows is not null)
+            if (!setting.IsKept || setting.OnlyInWindows is not null)
             {
                 return new SettingState(setting, StoredValue.NotSet, null, "Not read", normal, setting.OnlyInWindows ?? "SystemLens does not know enough about it.");
             }
@@ -85,6 +95,11 @@ public static class SettingsCheck
             }
 
             StoredValue stored = windows.Read(setting);
+            if (stored.Kind == StoredKind.NotHere)
+            {
+                return new SettingState(setting, stored, null, "Not on this PC", normal, NotOnThisPc);
+            }
+
             if (setting.Policies.Any(p => windows.ReadPolicy(p).Any(v => Decides(p, v))))
             {
                 return new SettingState(setting, stored, null, "Set by a policy", normal, Managed);
@@ -93,10 +108,12 @@ public static class SettingsCheck
             SettingChoice? current = stored.Kind switch
             {
                 StoredKind.NotSet => setting.Choice(setting.Default),
-                StoredKind.Number => setting.Choice(stored.Number),
+                StoredKind.Number => setting.Stored(stored.Number),
                 _ => null,
             };
-            return new SettingState(setting, stored, current, Describe(setting, stored), normal, current is null ? "Windows holds a value here that SystemLens does not know, so it leaves it alone." : null);
+            return new SettingState(setting, stored, current, Describe(setting, stored), normal,
+                current is null ? "Windows holds a value here that SystemLens does not know, so it leaves it alone."
+                    : setting.Scope == SettingScope.Pc && !windows.HasAdminRights ? NeedsRights : null);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
         {
@@ -107,7 +124,8 @@ public static class SettingsCheck
     public static string Describe(WindowsSetting setting, StoredValue stored) => stored.Kind switch
     {
         StoredKind.NotSet => (setting.Choice(setting.Default)?.Name ?? "Unknown") + " (not set)",
-        StoredKind.Number => setting.Choice(stored.Number)?.Name ?? string.Create(CultureInfo.InvariantCulture, $"Unknown value {stored.Number}"),
+        StoredKind.NotHere => "Not on this PC",
+        StoredKind.Number => setting.Stored(stored.Number)?.Name ?? string.Create(CultureInfo.InvariantCulture, $"Unknown value {stored.Number}"),
         _ => "Unknown value",
     };
 
@@ -131,6 +149,7 @@ public static class SettingsCheck
         22000 => "Windows 11",
         22621 => "Windows 11, version 22H2",
         22631 => "Windows 11, version 23H2",
+        26100 => "Windows 11, version 24H2",
         _ => "build " + build.ToString(CultureInfo.InvariantCulture),
     };
 }
