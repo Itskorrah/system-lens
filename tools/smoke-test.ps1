@@ -32,6 +32,24 @@ try {
     $drawn = (Get-ChildItem $target -Filter *.png | Where-Object Length -gt 5000).Count
     if ($drawn -lt 400) { throw "Only $drawn screens were drawn." }
     "$drawn screens drawn."
+
+    # The part without a window, which starts with Windows when a user switches automatic recording on.
+    $waiting = Start-Process (Join-Path $folder 'SystemLens/SystemLens.exe') -ArgumentList '--background', '--demo' -PassThru
+    $null = $waiting.Handle
+    Start-Sleep -Seconds 12
+    $waiting.Refresh()
+    if ($waiting.HasExited) { throw "The background part ended with code $($waiting.ExitCode)." }
+    $loaded = @($waiting.Modules.ModuleName)
+    $start = $waiting.TotalProcessorTime
+    Start-Sleep -Seconds 20
+    $waiting.Refresh()
+    $busy = ($waiting.TotalProcessorTime - $start).TotalMilliseconds / 200
+    $memory = $waiting.PrivateMemorySize64 / 1MB
+    "Background part: {0:N0} MB of memory, {1:N2} % of one core." -f $memory, $busy
+    if ($loaded -contains 'PresentationNative_cor3.dll' -or $loaded -contains 'wpfgfx_cor3.dll') { throw 'The background part loaded the interface library.' }
+    taskkill /PID $waiting.Id | Out-Null
+    if (-not $waiting.WaitForExit(15000)) { $waiting.Kill(); throw 'The background part did not end when asked.' }
+    if ($memory -gt 80 -or $busy -gt 3) { throw 'The background part is not light any more.' }
 }
 finally {
     Remove-Item $folder -Recurse -Force -ErrorAction SilentlyContinue

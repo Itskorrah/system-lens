@@ -47,6 +47,7 @@ Do not set that variable on a PC you care about.
 - Real Wi-Fi, VPNs, proxies, networks with a sign-in page and lines with a fault. GitHub's machines have a cable and a working connection.
 - Devices with a fault or without a driver. They are tested with made-up ones, because no machine here has any.
 - Whether each part of Windows acts on a changed setting. Tests check what is stored. Before a setting got on the list, it was tried once on a temporary machine, on the desktop or with the matching switch in Windows Settings. [ADR 8](adr/0008-change-listed-settings-for-one-user.md) names the two where that was not possible.
+- Automatic recording with a real game, and over a whole day. `AutoRecorderTests` plays both with a made-up PC.
 - Real games. A person recorded one with version 1.0. Frame statistics use made-up series and the small test window. Vulkan and OpenGL, real frame generation, a variable refresh rate, NVIDIA and Intel graphics cards, HDR and anti-cheat software have not been tried.
 - What a profile gains. Neither of GitHub's machines has a battery, and nobody has compared a game with and without the gaming profile.
 - Whether a slow period feels slow. Tests use made-up series, and the limits were compared with one real PC.

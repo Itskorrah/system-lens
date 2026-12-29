@@ -39,6 +39,11 @@ public sealed record LimitReport
 
     public static LimitReport Of(GameSession session)
     {
+        if (session.Digest is { } digest)
+        {
+            return digest.Limit;
+        }
+
         SessionSecond[] seconds = [.. session.Timeline.Where(s => s.Counts && (s.Graphics ?? s.BusiestThread ?? s.Processor) is not null && (session.Frames is null || s.Frames > 0))];
         if (seconds.Length < FewestSeconds)
         {

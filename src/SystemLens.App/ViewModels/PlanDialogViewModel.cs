@@ -31,6 +31,7 @@ public sealed partial class PlanStepViewModel(int index, PlanStep step, string b
         RecycleStep { KeptCopyPath: { } kept } => "Keeping " + kept,
         MoveStep move => isUndo ? "Back from " + move.Destination : move.IsRename ? "New name: " + Path.GetFileName(move.Destination) : "To " + move.Destination,
         StartupStep startup => startup.Command,
+        AutoStartStep own => own.Command,
         UpdateStep => "From the WinGet catalogue",
         RemoveAppStep remove => isUndo ? "Without the settings and data it had" : "By " + remove.Maker + ". " + remove.Consequence,
         SettingStep setting => isUndo ? note : setting.Effect,

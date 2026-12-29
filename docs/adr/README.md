@@ -17,3 +17,4 @@ Each record explains one decision that would be costly to reverse. Add a new rec
 13. [Explain the system file check, and do not run it](0013-no-elevated-helper-for-system-files.md)
 14. [Delete for good where Windows has no Recycle Bin](0014-delete-for-good-where-windows-has-no-bin.md)
 15. [Follow frames to the screen and read sensors, without new rights](0015-follow-frames-to-the-screen-and-read-sensors.md)
+16. [Wait for games in the background, without a service or new rights](0016-wait-for-games-in-the-background.md)

@@ -53,7 +53,9 @@ Recording a session reads what Windows reports and nothing else. [ADR 10](adr/00
 - **Nothing enters the game.** SystemLens does not open its process, load anything into it, draw over it or install a driver.
 - **Libraries of the graphics driver are only read from.** SystemLens loads the one that AMD or NVIDIA installed, from the system folder of Windows and by its full path. It calls nothing that sets anything. [ADR 15](adr/0015-follow-frames-to-the-screen-and-read-sensors.md) lists what is read and what is left out.
 - **No new rights.** Windows shows frames only to administrators and members of Performance Log Users. Without that, frame rates are missing and the page says so. SystemLens never asks for elevation and never changes a group.
-- **One trace session, only while you record.** It is named "SystemLens frames". If SystemLens crashed, the leftover session is ended before the next recording. Sessions of other programs are not touched.
+- **Automatic recording is off until you switch it on.** The switch is a reviewed change with undo. It adds one entry to the startup apps of your account and no service, task or driver. While it waits, it only looks at which program is in front. [ADR 16](adr/0016-wait-for-games-in-the-background.md) gives the reasons.
+- **Careful with anti-cheat.** For games known to have it, only the play time is kept, and no trace starts, until you choose otherwise for that game.
+- **One trace session, only while a game is recorded.** It is named "SystemLens frames". If SystemLens crashed, the leftover session is ended before the next recording. Sessions of other programs are not touched.
 - **No tweaks.** The page measures and compares. If a setting may help, it opens the place in Windows that has it.
 
 ## Connections, drivers and system files are only read

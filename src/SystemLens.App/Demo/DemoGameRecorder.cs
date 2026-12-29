@@ -34,9 +34,25 @@ internal sealed class DemoGameRecorder(ITelemetrySource telemetry) : IGameRecord
         void Add(string app, string name, double daysAgo, int seconds, DemoScene scene, string? problem = null)
         {
             RawSession raw = Make(app, now.AddDays(-daysAgo), seconds, daysAgo > 14 ? scene with { Driver = "32.0.15.9117" } : scene, (int)(daysAgo * 100));
-            history.AddSession(SessionBuilder.Build(problem is null ? raw : raw with { Frames = null, FramesProblem = problem }) with { Name = name });
+            history.AddSession(SessionBuilder.Build(problem is null ? raw : raw with { Frames = null, FramesProblem = problem }) with { Name = name, Game = app == "StarCourier.exe" ? "Star Courier" : "Old Quest" });
         }
 
+        void AddPlayTime(double daysAgo, int minutes) => history.AddSession(new GameSession
+        {
+            App = "ArenaRivals.exe",
+            Game = "Arena Rivals",
+            StartedAt = now.AddDays(-daysAgo),
+            Seconds = (minutes * 60) + 95,
+            CountedSeconds = minutes * 60,
+            FramesProblem = "Only the play time of this game is recorded.",
+            Timeline = [],
+            IsPlayTimeOnly = true,
+        });
+
+        Add("StarCourier.exe", "", 52.3, 1260, new DemoScene(82.5, 98, 52, StuttersPerMinute: 2));
+        AddPlayTime(17.2, 96);
+        AddPlayTime(9.4, 143);
+        AddPlayTime(3.1, 71);
         Add("StarCourier.exe", "", 19.1, 95, NewDriver, "Windows already ran as many recordings of this kind as it allows.");
         Add("StarCourier.exe", "Old driver", 15.2, 184, new DemoScene(84.2, 98, 52, StuttersPerMinute: 2));
         Add("StarCourier.exe", "Old driver", 15.18, 178, new DemoScene(83.5, 98, 52, StuttersPerMinute: 2));
@@ -45,6 +61,8 @@ internal sealed class DemoGameRecorder(ITelemetrySource telemetry) : IGameRecord
         Add("OldQuest.exe", "", 8.3, 312, new DemoScene(71, 48, 97, StuttersPerMinute: 7, AwayFrom: 140));
         Add("StarCourier.exe", "Fine textures", 5.2, 176, NewDriver with { Rate = 90.4 });
         Add("StarCourier.exe", "Vertical sync on", 2.1, 183, new DemoScene(91, 66, 41, RefreshHertz, WaitsForDisplay: true, StuttersPerMinute: 0.4));
+        history.ReduceSessions(now);
+        history.SetGameChoice(new Core.Gaming.Automatic.GameChoice(@"D:\Games\PuzzleBox\PuzzleBox.exe", "PuzzleBox", null));
     }
 
     internal static RawSession Make(string app, DateTimeOffset startedAt, double seconds, DemoScene scene, int seed)

@@ -6,6 +6,7 @@ using SystemLens.App.Demo;
 using SystemLens.App.Services;
 using SystemLens.App.Theme;
 using SystemLens.App.ViewModels;
+using SystemLens.Windows.Machine;
 
 namespace SystemLens.App;
 
@@ -16,6 +17,7 @@ public partial class App : Application
     private static readonly TimeSpan FreshWhileOpen = TimeSpan.FromMinutes(10);
     private int _failures;
     private Mutex? _instance;
+    private EventWaitHandle? _shown;
     private AppServices? _services;
     private ShellViewModel? _shell;
     private ThemeChoice _theme;
@@ -64,6 +66,12 @@ public partial class App : Application
             // Two copies would record history twice and could run two changes at once.
             if (!TryClaimInstance())
             {
+                if (Presence.ShowWindow())
+                {
+                    Shutdown();
+                    return;
+                }
+
                 MessageBox.Show("SystemLens is already open.", "SystemLens", MessageBoxButton.OK, MessageBoxImage.Information);
                 Shutdown();
                 return;
@@ -107,6 +115,19 @@ public partial class App : Application
         }
 
         window.Show();
+        if (!demo && (_shown = Presence.Claim(Presence.Window)) is not null)
+        {
+            ThreadPool.RegisterWaitForSingleObject(_shown, (_, _) => Dispatcher.BeginInvoke(() =>
+            {
+                if (window.WindowState == WindowState.Minimized)
+                {
+                    window.WindowState = WindowState.Normal;
+                }
+
+                window.Activate();
+            }), null, Timeout.Infinite, executeOnlyOnce: false);
+        }
+
         _services.Monitor.Start();
         SystemState state = _shell.State;
         window.Activated += (_, _) => _ = state.RefreshIfOlderAsync(FreshOnReturn);

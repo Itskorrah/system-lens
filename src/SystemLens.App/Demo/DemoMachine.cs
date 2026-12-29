@@ -33,7 +33,8 @@ internal static class DemoMachine
         var packages = new DemoStorePackages();
         var settings = new DemoSettings();
         var apps = new DemoApps(packages);
-        IStepHandler[] handlers = [new DemoRecycleHandler(disk), new DemoMoveHandler(disk), new DemoDeleteHandler(disk), new Windows.Actions.StartupStepHandler(startup), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()), new SettingStepHandler(settings, SettingsCatalog.Load())];
+        var ownStartup = new DemoOwnStartup();
+        IStepHandler[] handlers = [new DemoRecycleHandler(disk), new DemoMoveHandler(disk), new DemoDeleteHandler(disk), new Windows.Actions.StartupStepHandler(startup), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()), new SettingStepHandler(settings, SettingsCatalog.Load()), new AutoStartStepHandler(ownStartup)];
         var telemetry = new DemoTelemetry();
         var monitor = new MonitorService(telemetry, history, dispatcher);
         foreach (SystemSample sample in telemetry.Past(150))
@@ -62,6 +63,7 @@ internal static class DemoMachine
             Executor = new ActionExecutor(handlers, history),
             Plans = new PlanFactory(handlers),
             Monitor = monitor,
+            Auto = new AutoRecording(ownStartup, new DemoBackground(ownStartup), history, () => DemoGames.All, DemoGames.AntiCheatIn, _ => null),
         };
     }
 
@@ -351,6 +353,8 @@ internal sealed class DemoListPlaces(string folder) : IListPlaces
             """);
         return path;
     }
+
+    public string? ChooseProgram() => @"C:\Games\Tiny Racer\TinyRacer.exe";
 }
 
 internal sealed class DemoStartup : Windows.Machine.IStartupApprovals

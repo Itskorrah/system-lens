@@ -114,6 +114,9 @@ public sealed record GameSession
     public long Id { get; init; }
     public required string App { get; init; }
 
+    /// <summary>What the game calls itself. Null when only its program is known.</summary>
+    public string? Game { get; init; }
+
     /// <summary>Given by the user. Runs of the same setup share a name.</summary>
     public string Name { get; init; } = "";
     public required DateTimeOffset StartedAt { get; init; }
@@ -138,16 +141,33 @@ public sealed record GameSession
     public IReadOnlyList<int>? Spread { get; init; }
     public SessionContext? Context { get; init; }
 
+    /// <summary>Only when it ran and for how long, because the user or the anti-cheat of the game asks for no more.</summary>
+    public bool IsPlayTimeOnly { get; init; }
+
+    /// <summary>Set when the seconds are not here: in lists, and for sessions of which only the summary was kept.</summary>
+    public SessionDigest? Digest { get; init; }
+
+    /// <summary>The user wants to keep every second of it. This is stored beside the session, not in it.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsKept { get; init; }
+
+    /// <summary>The seconds are still in the history file. Also known when they were not read.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HasSeconds { get; init; }
+
     public double? StuttersPerMinute => Frames is { } frames && CountedSeconds > 0 ? frames.Stutters * 60 / CountedSeconds : null;
 
     /// <summary>The refresh rate of the display during most of the time that counts.</summary>
-    public int? RefreshHertz => Timeline.Where(s => s.Counts && s.RefreshHertz is not null).GroupBy(s => s.RefreshHertz).MaxBy(g => g.Count())?.Key;
+    public int? RefreshHertz => Digest is { } digest ? digest.RefreshHertz : Timeline.Where(s => s.Counts && s.RefreshHertz is not null).GroupBy(s => s.RefreshHertz).MaxBy(g => g.Count())?.Key;
 
     /// <summary>
     /// The share of the time in which the frame rate was below a number, second by second, as a frame rate counter shows it.
     /// A rate that is held at the number moves a little around it, so just below does not count.
     /// </summary>
-    public double? TimeUnder(double rate) => Share(s => s.Rate, r => r < rate * 0.985);
+    public double? TimeUnder(double rate) => Digest is { } digest ? digest.Rates?.Count(r => r < rate * 0.985) / 101.0 : Share(s => s.Rate, r => r < rate * 0.985);
+
+    /// <summary>The session without its seconds. Every number that came from them is worked out first.</summary>
+    public GameSession Reduced() => this with { Digest = Digest ?? SessionDigest.Of(this), Timeline = [], Stutters = null, Pauses = null };
 
     /// <summary>The average of one reading over the time that counts. Null when there was none.</summary>
     public double? Average(Func<SessionSecond, double?> reading) => Timeline.Where(s => s.Counts).Average(reading);

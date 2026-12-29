@@ -61,6 +61,9 @@ public interface IListPlaces
 {
     string? ChooseNew(string suggestedName);
     string? ChooseExisting();
+
+    /// <summary>The program file of a game.</summary>
+    string? ChooseProgram();
 }
 
 internal sealed class ListDialogs : IListPlaces
@@ -76,6 +79,12 @@ internal sealed class ListDialogs : IListPlaces
     public string? ChooseExisting()
     {
         var dialog = new OpenFileDialog { Title = "Open a list of apps", Filter = Lists + "|All files (*.*)|*.*" };
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+
+    public string? ChooseProgram()
+    {
+        var dialog = new OpenFileDialog { Title = "Choose the program of a game", Filter = "Programs (*.exe)|*.exe" };
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }
 }
@@ -100,6 +109,7 @@ public sealed class AppServices : IDisposable
     public required ActionExecutor Executor { get; init; }
     public required PlanFactory Plans { get; init; }
     public required MonitorService Monitor { get; init; }
+    public required AutoRecording Auto { get; init; }
 
     /// <summary>Set when SystemLens runs with another account than the one that is signed in to Windows.</summary>
     public OtherAccount? OtherAccount { get; internal set; }
@@ -140,22 +150,24 @@ public sealed class AppServices : IDisposable
         Executor = Executor,
         Plans = Plans,
         Monitor = Monitor,
+        Auto = Auto,
         OtherAccount = OtherAccount,
     };
 
     /// <param name="mayStartAnew">Asked when the history file is damaged, with the name the old file would get.</param>
     public static AppServices CreateReal(Dispatcher dispatcher, Func<string, bool> mayStartAnew)
     {
-        string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SystemLens");
-        Directory.CreateDirectory(folder);
-        HistoryStore history = HistoryStore.Open(Path.Combine(folder, "history.db"), DateTimeOffset.UtcNow, mayStartAnew);
+        string folder = DataPlace.Create();
+        HistoryStore history = HistoryStore.Open(Path.Combine(folder, DataPlace.HistoryFile), DateTimeOffset.UtcNow, mayStartAnew);
         var approvals = new RegistryStartupApprovals();
         var apps = new WinGetSource();
         var packages = new StorePackages();
         var settings = new WindowsSettings();
         var directories = new WindowsDirectoryReader();
         var content = new SharedFileContent();
-        IStepHandler[] handlers = [new RecycleStepHandler(RecycleStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new MoveStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new DeleteStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders, RecycleStepHandler.AsksForBin), new StartupStepHandler(approvals), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()), new SettingStepHandler(settings, SettingsCatalog.Load())];
+        var ownStartup = new OwnStartup(Environment.ProcessPath!);
+        var libraries = new GameLibraries(Core.Gaming.Automatic.GameCatalog.Load());
+        IStepHandler[] handlers = [new RecycleStepHandler(RecycleStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new MoveStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new DeleteStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders, RecycleStepHandler.AsksForBin), new StartupStepHandler(approvals), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()), new SettingStepHandler(settings, SettingsCatalog.Load()), new AutoStartStepHandler(ownStartup)];
         return new AppServices
         {
             IsDemo = false,
@@ -175,6 +187,7 @@ public sealed class AppServices : IDisposable
             Executor = new ActionExecutor(handlers, history),
             Plans = new PlanFactory(handlers),
             Monitor = new MonitorService(new WindowsTelemetrySource(), history, dispatcher),
+            Auto = new AutoRecording(ownStartup, new BackgroundPart(), history, libraries.Read, libraries.AntiCheatIn, GameWatch.PathOf),
             OtherAccount = AccountReader.Read(),
         };
     }

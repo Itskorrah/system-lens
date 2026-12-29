@@ -500,6 +500,8 @@ public class FlowTests
 
     private sealed class FixedPlace(string? path) : IListPlaces
     {
+        public string? ChooseProgram() => null;
+
         public string? ChooseNew(string suggestedName) => path;
         public string? ChooseExisting() => path;
     }

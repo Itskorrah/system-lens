@@ -36,8 +36,15 @@
       </StackPanel>
       <c:LiveText Text="{Binding ForgetNote}" Style="{StaticResource Muted}" Margin="28,8,0,0" Visibility="{Binding ForgetNote, Converter={StaticResource NotEmpty}}" AutomationProperties.LiveSetting="Polite" />
 
+      <TextBlock Text="Automatic recording" Style="{StaticResource SectionTitle}" Margin="0,26,0,0" />
+      <CheckBox Content="Record my games automatically" IsChecked="{Binding Auto.IsOn, Mode=OneWay}" Command="{Binding Auto.ToggleCommand}" Margin="0,10,0,0" />
+      <TextBlock Style="{StaticResource Muted}" Margin="28,4,0,0" Text="SystemLens then starts with Windows, without a window, and saves a session of each game that you play. Which games it knows, and what it records of each, is on the Gaming page under Games." />
+      <TextBlock Text="{Binding Auto.Text}" TextWrapping="Wrap" Margin="28,8,0,0" />
+      <Button Content="{Binding Auto.ActionLabel}" Command="{Binding Auto.ActCommand}" HorizontalAlignment="Left" Margin="28,10,0,0" Visibility="{Binding Auto.ActionLabel, Converter={StaticResource NotEmpty}}" />
+
       <TextBlock Text="Recorded sessions" Style="{StaticResource SectionTitle}" Margin="0,26,0,0" />
-      <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" Text="Gaming records only when you start it. A session holds the file name of the app, the name you gave the session, its frame rates, and how busy the PC was in each second. The newest 100 sessions are kept." />
+      <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" Text="A session holds the name of the game and its program, the name you gave the session, its frame rates, and how busy the PC was in each second. After 30 days only its results are kept, unless you choose “Keep in full” for it on the Gaming page." />
+      <TextBlock Text="{Binding SessionSpace}" Style="{StaticResource Muted}" Margin="0,6,0,0" />
       <Button Content="Erase recorded sessions" Command="{Binding AskEraseSessionsCommand}" IsEnabled="{Binding IsConfirmingSessions, Converter={x:Static v:Invert.Instance}}" HorizontalAlignment="Left" Margin="0,12,0,0" />
       <StackPanel Margin="0,12,0,0" Visibility="{Binding IsConfirmingSessions, Converter={StaticResource Visible}}">
         <TextBlock Text="This erases every session on the Gaming page. It cannot be undone." TextWrapping="Wrap" />

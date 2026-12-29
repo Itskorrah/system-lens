@@ -20,7 +20,7 @@ public static class SessionReport
     /// <param name="target">A frame rate that the person chose.</param>
     public static IReadOnlyList<ReportGroup> Of(GameSession session, int target)
     {
-        bool old = session.Context is null && session.Timeline.All(s => s.Detail is null);
+        bool old = session.Context is null && !session.IsPlayTimeOnly && (session.Digest is { } digest ? !digest.Values.ContainsKey("available") : session.Timeline.All(s => s.Detail is null));
         var groups = new List<ReportGroup>();
         foreach ((MetricGroup kind, string title, string[] first) in new (MetricGroup, string, string[])[]
         {
@@ -55,6 +55,7 @@ public static class SessionReport
             string summary = string.Join(", ", first.Select(SessionMetrics.Get).Select(m => (m.Label, Value: m.Value(session) is { } v ? m.Show(v) : null)).Where(m => m.Value is not null).Select(m => $"{m.Label.ToLower(CultureInfo.CurrentCulture)} {m.Value}"));
             groups.Add(new ReportGroup(kind, title, lines.Count == 0 ? "unknown" : summary, lines,
                 unknown.Count == 0 ? null
+                : session.IsPlayTimeOnly ? "Not recorded, because only the play time of this game is."
                 : lines.Count == 0 && session.Frames is null && kind is MetricGroup.Frames or MetricGroup.Stutters or MetricGroup.Screen ? "Unknown. " + (session.FramesProblem ?? OldSession)
                 : lines.Count == 0 ? "Unknown. " + (old ? OldSession : Reason(kind))
                 : $"Unknown: {string.Join(", ", unknown.Select(u => u.ToLower(CultureInfo.CurrentCulture)))}. {(old ? OldSession : Reason(kind))}"));
@@ -99,6 +100,7 @@ public static class SessionReport
         Add("Graphics card", context.GraphicsCard, "The card that did the work for the game.");
         Add("Graphics driver", context.DriverVersion, "A new driver can change how a game runs.");
         Add("Game version", context.GameVersion, "From the program file of the game. Some games never change it.");
+        Add("Game build", context.GameBuild, "The number that the launcher of the game gives to this state of it. It changes with every update.");
         Add("Windows", context.Windows, "Version and build.");
         Add("Power mode", context.PowerMode is { } mode ? Name(mode) : null, "What Windows gave its power to while you played.");
         Add("Power supply", context.OnMains is { } mains ? (mains ? "plugged in" : "on battery") + (context is { BatteryAtStart: { } from, BatteryAtEnd: { } to } ? $", battery from {from}% to {to}%" : "") : null, "On battery, most laptops slow the graphics card down.");

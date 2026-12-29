@@ -8,6 +8,7 @@
     <AssemblyName>SystemLens</AssemblyName>
     <RootNamespace>SystemLens.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <StartupObject>SystemLens.App.Program</StartupObject>
     <ApplicationIcon>Assets\SystemLens.ico</ApplicationIcon>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <TieredPGO>true</TieredPGO>
