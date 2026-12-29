@@ -137,12 +137,19 @@ public class WindowsTasksTests
             return; // This machine has no desktop.
         }
 
+        bool opensThings = DesktopShell.IsThere(); // Not on every machine of GitHub, although a taskbar is there.
         var handler = new RestartExplorerStepHandler(_tasks);
         var step = new RestartExplorerStep { Before = new StepState("", "") };
         step = step with { Before = handler.Observe(step) };
         handler.Execute(step, new Progress<string>(), CancellationToken.None);
         Assert.True(handler.IsSatisfied(step, handler.Observe(step)));
         Assert.NotEqual(before, _tasks.Shell());
+        for (int i = 0; i < 60 && opensThings && !DesktopShell.IsThere(); i++)
+        {
+            Thread.Sleep(500);
+        }
+
+        Assert.True(!opensThings || DesktopShell.IsThere());
     }
 
     private Process WithWindow(string script)

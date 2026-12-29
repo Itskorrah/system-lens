@@ -35,18 +35,20 @@ public class AdminRightsTests
             Assert.Skip("Nobody shows a desktop here.");
         }
 
+        for (int i = 0; i < 40 && !DesktopShell.IsThere(); i++)
+        {
+            Thread.Sleep(500); // Another test may have restarted the desktop just before, and checks that it comes back.
+        }
+
+        if (!DesktopShell.IsThere())
+        {
+            Assert.Skip("This machine has a taskbar, but no desktop that opens something.");
+        }
+
         string file = Path.Combine(Path.GetTempPath(), "systemlens-" + Guid.NewGuid().ToString("N"));
         try
         {
-            string? Ask() => DesktopShell.WhyNot(Path.Combine(Environment.SystemDirectory, "cmd.exe"), $"/c type nul > \"{file}\"", isHidden: true);
-            string? problem = Ask();
-            for (int i = 0; i < 40 && problem is not null; i++)
-            {
-                Thread.Sleep(500); // Another test may have restarted the desktop just before.
-                problem = Ask();
-            }
-
-            Assert.Null(problem);
+            Assert.Null(DesktopShell.WhyNot(Path.Combine(Environment.SystemDirectory, "cmd.exe"), $"/c type nul > \"{file}\"", isHidden: true));
             for (int i = 0; i < 100 && !File.Exists(file); i++)
             {
                 Thread.Sleep(50);
