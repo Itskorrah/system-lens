@@ -39,7 +39,7 @@ public sealed unsafe partial class WindowsTuner : IProcessTuner
                     return Classes.Where(c => c.Class == priority).Select(c => (long?)c.Priority).FirstOrDefault();
                 case TuneKind.Efficiency:
                     var state = new Throttling { Version = 1 };
-                    return GetProcessInformation(handle, PowerThrottling, &state, (uint)sizeof(Throttling)) == 0 ? null : (state.Control & state.State & ExecutionSpeed) != 0 ? 1 : 0;
+                    return GetProcessInformation(handle, PowerThrottling, &state, (uint)sizeof(Throttling)) == 0 ? null : (state.Control & ExecutionSpeed) == 0 ? 0 : (state.State & ExecutionSpeed) != 0 ? 1 : 2;
                 default:
                     nuint mask;
                     nuint all;
@@ -86,8 +86,7 @@ public sealed unsafe partial class WindowsTuner : IProcessTuner
                     break;
                 case TuneKind.Efficiency:
                     // Without a control bit Windows decides by itself again, as it does for every new process.
-                    uint isOn = value != 0 ? ExecutionSpeed : 0;
-                    var state = new Throttling { Version = 1, Control = isOn, State = isOn };
+                    var state = new Throttling { Version = 1, Control = value != 0 ? ExecutionSpeed : 0, State = value == 1 ? ExecutionSpeed : 0 };
                     done = SetProcessInformation(handle, PowerThrottling, &state, (uint)sizeof(Throttling));
                     break;
                 default:

@@ -482,7 +482,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             return;
         }
 
-        _services.History.ClearMeasurements();
+        _services.Monitor.EraseMeasurements();
         IsConfirmingClear = false;
         ClearNote = "Recorded measurements were erased. The list of changes made by SystemLens is kept, because it holds what is needed to undo them.";
     }

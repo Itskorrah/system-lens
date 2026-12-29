@@ -110,7 +110,7 @@ public sealed partial class TuneViewModel : ObservableObject
         (_priority, _efficiency, _threads) = (One(priorities), One(efficiency), One(threads));
         _isSetting = true;
         Priority = Choice(_priority);
-        IsEfficient = _efficiency is { } on ? on != 0 : null;
+        IsEfficient = _efficiency is { } on ? on == 1 : null;
         Threads = [.. Enumerable.Range(0, _services.Tuner.Processors).Select(i => new ThreadChoice(i, _threads is not { } mask || (mask >> i & 1) != 0, Update))];
         _isSetting = false;
         Note = priorities.Length == 0 ? "It has ended."
@@ -136,7 +136,7 @@ public sealed partial class TuneViewModel : ObservableObject
             changes.Add((TuneKind.Priority, (long)priority.Priority));
         }
 
-        if (IsEfficient is { } isOn && (isOn ? 1 : 0) != _efficiency)
+        if (IsEfficient is { } isOn && (_efficiency is null || isOn != (_efficiency == 1)))
         {
             changes.Add((TuneKind.Efficiency, isOn ? 1 : 0));
         }

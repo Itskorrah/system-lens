@@ -258,6 +258,7 @@ public sealed class MonitorService(ITelemetrySource source, HistoryStore history
     private volatile bool _inView = true;
     private volatile bool _wantsNetwork;
     private volatile bool _keepsApps = history.GetSetting(AppsSetting) == "on";
+    private readonly Lock _appsGate = new();
     private AppUseCounter _apps = new();
     private IReadOnlyList<ProcessReading> _counted = [];
     private volatile string? _readFailure;
@@ -378,21 +379,35 @@ public sealed class MonitorService(ITelemetrySource source, HistoryStore history
         }
     }
 
-    private void CountApps(SystemSample sample)
+    /// <summary>Erases what was measured, also what was counted since the last minute was written.</summary>
+    public void EraseMeasurements()
     {
-        if (!_keepsApps)
+        lock (_appsGate)
         {
-            (_apps, _counted) = (new AppUseCounter(), []); // What was used meanwhile does not count later either.
-        }
-        else if (sample.Processes.Count > 0)
-        {
-            _apps.Add(sample.Processes, sample.At);
-            _counted = sample.Processes;
+            (_apps, _counted) = (new AppUseCounter(), []);
+            history.ClearMeasurements();
         }
     }
 
-    private void SaveApps()
+    internal void CountApps(SystemSample sample)
     {
+        lock (_appsGate)
+        {
+            if (!_keepsApps)
+            {
+                (_apps, _counted) = (new AppUseCounter(), []); // What was used meanwhile does not count later either.
+            }
+            else if (sample.Processes.Count > 0)
+            {
+                _apps.Add(sample.Processes, sample.At);
+                _counted = sample.Processes;
+            }
+        }
+    }
+
+    internal void SaveApps()
+    {
+        using Lock.Scope _ = _appsGate.EnterScope();
         IReadOnlyDictionary<int, ProcessFacts> facts = describe(_counted);
         ILookup<string, string?> titles = _counted.ToLookup(p => p.Name, p => facts.GetValueOrDefault(p.Id)?.Title, StringComparer.OrdinalIgnoreCase);
         history.AddAppUses(DateOnly.FromDateTime(DateTime.Now), _apps.Take(program => titles[program].FirstOrDefault(t => t is not null)));

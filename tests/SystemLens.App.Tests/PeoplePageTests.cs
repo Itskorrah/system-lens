@@ -155,6 +155,22 @@ public class PeoplePageTests
     });
 
     [Fact]
+    public Task Erasing_also_forgets_what_was_not_written_yet() => Ui.WithDemo((_, services) =>
+    {
+        using var source = new Busy();
+        services.Monitor.CountApps(source.Read(true));
+        services.Monitor.CountApps(source.Read(true));
+        services.Monitor.EraseMeasurements();
+        services.Monitor.SaveApps();
+        Assert.Empty(services.History.AppUses(DateOnly.MinValue));
+        services.Monitor.CountApps(source.Read(true));
+        services.Monitor.CountApps(source.Read(true));
+        services.Monitor.SaveApps();
+        Assert.Equal(TimeSpan.FromSeconds(20), Assert.Single(services.History.AppUses(DateOnly.MinValue)).ProcessorTime); // Only since then.
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task App_history_is_a_choice_and_says_so() => Ui.WithDemo(async (shell, services) =>
     {
         AppHistoryViewModel page = (await Shown(shell, ActivityTab.Apps)).AppHistory;

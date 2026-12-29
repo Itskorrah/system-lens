@@ -34,6 +34,14 @@ public class WindowsTunerTests
                 Assert.Equal(before, _tuner.Get(running, kind));
             }
 
+            // An app can ask Windows never to slow it down. Undo gives it exactly that back.
+            _tuner.Set(running, TuneKind.Efficiency, 2);
+            var thrifty = new TuneStep("Test", [running], TuneKind.Efficiency, 1) { Before = new StepState("2", "Off") };
+            string asked = handler.Execute(thrifty, new Progress<string>(), CancellationToken.None).RestoreData!;
+            Assert.Equal(1, _tuner.Get(running, TuneKind.Efficiency));
+            handler.Restore(thrifty, asked, new Progress<string>(), CancellationToken.None);
+            Assert.Equal(2, _tuner.Get(running, TuneKind.Efficiency));
+
             process.Refresh();
             Assert.Equal(ProcessPriorityClass.Normal, process.PriorityClass);
             RunningProcess other = running with { StartedAt = 1 };

@@ -9,7 +9,7 @@ public enum TuneKind
     /// <summary>A <see cref="Telemetry.ProcessPriority"/>.</summary>
     Priority,
 
-    /// <summary>1 when it runs in the thrifty way, 0 when Windows decides.</summary>
+    /// <summary>1 when it runs in the thrifty way, 0 when Windows decides, 2 when the app itself asked never to run that way. The last one is only read and put back.</summary>
     Efficiency,
 
     /// <summary>One bit for each processor thread that it may use.</summary>
@@ -122,7 +122,7 @@ public sealed class TuneStepHandler(ITaskControl tasks, IProcessTuner tuner) : I
     public static string Say(TuneKind kind, long value) => kind switch
     {
         TuneKind.Priority => Say((Telemetry.ProcessPriority)value),
-        TuneKind.Efficiency => value != 0 ? "On" : "Off",
+        TuneKind.Efficiency => value == 1 ? "On" : "Off",
         _ => BitOperations.PopCount((ulong)value) is 1 ? $"Only number {BitOperations.TrailingZeroCount((ulong)value)}" : $"{BitOperations.PopCount((ulong)value)} processor threads",
     };
 
