@@ -351,7 +351,6 @@ public class GamingTests
         }
 
         Refused(good, "two different");
-        Refused(good with { Id = 2, App = "Other.exe" }, "different apps");
         Refused(good with { Id = 2, Frames = null }, "no frame rate");
         Refused(good with { Id = 2, LostRecords = 3 }, "went missing");
         Refused(Session(Frames(20, (_, _) => 10), 20, id: 2), "too short");
@@ -429,6 +428,7 @@ public class GamingTests
             Assert.Equal(150, store.Sessions().Count);
             store.ClearSessions();
             Assert.Empty(store.Sessions());
+            Assert.Equal(saved.Id + 151, store.AddSession(small).Id); // The number of an erased session never means another one.
         }
         finally
         {

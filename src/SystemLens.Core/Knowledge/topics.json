@@ -380,6 +380,16 @@
       "related": ["frame-recording", "startup-apps"]
     },
     {
+      "id": "usual-session",
+      "title": "Your usual",
+      "summary": "How a game normally runs on this PC, from your earlier sessions of it. A new session is set against that.",
+      "normal": "No two sessions are the same. Another map, more players or a warm room change the numbers. So SystemLens works out from up to ten earlier sessions how much they differ, and calls something better or worse only when it is outside of that. With few sessions, only a large difference can be told from chance.",
+      "options": ["Look at \"Set up differently\" first. It names the driver, version or setting that was not the same as usual.", "Write the resolution and graphics settings into the notes of a session, because SystemLens cannot see them.", "Use Benchmark on the Compare tab to test one change. It takes three runs before and three after."],
+      "technical": "The range is the average of the earlier sessions, plus and minus the standard deviation times the value of Student's t distribution for their number. For the average, the slowest 1% and the stutters chance exceeds it once in twenty times, and for all other numbers once in a hundred. Sessions held by the display or a frame rate limit are left out when others were free.",
+      "sources": [{ "title": "Two-sample t-test, NIST handbook of statistical methods", "url": "https://www.itl.nist.gov/div898/handbook/eda/section3/eda353.htm" }],
+      "related": ["frame-rate", "slowest-frames", "stutter"]
+    },
+    {
       "id": "refresh-rate",
       "title": "Screen refresh rate",
       "summary": "How many times each second the screen draws a new picture. More makes movement look smoother.",

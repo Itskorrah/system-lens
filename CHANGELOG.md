@@ -4,6 +4,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.1.0-alpha.3] - 2026-12-29
+
+### Added
+
+- "This session against your usual": from the fourth session of a game on, every number is set against what is normal for that game on your PC.
+- Over time: a chart of any number over all sessions of a game, with the graphics driver, Windows and game updates marked in it.
+- Around a change: how a game ran before and after something that What changed knows about, and what else changed at the same time.
+- Benchmark: SystemLens leads you through three runs before a change and three after it, and then says whether the difference is larger than chance. It remembers where you are, also after a restart.
+- Notes on a session: resolution, graphics settings and your own words.
+- Two sessions of different games can be shown side by side, without a verdict.
+
+### Changed
+
+- Pictures drawn with `--capture` stop with a reason when a screen fails.
+
 ## [1.1.0-alpha.2] - 2026-12-29
 
 ### Added

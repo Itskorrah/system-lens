@@ -86,7 +86,7 @@ public sealed partial class GamingViewModel : PageViewModel
     private readonly ShellViewModel _shell;
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(0.5) };
     private IRecording? _recording;
-    private Task? _saving;
+    private Task<(long? Id, string? Problem)>? _saving;
     private bool _loaded;
     private int _target;
     private long _newest;
@@ -104,6 +104,7 @@ public sealed partial class GamingViewModel : PageViewModel
         _target = int.TryParse(services.History.GetSetting(TargetSetting), NumberStyles.None, CultureInfo.InvariantCulture, out int target) && IsTarget(target) ? target : SessionMetrics.UsualTarget;
         TargetText = _target.ToString(CultureInfo.CurrentCulture);
         Auto = shell.Auto;
+        Trend = new TrendViewModel(services, changes);
         _clock.Tick += (_, _) => _ = FollowAsync();
         services.Monitor.Sampled += (_, _) =>
         {
@@ -123,6 +124,8 @@ public sealed partial class GamingViewModel : PageViewModel
             {
                 Compare();
             }
+
+            Trend.Refresh();
         };
     }
 
@@ -130,6 +133,38 @@ public sealed partial class GamingViewModel : PageViewModel
     public partial GamingTab Tab { get; set; }
 
     public AutoRecordingViewModel Auto { get; }
+
+    /// <summary>Everything that compares more than two sessions.</summary>
+    public TrendViewModel Trend { get; }
+
+    /// <summary>How the chosen session differs from the ones before it, in a sentence.</summary>
+    [ObservableProperty]
+    public partial string? UsualHeadline { get; private set; }
+
+    [ObservableProperty]
+    public partial MetricTable? UsualTable { get; private set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<DetailPart> UsualDetail { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial string NotedResolution { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string NotedSettings { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string NotedText { get; set; } = "";
+
+    /// <summary>The notes in short, for when they are closed.</summary>
+    public string NotesSummary => Current?.Session.Notes is { IsEmpty: false } notes ? string.Join(", ", new[] { notes.Resolution, notes.Settings, notes.Text }.Where(n => n.Length > 0)) : "resolution, graphics settings and your own words";
+
+    [ObservableProperty]
+    public partial IReadOnlyList<NumberPair> Numbers { get; private set; } = [];
+
+    /// <summary>For different games they are all there is, so they open by themselves.</summary>
+    [ObservableProperty]
+    public partial bool IsNumbersOpen { get; set; }
 
     /// <summary>Programs that filled the screen and might be games.</summary>
     [ObservableProperty]
@@ -329,6 +364,7 @@ public sealed partial class GamingViewModel : PageViewModel
     /// <summary>For Settings, after everything was erased.</summary>
     public void Reload()
     {
+        Trend.Erased(_ => true);
         _loaded = false;
         if (IsShown)
         {
@@ -339,10 +375,14 @@ public sealed partial class GamingViewModel : PageViewModel
     /// <summary>Closing SystemLens keeps what was recorded so far.</summary>
     public void FinishBeforeExit()
     {
-        if (_saving is { IsCompleted: false } saving)
+        if (_saving is { } saving)
         {
             // Saving does not need this thread, so waiting here cannot block it. What went wrong is reported where it was started.
             ((IAsyncResult)saving).AsyncWaitHandle.WaitOne();
+            if (saving.IsCompletedSuccessfully)
+            {
+                CountRunBeforeExit(saving.Result.Id);
+            }
         }
         else if (_recording is { } recording && !IsWorking)
         {
@@ -352,13 +392,34 @@ public sealed partial class GamingViewModel : PageViewModel
             {
                 try
                 {
-                    Save(recording);
+                    CountRunBeforeExit(Save(recording).Id);
                 }
                 catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or InvalidOperationException)
                 {
                     // Nobody is left to tell, and closing must not fail over it.
                 }
             }
+        }
+    }
+
+    private void CountRunBeforeExit(long? saved)
+    {
+        try
+        {
+            CountRun(saved);
+        }
+        catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or InvalidOperationException)
+        {
+            // The session itself is saved, and closing must not fail over the rest.
+        }
+    }
+
+    /// <summary>A benchmark may wait for the session that was just saved.</summary>
+    private void CountRun(long? saved)
+    {
+        if (saved is { } id && _services.History.Session(id) is { } session && Trend.Offer(session) is { } name)
+        {
+            _services.History.RenameSession(id, name);
         }
     }
 
@@ -444,6 +505,7 @@ public sealed partial class GamingViewModel : PageViewModel
         if (IsConfirmingErase && Current is { } row)
         {
             _services.History.RemoveSession(row.Id);
+            Outcome = Trend.Erased(id => id == row.Id) ? "The benchmark ended, because this was one of its runs from before the change." : null;
             await LoadAsync(null);
         }
     }
@@ -457,6 +519,32 @@ public sealed partial class GamingViewModel : PageViewModel
             _services.History.RenameSession(row.Id, name);
             row.Session = row.Session with { Name = name };
             Compare();
+        }
+    }
+
+    public void SaveNotes()
+    {
+        var notes = new SessionNotes(NotedResolution.Trim(), NotedSettings.Trim(), NotedText.Trim());
+        if (Current is { } row && notes != (row.Session.Notes ?? new SessionNotes()))
+        {
+            _services.History.SetNotes(row.Id, notes);
+            row.Session = row.Session with { Notes = notes.IsEmpty ? null : notes };
+            OnPropertyChanged(nameof(NotesSummary));
+            Compare();
+        }
+    }
+
+    /// <summary>Records the next run of a benchmark.</summary>
+    [RelayCommand]
+    public async Task StartRunAsync()
+    {
+        ListApps();
+        AppChoice? app = Trend.RunApp is { Length: > 0 } wanted ? Apps.FirstOrDefault(a => a.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase)) : SelectedApp;
+        Trend.RunProblem = app is null ? $"{(Trend.RunApp is { Length: > 0 } name ? SessionRow.ShortName(name) : "No app")} is not open. Start the game first and come back here." : null;
+        if (app is not null)
+        {
+            SelectedApp = app;
+            await StartAsync();
         }
     }
 
@@ -609,6 +697,9 @@ public sealed partial class GamingViewModel : PageViewModel
     {
         IsConfirmingErase = false;
         CurrentName = value?.Name ?? "";
+        SessionNotes notes = value?.Session.Notes ?? new SessionNotes();
+        (NotedResolution, NotedSettings, NotedText) = (notes.Resolution, notes.Settings, notes.Text);
+        OnPropertyChanged(nameof(NotesSummary));
         Describe(value);
     }
 
@@ -732,9 +823,11 @@ public sealed partial class GamingViewModel : PageViewModel
             LetGo();
         }
 
-        if (saved is not null)
+        _saving = null;
+        if (saved is { } id)
         {
-            Tab = GamingTab.Sessions;
+            CountRun(id);
+            Tab = Tab == GamingTab.Compare && Trend.IsRunning ? GamingTab.Compare : GamingTab.Sessions;
             await LoadAsync(saved);
         }
     }
@@ -791,6 +884,7 @@ public sealed partial class GamingViewModel : PageViewModel
         First = rows.FirstOrDefault(r => r.Id == first);
         Second = rows.FirstOrDefault(r => r.Id == second);
         OnPropertyChanged(nameof(CanCompare));
+        Trend.Update(rows);
         if (Tab == GamingTab.Games)
         {
             await ListGamesAsync();
@@ -812,6 +906,7 @@ public sealed partial class GamingViewModel : PageViewModel
         GameSession session = Full(row);
         static SessionReading Reading(string label, string topic, string? value, string unit) => new(label, topic, value ?? "Missing", value is null or "Missing" ? "" : unit);
         static string? Percent(double? value) => value is { } v ? Format.Percent(v) : null;
+        Usual(session);
         if (session.IsPlayTimeOnly)
         {
             Readings = [Reading("Played", "auto-recording", GameRow.Hours(session.CountedSeconds), "with the game in front"), Reading("Open", "auto-recording", GameRow.Hours(session.Seconds), "from start to end")];
@@ -843,6 +938,32 @@ public sealed partial class GamingViewModel : PageViewModel
         Action = row.Limit.Action;
     }
 
+    private void Usual(GameSession session)
+    {
+        (UsualHeadline, UsualTable, UsualDetail) = (null, null, []);
+        if (!RunComparison.IsUsable(session))
+        {
+            return;
+        }
+
+        IReadOnlyList<GameSession> usual = GameHistory.Usual(session, AllRows.Where(r => r.Game.Equals(session.Game ?? SessionRow.ShortName(session.App), StringComparison.OrdinalIgnoreCase)).Select(r => r.Session));
+        if (usual.Count < RunComparison.FewestRuns)
+        {
+            UsualHeadline = $"Not known yet. It takes {RunComparison.FewestRuns} earlier sessions of this game, and there {(usual.Count == 1 ? "is" : "are")} {usual.Count}.";
+            return;
+        }
+
+        RunComparison result = RunComparison.Of(usual, [session]);
+        UsualHeadline = $"This session {result.Result}.";
+        UsualTable = MetricTable.Of(result, "Usual", "This session");
+        UsualDetail =
+        [
+            new("Compared with", [new DetailItem($"The {usual.Count} sessions of this game before it.")]),
+            new("Set up differently", TrendViewModel.Differences(usual, [session])),
+            new("Keep in mind", [.. result.Cautions.Select(c => new DetailItem(c))]),
+        ];
+    }
+
     private void ShowGroups(GameSession session)
     {
         foreach ((SessionGroup group, ReportGroup report) in Groups.Zip(SessionReport.Of(session, _target)))
@@ -851,8 +972,11 @@ public sealed partial class GamingViewModel : PageViewModel
         }
     }
 
-    /// <summary>The list holds only summaries. The seconds are read for the session that is looked at.</summary>
-    private GameSession Full(SessionRow row) => row.Session.HasSeconds && _services.History.Session(row.Id) is { } whole ? whole : row.Session;
+    /// <summary>
+    /// The list holds only summaries. The seconds are read for the session that is looked at.
+    /// Only the list knows the name of the game for a session from before 1.1.
+    /// </summary>
+    private GameSession Full(SessionRow row) => row.Session.HasSeconds && _services.History.Session(row.Id) is { } whole ? whole with { Game = row.Session.Game } : row.Session;
 
     private static double? Value(GameSession session, string metric) => SessionMetrics.All.First(m => m.Key == metric).Value(session);
 
@@ -905,8 +1029,8 @@ public sealed partial class GamingViewModel : PageViewModel
 
         if (First is not { } first || Second is not { } second)
         {
-            ComparisonHeadline = Comparable.Count < 2 ? "It takes two sessions of the same app. Record one before a change and one after it." : "Choose two sessions of the same app.";
-            Measures = [];
+            ComparisonHeadline = Comparable.Count < 2 ? "It takes two sessions. Record one before a change and one after it." : "Choose two sessions.";
+            (Measures, Numbers) = ([], []);
             ComparisonDetail = [];
             (FirstFrames, SecondFrames) = (null, null);
             return;
@@ -914,9 +1038,17 @@ public sealed partial class GamingViewModel : PageViewModel
 
         SessionComparison result = SessionComparison.Of(first.Session, second.Session, [.. AllRows.Select(r => r.Session)]);
         ComparisonHeadline = result.Headline;
-        Measures = result.Measures;
+        (Measures, Numbers) = (result.Measures, result.Numbers);
         if (result.Refusal is not null)
         {
+            ComparisonDetail = [];
+            (FirstFrames, SecondFrames) = (null, null);
+            return;
+        }
+
+        if (result.Measures.Count == 0)
+        {
+            IsNumbersOpen = true;
             ComparisonDetail = [];
             (FirstFrames, SecondFrames) = (null, null);
             return;
