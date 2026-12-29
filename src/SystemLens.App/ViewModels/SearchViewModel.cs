@@ -211,6 +211,9 @@ public sealed partial class SearchViewModel : ObservableObject
 
         ActivityViewModel activity = Page<ActivityViewModel>();
         Place(activity, "Activity in the last 2 minutes", "live now graph chart current", () => activity.ShowDay = false);
+        Place(activity, "End a task", "kill stop force close quit terminate frozen hung not responding app program process task manager", () => activity.ShowDay = false);
+        Place(activity, "Restart Windows Explorer", "taskbar desktop frozen hangs folder window task manager", () => activity.Find("explorer.exe"));
+        Place(activity, "Run new task", "start open program command run dialog task manager", activity.RunNew);
         Place(activity, "Activity in the last 24 hours", "day yesterday earlier graph chart past", () => activity.ShowDay = true);
 
         StorageViewModel storage = shell.Storage;
@@ -272,6 +275,8 @@ public sealed partial class SearchViewModel : ObservableObject
         Setting(SettingsPart.Look, "Light or dark look", "appearance theme mode colours colors black white night bright");
         Setting(SettingsPart.Look, "Custom look", "own colours colors colour color accent background text font size bigger larger zoom contrast readable appearance theme");
         Setting(SettingsPart.Look, "Text size", "bigger larger smaller font letters zoom scale custom look readable");
+        Setting(SettingsPart.Ending, "Ask before ending a task", "confirmation question dont show again end task kill immediately quick delete key");
+        Setting(SettingsPart.Rights, "Administrator rights", "admin run as administrator elevated uac permission privileges user account control");
         Setting(SettingsPart.Measurements, "Keep a history of activity", "record measurements free space folder sizes stop recording");
         Setting(SettingsPart.Measurements, "Erase recorded measurements", "delete clear remove history data activity");
         Setting(SettingsPart.Noticing, "Notice what changed", "remember how this pc looked noticing changes startup versions watch");

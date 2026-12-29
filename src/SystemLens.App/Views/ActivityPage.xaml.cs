@@ -49,8 +49,32 @@ public partial class ActivityPage : UserControl
         }
     }
 
+    /// <summary>The menu is about the row under the pointer.</summary>
+    private void OnRightClick(object sender, MouseButtonEventArgs e)
+    {
+        if (ItemsControl.ContainerFromElement(Table, (DependencyObject)e.OriginalSource) is DataGridRow { Item: ProcessRow row } && Model is { } model)
+        {
+            model.Selected = row;
+        }
+    }
+
+    private void OnMenu(object sender, ContextMenuEventArgs e) => e.Handled = Model?.HasSelection != true;
+
+    private void OnMore(object sender, RoutedEventArgs e)
+    {
+        (Menu.PlacementTarget, Menu.Placement) = (MoreButton, System.Windows.Controls.Primitives.PlacementMode.Top);
+        Menu.IsOpen = true;
+    }
+
     private void OnKey(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Delete && !e.IsRepeat && Model is { HasSelection: true } model)
+        {
+            _ = model.EndAsync();
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.F1 && Table.SelectedItem is ProcessRow { TopicId: { } topic })
         {
             ((App)Application.Current).ExplainCommand.Execute(topic);

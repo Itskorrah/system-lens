@@ -36,6 +36,8 @@ internal static class DemoMachine
         var ownStartup = new DemoOwnStartup();
         IStepHandler[] handlers = [new DemoRecycleHandler(disk), new DemoMoveHandler(disk), new DemoDeleteHandler(disk), new Windows.Actions.StartupStepHandler(startup), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()), new SettingStepHandler(settings, SettingsCatalog.Load()), new AutoStartStepHandler(ownStartup)];
         var telemetry = new DemoTelemetry();
+        var tasks = new DemoTasks(telemetry);
+        IStepHandler[] ending = [new EndTaskStepHandler(tasks), new RestartExplorerStepHandler(tasks)];
         var monitor = new MonitorService(telemetry, history, dispatcher);
         foreach (SystemSample sample in telemetry.Past(150))
         {
@@ -61,7 +63,10 @@ internal static class DemoMachine
             KnownFolders = PackageCaches.WithToolFolders(new Dictionary<string, string> { ["LocalAppData"] = DemoDisk.LocalAppData, ["UserProfile"] = DemoDisk.Profile, ["Windows"] = @"C:\Windows", ["SystemDrive"] = "C:" }, _ => null),
             History = history,
             Executor = new ActionExecutor(handlers, history),
-            Plans = new PlanFactory(handlers),
+            Quick = new ActionExecutor(ending, history, atOnce: 8),
+            Processes = tasks,
+            Rights = new DemoRights(),
+            Plans = new PlanFactory([.. handlers, .. ending]),
             Monitor = monitor,
             Auto = new AutoRecording(ownStartup, new DemoBackground(ownStartup), history, () => DemoGames.All, DemoGames.AntiCheatIn, _ => null),
         };
@@ -357,6 +362,14 @@ internal sealed class DemoListPlaces(string folder) : IListPlaces
     public string? ChooseProgram() => @"C:\Games\Tiny Racer\TinyRacer.exe";
 }
 
+/// <summary>As on most PCs: an administrator who runs programs without the rights.</summary>
+internal sealed class DemoRights : Windows.Machine.IAdminRights
+{
+    public bool Has => false;
+    public bool CanGet => true;
+    public Windows.Machine.RightsAnswer StartAgain() => Windows.Machine.RightsAnswer.Failed;
+}
+
 internal sealed class DemoStartup : Windows.Machine.IStartupApprovals
 {
     private readonly Dictionary<string, byte[]?> _values = new()
@@ -401,7 +414,13 @@ internal sealed class DemoTelemetry : ITelemetrySource
     private const long GB = 1L << 30;
     private const long MB = 1L << 20;
     private readonly Random _random = new(5);
+    private readonly DateTimeOffset _started = DateTimeOffset.Now;
     private double _t;
+
+    /// <summary>The programs that were ended in the demo.</summary>
+    internal System.Collections.Concurrent.ConcurrentDictionary<int, byte> Ended { get; } = [];
+    internal DateTimeOffset ExplorerStarted { get; set; } = DateTimeOffset.Now.AddHours(-3);
+    internal IReadOnlyList<ProcessReading> Now => Processes(20, 5);
 
     public SystemSample Read(bool includeProcesses) => At(DateTimeOffset.UtcNow, includeProcesses);
 
@@ -448,8 +467,14 @@ internal sealed class DemoTelemetry : ITelemetrySource
         {
             for (int i = 0; i < count; i++)
             {
+                id += 44;
+                if (Ended.ContainsKey(id))
+                {
+                    continue;
+                }
+
                 double part = count == 1 ? 1 : i == 0 ? 0.4 : 0.6 / (count - 1);
-                list.Add(new ProcessReading(id += 44, 1000, name, DateTimeOffset.Now.AddHours(-3).AddMinutes(-i), cpu * cpuShare * part, (long)(megabytes * part * MB), (long)(megabytes * part * 1.3 * MB), disk * diskShare * 1.8 * MB * part, gpu * part, 24, 610));
+                list.Add(new ProcessReading(id, 1000, name, name == "explorer.exe" ? ExplorerStarted : _started.AddHours(-3).AddMinutes(-i), cpu * cpuShare * part, (long)(megabytes * part * MB), (long)(megabytes * part * 1.3 * MB), disk * diskShare * 1.8 * MB * part, gpu * part, 24, 610));
             }
         }
 

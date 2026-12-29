@@ -15,7 +15,7 @@ using SystemLens.Core.Profiles;
 
 namespace SystemLens.App.ViewModels;
 
-public sealed record StartupRow(StartupEntry Entry)
+public sealed record StartupRow(StartupEntry Entry, bool IsAdministrator)
 {
     /// <summary>What a screen reader calls the row.</summary>
     public override string ToString() => $"{Name}, {State}";
@@ -24,7 +24,7 @@ public sealed record StartupRow(StartupEntry Entry)
     public string Publisher => Entry.Publisher ?? (Entry.TargetExists == false ? "Program not found" : "Publisher not stated");
     public bool IsEnabled => Entry.IsEnabled;
     public string State => Entry.IsEnabled ? "On" : "Off";
-    public bool CanChange => !Entry.RequiresAdmin;
+    public bool CanChange => IsAdministrator || !Entry.RequiresAdmin;
     public string Scope => Entry.RequiresAdmin ? "All users" : "Only you";
     public string Action => Entry.IsEnabled ? "Turn off" : "Turn on";
 }
@@ -50,6 +50,9 @@ public sealed partial class StartupViewModel : PageViewModel
     [ObservableProperty]
     public partial string Summary { get; private set; } = "Reading startup entries";
 
+    public string AllUsersNote => _services.Rights.Has ? "Entries for all users change for everybody who uses this PC."
+        : "Entries for all users need administrator rights. Change those in Windows Settings, or give SystemLens the rights in its settings.";
+
     [RelayCommand]
     public void Change(StartupRow row)
     {
@@ -69,7 +72,7 @@ public sealed partial class StartupViewModel : PageViewModel
 
     private void Load()
     {
-        Rows = [.. _state.Startup.Select(e => new StartupRow(e)).OrderByDescending(r => r.IsEnabled).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)];
+        Rows = [.. _state.Startup.Select(e => new StartupRow(e, _services.Rights.Has)).OrderByDescending(r => r.IsEnabled).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)];
         int on = Rows.Count(r => r.IsEnabled);
         Summary = Rows.Count == 0 ? "No apps are set to start when you sign in." : $"{on} of {Rows.Count} start when you sign in";
     }
@@ -389,7 +392,7 @@ public sealed partial class HistoryViewModel : PageViewModel
 public enum ThemeChoice { System, Light, Dark, Custom }
 
 /// <summary>The parts of the page, in its order.</summary>
-public enum SettingsPart { Look, Measurements, Noticing, Recording, Sessions, Privacy, About }
+public enum SettingsPart { Look, Ending, Rights, Measurements, Noticing, Recording, Sessions, Privacy, About }
 
 public sealed partial class SettingsViewModel : PageViewModel
 {
@@ -410,6 +413,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     }
 
     public AutoRecordingViewModel Auto => _shell.Auto;
+    public RightsViewModel Rights => _shell.Rights;
 
     /// <summary>The part that the page should bring into view. The page takes it back once it has.</summary>
     [ObservableProperty]
@@ -438,6 +442,17 @@ public sealed partial class SettingsViewModel : PageViewModel
     public bool IsCustom => Theme == ThemeChoice.Custom;
 
     public LookViewModel Look { get; }
+
+    /// <summary>Off once someone chose not to be asked again.</summary>
+    public bool AsksBeforeEnding
+    {
+        get => _services.History.GetSetting(ActivityViewModel.AskSetting) != "off";
+        set
+        {
+            _services.History.SetSetting(ActivityViewModel.AskSetting, value ? "on" : "off");
+            OnPropertyChanged();
+        }
+    }
 
     [ObservableProperty]
     public partial bool IsRecording { get; set; }

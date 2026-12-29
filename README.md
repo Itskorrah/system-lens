@@ -13,11 +13,11 @@ It runs entirely on your PC. There is no account and no telemetry. It uses the i
 ## What it does today
 
 - **Overview.** Runs 12 checks on real evidence, such as crashes, drive health, memory pressure and a display running below its best refresh rate. Each finding shows what was seen, how sure it is, and how to check it yourself. A finding you do not want to see can be hidden, and shown again. There is no health score.
-- **Activity.** Processor, memory, disk, graphics and network, live and for the last 24 hours. Processes are grouped by app.
+- **Activity.** Processor, memory, disk, graphics and network, live and for the last 24 hours. Processes are grouped by app, and one key ends what hangs.
 - **Storage.** Scans a drive and shows it as a map and a table. Counts hard links once, separates online-only files, finds the largest files, and finds duplicates by comparing full content. You can rename items or move them to another folder or drive. Names and free space are checked first, and nothing is ever replaced. Deleting uses the Recycle Bin. Where Windows has none, as on USB sticks, you can delete permanently after a separate warning.
 - **For developers.** Shows which Git repositories hold work that exists only on this PC, what `node_modules`, build output and Python environments cost, and which projects use the npm, pip, NuGet and similar caches. Repositories are only read, and Git is never started.
 - **Clean up.** Measures known leftovers and says what you lose by removing them. Nothing is preselected. Items go to the Recycle Bin.
-- **Startup apps.** Turns your own startup entries on or off, the same way Task Manager does.
+- **Startup apps.** Turns startup entries on or off, the same way Task Manager does.
 - **Apps.** What is installed, and which apps have a newer version in the WinGet catalogue. You choose which to update and review them first. You can also search the catalogue for new apps, see who publishes them, and install several at once. An app list saves which apps you have and installs them on another PC.
 - **Preinstalled apps.** Says what each one does, who made it and what stops working without it. You remove the ones you do not want for your account only, and can put them back. Apps that Windows or other apps need are left out, with the reason.
 - **Windows settings.** Settings of the taskbar, File Explorer, privacy, notifications, power, colours and Game Mode, each with what it does, how it is set now and what Windows uses by default. You change the ones you choose for your account only, and undo brings back exactly what was there. There is no "recommended" set. What an employer or school manages is left alone.
@@ -43,7 +43,7 @@ It does not clean the registry, "free" memory, switch off services in bulk or ap
 
 ## Install
 
-You need 64-bit Windows 11, or Windows 10 version 2004 or later. Administrator rights are not needed.
+You need 64-bit Windows 11, or Windows 10 version 2004 or later. Administrator rights are not needed. A few things, such as ending tasks of other users, work only with them, and SystemLens can ask Windows for them.
 
 1. Download the zip from [Releases](https://github.com/Itskorrah/system-lens/releases).
 2. Check it against `SHA256SUMS.txt`:

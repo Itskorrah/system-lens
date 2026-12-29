@@ -11,9 +11,12 @@ internal static unsafe partial class WindowNative
     private const string StoreAppContent = "Windows.UI.Core.CoreWindow";
 
     /// <summary>The processes that have a window on screen or in the taskbar.</summary>
-    public static HashSet<int> Owners()
+    public static HashSet<int> Owners() => [.. All().Select(OwnerOf)];
+
+    /// <summary>The windows that are on screen or in the taskbar.</summary>
+    public static List<nint> All()
     {
-        var found = new HashSet<int>();
+        var found = new List<nint>();
         var handle = GCHandle.Alloc(found);
         try
         {
@@ -82,9 +85,9 @@ internal static unsafe partial class WindowNative
     {
         int hidden = 0;
         if (IsWindowVisible(window) != 0 && GetWindow(window, 4) == 0 && (DwmGetWindowAttribute(window, Cloaked, &hidden, sizeof(int)) != 0 || hidden == 0)
-            && GCHandle.FromIntPtr(parameter).Target is HashSet<int> found)
+            && GCHandle.FromIntPtr(parameter).Target is List<nint> found)
         {
-            found.Add(OwnerOf(window));
+            found.Add(window);
         }
 
         return 1;

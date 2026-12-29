@@ -96,6 +96,49 @@ internal static class Capture
             storage.Selection = [];
         }
 
+        async Task ShootTasks(string before, string after, double width, double height, double scale)
+        {
+            ActivityViewModel page = shell.Pages.OfType<ActivityViewModel>().Single();
+            (page.ShowDay, page.Kind, page.Filter) = (false, ProcessKind.All, "");
+            shell.SelectedPage = page;
+            await Until(() => page.Rows.Any(r => r.Name == "Photo Studio"));
+            page.Selected = page.Rows.Single(r => r.Name == "Photo Studio");
+            await Shoot(before + "task-selected" + after, width, height, scale);
+            shell.Settings.AsksBeforeEnding = true;
+            await page.EndAsync();
+            await Shoot(before + "task-question" + after, width, height, scale);
+            shell.Confirm!.Accept();
+            await Until(() => page.Outcome is not null);
+            await Shoot(before + "task-still-open" + after, width, height, scale);
+            page.Selected = page.Rows.Single(r => r.Key == "MsMpEng.exe");
+            await page.EndAsync();
+            shell.Confirm!.Accept();
+            await Until(() => page.Outcome is not null);
+            await Shoot(before + "task-needs-rights" + after, width, height, scale);
+            page.Selected = page.Rows.Single(r => r.Key == "SearchIndexer.exe");
+            await page.EndAsync();
+            await Shoot(before + "task-question-windows" + after, width, height, scale);
+            shell.Confirm!.Cancel();
+            page.Rights.Offer();
+            await Shoot(before + "rights-offer" + after, width, height, scale);
+            shell.Confirm!.Cancel();
+            if (scale == 1)
+            {
+                ActivityPage view = Under<ActivityPage>(window).First();
+                ContextMenu menu = view.Menu;
+                (menu.PlacementTarget, menu.IsOpen) = (view.MoreButton, true);
+                await Settle(window);
+                var picture = new RenderTargetBitmap((int)Math.Ceiling(menu.ActualWidth), (int)Math.Ceiling(menu.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+                picture.Render(menu);
+                menu.IsOpen = false;
+                var file = new PngBitmapEncoder { Frames = { BitmapFrame.Create(picture) } };
+                using FileStream stream = File.Create(Path.Combine(folder, before + "task-menu" + after + ".png"));
+                file.Save(stream);
+            }
+
+            page.Selected = null;
+        }
+
         async Task ShootAccount(string before, string after, double width, double height, double scale)
         {
             shell.SetAccount(new("Admin", "Alex"));
@@ -556,6 +599,7 @@ internal static class Capture
                 storage.Tab = StorageTab.Map;
                 await ShootDeletion("", suffix, 1280, 820, 1);
                 await ShootAccount("", suffix, 1280, 820, 1);
+                await ShootTasks("", suffix, 1280, 820, 1);
                 AppsViewModel apps = shell.Pages.OfType<AppsViewModel>().Single();
                 shell.SelectedPage = apps;
                 apps.Tab = AppsTab.Updates;
@@ -658,6 +702,7 @@ internal static class Capture
                 shell.Dialog!.Cancel();
                 await ShootDeletion(label + "-", "", width, height, scale);
                 await ShootAccount(label + "-", "", width, height, scale);
+                await ShootTasks(label + "-", "", width, height, scale);
                 storage.Selection = [];
                 AppsViewModel apps = shell.Pages.OfType<AppsViewModel>().Single();
                 shell.SelectedPage = apps;

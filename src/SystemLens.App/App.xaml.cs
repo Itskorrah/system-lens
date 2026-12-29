@@ -85,6 +85,8 @@ public partial class App : Application
         _captureFolder = captureFolder;
         if (!demo && captureFolder is null)
         {
+            AdminRights.WaitForEarlier(e.Args);
+
             // Two copies would record history twice and could run two changes at once.
             if (!TryClaimInstance())
             {
@@ -108,6 +110,12 @@ public partial class App : Application
         {
             MessageBox.Show("SystemLens could not open its history file.\n\n" + ex.Message, "SystemLens", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
+            return;
+        }
+
+        if (!demo && captureFolder is null && RightsViewModel.IsAskedAtStart(_services) && _services.Rights is { Has: false, CanGet: true } && _services.Rights.StartAgain() == RightsAnswer.Started)
+        {
+            Shutdown(); // The copy with the rights takes over. When the question was declined, this one goes on without them.
             return;
         }
 
@@ -148,6 +156,11 @@ public partial class App : Application
 
                 window.Activate();
             }), null, Timeout.Infinite, executeOnlyOnce: false);
+        }
+
+        if (!demo)
+        {
+            _shell.Rights.OfferOnce();
         }
 
         _services.Monitor.Start();

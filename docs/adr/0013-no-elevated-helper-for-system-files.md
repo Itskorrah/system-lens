@@ -1,6 +1,6 @@
 # 13. Explain the system file check, and do not run it
 
-Accepted, December 2026.
+Accepted, December 2026. [ADR 22](0022-administrator-rights-by-starting-again.md) later allowed SystemLens to start again with administrator rights. There is still no helper.
 
 ## Context
 

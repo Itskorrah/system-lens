@@ -103,6 +103,10 @@ public partial class MainWindow : Window
             {
                 prompt.Cancel();
             }
+            else if (shell.Confirm is { } confirm)
+            {
+                confirm.Cancel();
+            }
             else if (!shell.HasLayer && shell.Explain.IsOpen)
             {
                 shell.Explain.Close();

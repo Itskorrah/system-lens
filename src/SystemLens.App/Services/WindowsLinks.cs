@@ -29,6 +29,12 @@ internal static class WindowsLinks
 
     private static bool Start(ProcessStartInfo info)
     {
+        if (Environment.IsPrivilegedProcess)
+        {
+            // What SystemLens starts by itself would get its administrator rights.
+            return Windows.Actions.DesktopShell.Open(info.FileName, info.Arguments);
+        }
+
         try
         {
             using Process? process = Process.Start(info);

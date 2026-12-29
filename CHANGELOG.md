@@ -4,6 +4,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.1.0-alpha.7] - 2026-12-29
+
+### Added
+
+- End tasks on the Activity page, with the Delete key, a button or a right-click. A small question comes first, and "Don't ask again" makes ending immediate. What Windows needs to run cannot be ended.
+- An app with a window is asked to close first. If it seems to ask about unsaved work, it stays open until you press again.
+- End an app with everything it started, restart Windows Explorer, open the folder or the properties of a program, search for it online, and run a new task.
+- Real names and icons for running apps, and a choice of all, apps, background or Windows.
+- Administrator rights, if you want them: SystemLens offers once to start again with them, through the normal question of Windows. Settings has a switch that asks at every start.
+- With administrator rights, startup apps of all users can be switched on and off.
+
 ## [1.1.0-alpha.6] - 2026-12-29
 
 ### Added

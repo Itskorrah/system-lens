@@ -334,6 +334,42 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
             refusal is null ? [] : [("SystemLens", refusal)]);
     }
 
+    /// <summary>Ends all of these processes, or none when Windows needs one of them.</summary>
+    public ProposedPlan EndTask(string name, IReadOnlyList<RunningProcess> processes, EndWay way)
+    {
+        IStepHandler handler = _handlers[typeof(EndTaskStep)];
+        var draft = new EndTaskStep(name, processes, way) { Before = new StepState("", "") };
+        StepState now = handler.Observe(draft);
+        string? refusal = handler.IsSatisfied(draft, now) ? "It is no longer running." : handler.Refuse(draft);
+        return new ProposedPlan(
+            new ActionPlan
+            {
+                Title = "End " + name,
+                Why = "You asked for it on the Activity page.",
+                Steps = refusal is null ? [draft with { Before = now }] : [],
+                ExpectedBenefit = "It stops, and what it used becomes free.",
+                SideEffects = ["Work that was not saved in it is lost.", "Windows or the app itself may start it again."],
+                Reversibility = Reversibility.None,
+                HowToReverse = "Open the app again.",
+            },
+            refusal is null ? [] : [(name, refusal)]);
+    }
+
+    public ActionPlan RestartExplorer()
+    {
+        var draft = new RestartExplorerStep { Before = new StepState("", "") };
+        return new ActionPlan
+        {
+            Title = "Restart Windows Explorer",
+            Why = "You asked for it on the Activity page.",
+            Steps = [draft with { Before = _handlers[typeof(RestartExplorerStep)].Observe(draft) }],
+            ExpectedBenefit = "Helps when the taskbar or a folder window hangs.",
+            SideEffects = ["The taskbar and the desktop go away for a moment.", "Open folder windows close."],
+            Reversibility = Reversibility.None,
+            HowToReverse = "Nothing has to be put back.",
+        };
+    }
+
     public ProposedPlan Update(IReadOnlyList<AppUpdate> updates)
     {
         IStepHandler handler = _handlers[typeof(UpdateStep)];

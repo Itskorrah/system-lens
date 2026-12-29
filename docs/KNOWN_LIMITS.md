@@ -30,6 +30,21 @@ Everything SystemLens cannot do, cannot know or has not been tried with. The [fe
 - Windows does not say who installed an app, so one you installed yourself looks the same as one that came with the PC.
 - What stops working without an app was worked out from Microsoft's documentation and by looking. Another program may use an app without telling Windows, and nothing would show that.
 
+## Ending tasks
+
+- An ended task cannot be brought back, and work that was not saved in it is lost.
+- An app gets 1.5 seconds to close by itself. One that takes longer is shown as still open, although it may close a moment later.
+- An app that keeps running beside the clock after its window was closed is ended.
+- Whether Windows needs a process is what Windows says about it, plus a short list of names. Ending another part of Windows can still stop something until you restart the PC.
+- Real names come from the maker of each program. Some state none or an odd one, and then the file name helps.
+- Virus protection and some games protect their processes even from administrators.
+
+## Administrator rights
+
+- **Nobody has agreed to the question of Windows for this version yet.** What happens before and after it was tested, but not the step itself.
+- Finding, installing and updating apps may fail while SystemLens has the rights. WinGet has a [known fault](https://github.com/microsoft/winget-cli/issues/4377) there.
+- A harmful program that already runs as you could change the files of SystemLens and wait for you to agree. Say yes only right after you pressed the button or opened SystemLens.
+
 ## Windows settings and profiles
 
 - Some changes show only later. The taskbar and File Explorer follow at once. For others Windows does not say when it looks at the setting, so sign out and in again if nothing seems to happen. The review says which.
@@ -47,7 +62,7 @@ Everything SystemLens cannot do, cannot know or has not been tried with. The [fe
 - No tool can promise how anti-cheat software will judge it. SystemLens stays outside the game, but it has not been tried beside any anti-cheat software.
 - Automatic recording has never been tried with a real game or for a whole day. For games known to have strict anti-cheat it keeps only the play time, until you choose otherwise. The list of those games cannot be complete.
 - It recognises a game by its folder or when it is in front. A game of a launcher that it does not know is asked about once, and only if it fills the screen.
-- It has no administrator rights, so frame rates are missing until an administrator adds your account to the group Performance Log Users. The tab Games shows how.
+- Automatic recording never has administrator rights, so its frame rates are missing until an administrator adds your account to the group Performance Log Users. The tab Games shows how.
 - Quit it from the icon beside the clock before you replace, move or delete the folder of SystemLens. If you delete the folder without switching it off, an entry stays in the registry that does nothing.
 - Version 1.0 can open the history of 1.1, but then keeps only the newest 100 sessions.
 - What reached the screen, and when, depends on events that Microsoft does not promise to keep. It is unknown for some games, with displays on two graphics cards, and perhaps on another version of Windows. Pictures added by the graphics driver are not counted.
@@ -87,7 +102,7 @@ Everything SystemLens cannot do, cannot know or has not been tried with. The [fe
 
 - The build is not digitally signed, so SmartScreen warns you.
 - It does not update itself and does not say when a new version is out.
-- Changes that need administrator rights are left to Windows Settings.
+- Most changes that need administrator rights are left to Windows Settings.
 
 - Not tried on Windows 10, on a PC with an Arm processor by a person, on a laptop battery, or by someone who uses a screen reader. Tests check that a screen reader gets names and announcements.
 - In a contrast theme, the storage map still shows the kind of a file by colour. The list "Largest files" says it in words.
