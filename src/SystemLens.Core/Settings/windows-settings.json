@@ -569,14 +569,15 @@
       "source": "https://learn.microsoft.com/windows/client-management/mdm/policy-csp-settings"
     },
     {
-      "id": "tweak-animations", "group": "recommended", "name": "Animations",
-      "what": "Lets windows, menus and buttons fade and slide.",
-      "downside": "Windows and menus appear abruptly, and it can be harder to see where a window went.",
+      "id": "tweak-animations", "group": "recommended", "name": "Animations inside windows",
+      "what": "Lets lists, buttons and pages inside windows fade and slide.",
+      "limits": "Windows and menus that open or close have an animation of their own, which stays. Some programs do not follow this.",
+      "downside": "Content appears abruptly, and it can be harder to see what moved where.",
       "speed": "It feels quicker because you no longer wait for the movement. Programs do not run faster.",
       "parameter": "animations", "default": 1, "showsAtOnce": true,
       "choices": [
-        { "data": 0, "name": "Off", "effect": "Windows and menus appear at once." },
-        { "data": 1, "name": "On", "effect": "Windows and menus fade and slide." }
+        { "data": 0, "name": "Off", "effect": "Content inside windows appears at once." },
+        { "data": 1, "name": "On", "effect": "Content inside windows fades and slides." }
       ],
       "page": "ms-settings:easeofaccess-visualeffects", "source": "https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-systemparametersinfow"
     },
