@@ -86,9 +86,12 @@ public sealed class AutoRecorderTests : IDisposable
         Assert.Equal(AutoState.Waiting, _recorder.Status.State);
         Assert.Single(_history.Sessions()); // What it had is not lost.
         _pc.ByHand = false;
-        _history.SetGameChoice(new GameChoice(Library, "Star Courier", RecordMode.Nothing));
         Look(Courier);
-        Assert.Equal((AutoState.Waiting, 1), (_recorder.Status.State, _pc.Started));
+        _history.SetGameChoice(new GameChoice(Library, "Star Courier", RecordMode.Nothing));
+        Look(null); // The choice is made in SystemLens, so the game is not in front.
+        Assert.Equal((AutoState.Waiting, 2), (_recorder.Status.State, _pc.Started));
+        Look(Courier);
+        Assert.Equal((AutoState.Waiting, 2), (_recorder.Status.State, _pc.Started));
     }
 
     [Fact]

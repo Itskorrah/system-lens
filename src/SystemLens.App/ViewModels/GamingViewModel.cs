@@ -470,7 +470,7 @@ public sealed partial class GamingViewModel : PageViewModel
             _services.History.SetSetting(TargetSetting, target.ToString(CultureInfo.InvariantCulture));
             if (Current is { } row)
             {
-                ShowGroups(row.Session);
+                ShowGroups(Full(row));
             }
         }
 

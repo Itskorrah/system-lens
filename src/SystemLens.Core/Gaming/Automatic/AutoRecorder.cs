@@ -87,8 +87,11 @@ public sealed class AutoRecorder(IGameWatch watch, IGameRecorder recorder, Histo
         if (_playing is { } playing)
         {
             playing.Look(front, _time.GetUtcNow());
-            bool isOther = judged is { As: JudgedAs.Game, Mode: not RecordMode.Nothing } && !front!.Path.Equals(playing.Path, StringComparison.OrdinalIgnoreCase);
-            bool isChanged = judged is not null && front!.Path.Equals(playing.Path, StringComparison.OrdinalIgnoreCase) && judged.Mode != playing.Judged.Mode;
+            bool isInFront = front?.Path.Equals(playing.Path, StringComparison.OrdinalIgnoreCase) == true;
+            bool isOther = judged is { As: JudgedAs.Game, Mode: not RecordMode.Nothing } && !isInFront;
+
+            // The choice for a game is made in SystemLens, so the game is usually not in front when it changes.
+            bool isChanged = (isInFront ? judged! : Judge(playing.Path)).Mode != playing.Judged.Mode;
             if (playing.HasEnded || isOther || isChanged || playing.Seconds >= LongestPart.TotalSeconds)
             {
                 Finish();

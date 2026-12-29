@@ -128,8 +128,11 @@ public class GamingFlowTests
         frames.IsOpen = true;
         Assert.NotNull(frames.Bars);
         Assert.Contains(frames.Lines, l => l.Label == "Time under 120");
+        int listed = Group(page, MetricGroup.Stutters).Stutters.Count;
+        Assert.NotEqual(0, listed);
         page.TargetText = "85";
         page.SaveTarget();
+        Assert.Equal(listed, Group(page, MetricGroup.Stutters).Stutters.Count);
         Assert.Contains(frames.Lines, l => l.Label == "Time under 85");
         foreach (string wrong in new[] { "", "0", "fast", "5000" })
         {
