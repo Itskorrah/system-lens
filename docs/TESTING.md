@@ -28,6 +28,8 @@ Do not set that variable on a PC you care about.
 
 `FrameTraceTests` opens a small Direct3D 11 window far off the screen, hands over frames and counts them through real event tracing. Reading frames changes nothing, so these tests run everywhere. On an account without the right they check that Windows refuses and that the reason is given. That refusal is also tested on accounts that have the right. The graphics are drawn by the processor, because GitHub's machines have no graphics card.
 
+`ScreenWatchTests` plays the events about the way to the screen in the order in which a real PC wrote them, because a window outside the screen is never shown. `SessionMetricsTests` checks each figure against a series with a known answer, and opens a session in the format of version 1.0.
+
 ## Connections
 
 `ConnectionProbeTests` starts a small server on this PC and talks only to that, so it needs no network. One test asks the real router, name server and test page, and runs only on temporary machines. Every kind of fault is tested in `ConnectionTests` with made-up answers. Each run there also checks that nobody was contacted who is not on the list that the user sees.
@@ -45,7 +47,7 @@ Do not set that variable on a PC you care about.
 - Real Wi-Fi, VPNs, proxies, networks with a sign-in page and lines with a fault. GitHub's machines have a cable and a working connection.
 - Devices with a fault or without a driver. They are tested with made-up ones, because no machine here has any.
 - Whether each part of Windows acts on a changed setting. Tests check what is stored. Before a setting got on the list, it was tried once on a temporary machine, on the desktop or with the matching switch in Windows Settings. [ADR 8](adr/0008-change-listed-settings-for-one-user.md) names the two where that was not possible.
-- Real games. Frame statistics use made-up series and the small test window. Vulkan and OpenGL, real frame generation, a variable refresh rate, a real graphics card at its limit and anti-cheat software have not been tried.
+- Real games. A person recorded one with version 1.0. Frame statistics use made-up series and the small test window. Vulkan and OpenGL, real frame generation, a variable refresh rate, NVIDIA and Intel graphics cards, HDR and anti-cheat software have not been tried.
 - What a profile gains. Neither of GitHub's machines has a battery, and nobody has compared a game with and without the gaming profile.
 - Whether a slow period feels slow. Tests use made-up series, and the limits were compared with one real PC.
 - Windows on Arm beyond the removal of apps, the settings, reading what changed and recording frames, Windows 10, laptops with batteries, several graphics cards, and drives that report problems. The code handles them, but nobody has checked it on real hardware.

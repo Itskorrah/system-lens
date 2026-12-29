@@ -43,10 +43,13 @@ Everything SystemLens cannot do, cannot know or has not been tried with. The [fe
 
 ## Gaming
 
-- **No real game has been recorded yet.** Recording was tested with a small test program and made-up series. Vulkan, OpenGL, frame generation and a variable refresh rate have not been tried.
+- **One real game has been recorded by a person**, by hand on a personal Windows 11 PC with version 1.0, and it worked. Everything that came later was tested only with a small test program and made-up series. Vulkan, OpenGL, frame generation and a variable refresh rate have not been tried.
 - No tool can promise how anti-cheat software will judge it. SystemLens stays outside the game, but it has not been tried beside any anti-cheat software.
-- SystemLens counts the frames that a game hands to Windows, not the ones that reach the screen. Pictures added by the graphics driver are not counted.
-- It cannot see the scene, resolution or settings of a game. A comparison is fair only if they were the same.
+- What reached the screen, and when, depends on events that Microsoft does not promise to keep. It is unknown for some games, with displays on two graphics cards, and perhaps on another version of Windows. Pictures added by the graphics driver are not counted.
+- The delay to the screen starts when the game has finished a frame. The delay after your mouse or keyboard cannot be seen.
+- **NVIDIA and Intel graphics cards have not been tried.** Reading the sensors was checked with one AMD card. On other cards some of them may be missing.
+- There is no temperature of the processor, because Windows gives it only to drivers. The time the graphics card spends on a frame is an estimate. Network traffic is that of the whole PC.
+- It cannot see the scene, the graphics settings or the inner resolution of a game. A comparison is fair only if they were the same.
 
 ## Connection and drivers
 

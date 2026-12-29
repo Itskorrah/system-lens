@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -33,6 +34,7 @@ public class AccessTests
         try
         {
             await Task.Run(() => Automation.AddAutomationEventHandler(AutomationElementIdentifiers.LiveRegionChangedEvent, seen, TreeScope.Subtree, listener));
+            await Ui.Until(() => AutomationPeer.ListenerExists(AutomationEvents.LiveRegionChanged)); // Windows tells the app a moment later that somebody listens.
             text.Text = "First";
             await Ui.Until(() => heard.Contains("First"));
 

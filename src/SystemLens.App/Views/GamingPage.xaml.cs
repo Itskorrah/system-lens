@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using SystemLens.App.Controls;
 using SystemLens.App.ViewModels;
+using SystemLens.Core.Gaming;
 
 namespace SystemLens.App.Views;
 
@@ -51,9 +52,41 @@ public partial class GamingPage : UserControl
     /// <summary>The detail scrolls, so it gives way until the table can show three rows.</summary>
     private void ShareHeight()
     {
-        const double titleAndTabs = 108;
+        double titleAndTabs = 112 + Purpose.ActualHeight;
         double left = ActualHeight - titleAndTabs - Head.ActualHeight - Table.Margin.Top - Table.MinHeight;
-        DetailPart.MaxHeight = Math.Max(120, Math.Min(left, ActualHeight * (ActualHeight < 600 ? 0.42 : 0.56)));
+        bool isCrowded = left < 120 && (DataContext as GamingViewModel)?.IsIntroOpen == true; // The steps go first until they are closed.
+        DetailPart.MaxHeight = isCrowded ? 0 : Math.Max(120, Math.Min(left, ActualHeight * (ActualHeight < 600 ? 0.42 : 0.56)));
+    }
+
+    /// <summary>Opens one group and closes the others.</summary>
+    internal void ShowGroup(MetricGroup kind)
+    {
+        if (DataContext is GamingViewModel page)
+        {
+            foreach (SessionGroup group in page.Groups)
+            {
+                group.IsOpen = group.Kind == kind;
+            }
+
+            UpdateLayout();
+            if (GroupList.ItemContainerGenerator.ContainerFromIndex((int)kind) is FrameworkElement line)
+            {
+                DetailScroll.ScrollToVerticalOffset(line.TranslatePoint(default, (UIElement)DetailScroll.Content).Y);
+            }
+        }
+    }
+
+    private void OnMoreStutters(object sender, RoutedEventArgs e) => ((SessionGroup)((FrameworkElement)sender).DataContext).ShowAllStutters();
+
+    private void OnTargetLeft(object sender, KeyboardFocusChangedEventArgs e) => (DataContext as GamingViewModel)?.SaveTarget();
+
+    private void OnTargetKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            (DataContext as GamingViewModel)?.SaveTarget();
+            e.Handled = true;
+        }
     }
 
     private void SaveName()

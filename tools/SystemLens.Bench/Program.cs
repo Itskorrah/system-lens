@@ -180,7 +180,7 @@ if (args is ["--frames"])
         {
             // Any of them could be in front, so all of them are recorded as if they were one app.
             var all = new RunningApp("any", [.. apps.SelectMany(a => a.ProcessIds)], 0);
-            using IRecording recording = recorder.Start(all, null);
+            using IRecording recording = recorder.Start(all, SystemLens.Windows.Machine.MachineProfileReader.Read());
             Thread.Sleep(1000);
             double busy = Processor();
             Thread.Sleep(19_000);
@@ -190,6 +190,18 @@ if (args is ["--frames"])
             Console.WriteLine($"recording: {raw.Seconds:N1} s, {raw.InFront.Sum(s => s.To - s.From):N1} s in front, {raw.Frames?.Count ?? -1} frames, {raw.LostRecords} lost, {busy / 190:N2}% of one thread");
             Console.WriteLine($"  read in {raw.Load.Count} readings: graphics {raw.Load.Count(l => l.GraphicsPercent is not null)}, thread {raw.Load.Count(l => l.BusiestThreadPercent is not null)}, processor {raw.Load.Count(l => l.ProcessorPercent is not null)}, pages {raw.Load.Count(l => l.PagesReadPerSecond is not null)}, graphics memory {raw.Load.Count(l => l.VideoMemoryUsedBytes is not null)}, refresh rate {raw.Load.Count(l => l.RefreshHertz is not null)}");
             Console.WriteLine($"  busiest thread at most {raw.Load.Max(l => l.BusiestThreadPercent):N0}%, average {session.Frames?.AverageRate:N1} frames a second, {LimitReport.Of(session).Limit}");
+            foreach (System.Reflection.PropertyInfo part in typeof(LoadDetail).GetProperties())
+            {
+                double[] values = [.. raw.Load.Select(l => l.Detail is { } d && part.GetValue(d) is { } v ? Convert.ToDouble(v, System.Globalization.CultureInfo.InvariantCulture) : (double?)null).OfType<double>()];
+                Console.WriteLine($"  {part.Name}: {values.Length} readings{(values.Length > 0 ? $", {values.Min():N1} to {values.Max():N1}" : "")}");
+            }
+
+            Console.WriteLine($"  context: {typeof(SessionContext).GetProperties().Count(p => p.GetValue(raw.Context) is not null)} of {typeof(SessionContext).GetProperties().Length} known, missing {string.Join(", ", typeof(SessionContext).GetProperties().Where(p => p.GetValue(raw.Context) is null).Select(p => p.Name))}");
+            if (raw.Frames is { Count: > 0 } seen)
+            {
+                Console.WriteLine($"  frames: {string.Join(", ", seen.GroupBy(f => (f.Source, f.Fate, f.Path)).Select(g => $"{g.Key.Source} {g.Key.Fate} {g.Key.Path} x{g.Count()}"))}");
+                Console.WriteLine($"  delay to the screen: {seen.Average(f => f.DelayMilliseconds):N1} ms, in the call {seen.Average(f => f.CallMilliseconds):N2} ms");
+            }
         }
     }
 
@@ -202,7 +214,7 @@ if (args is ["--frames"])
         Seconds = 1800,
         InFront = [new Stretch(0, 1800)],
         Frames = [.. Enumerable.Range(0, 180_000).Select(i => new Frame((i / 100.0) + (random.NextDouble() / 400), 1, 1, FrameSource.Dxgi, 0))],
-        Load = [.. Enumerable.Range(0, 1800).Select(i => new LoadReading { At = i, GraphicsPercent = 90 + (random.NextDouble() * 10), AppGraphicsPercent = 88 + (random.NextDouble() * 10), ProcessorPercent = 20 + (random.NextDouble() * 20), BusiestThreadPercent = 60 + (random.NextDouble() * 30), MemoryAvailableBytes = (8L << 30) + random.Next(1 << 28), MemoryTotalBytes = 32L << 30, PagesReadPerSecond = random.NextDouble() * 50, VideoMemoryUsedBytes = (6L << 30) + random.Next(1 << 28), RefreshHertz = 144 })],
+        Load = [.. Enumerable.Range(0, 1800).Select(i => new LoadReading { At = i, GraphicsPercent = 90 + (random.NextDouble() * 10), AppGraphicsPercent = 88 + (random.NextDouble() * 10), ProcessorPercent = 20 + (random.NextDouble() * 20), BusiestThreadPercent = 60 + (random.NextDouble() * 30), MemoryAvailableBytes = (8L << 30) + random.Next(1 << 28), MemoryTotalBytes = 32L << 30, PagesReadPerSecond = random.NextDouble() * 50, VideoMemoryUsedBytes = (6L << 30) + random.Next(1 << 28), RefreshHertz = 144, Detail = Example(random) })],
         VideoMemoryTotalBytes = 12L << 30,
     };
     began = Stopwatch.GetTimestamp();
@@ -363,4 +375,42 @@ foreach (bool processes in new[] { false, true })
 
     times.Sort();
     Console.WriteLine($"sample {(processes ? "with processes" : "totals only")}: median {times[20]:N2} ms, slowest {times[^1]:N2} ms, {(GC.GetAllocatedBytesForCurrentThread() - allocated) / 40 / 1024} KB allocated each");
+}
+
+/// <summary>Readings that change as much from second to second as real ones.</summary>
+static LoadDetail Example(Random random)
+{
+    double Around(double value, double spread) => value + ((random.NextDouble() - 0.5) * spread);
+    return new LoadDetail
+    {
+        GraphicsMegahertz = Around(2600, 200),
+        GraphicsMemoryMegahertz = 2400,
+        Temperature = Around(65, 4),
+        HotSpot = Around(80, 6),
+        MemoryTemperature = Around(78, 3),
+        FanRpm = Around(1400, 60),
+        FanPercent = Around(44, 2),
+        Watts = Around(210, 25),
+        PowerPercent = Around(90, 10),
+        Slowdown = Slowdown.Power,
+        VideoMemoryMegabytes = Around(9000, 100),
+        SharedMemoryMegabytes = Around(500, 10),
+        AppVideoMemoryMegabytes = Around(8000, 100),
+        AppSharedMemoryMegabytes = Around(200, 6),
+        AppProcessorPercent = Around(25, 10),
+        ProcessorMegahertz = Around(4800, 200),
+        BusiestCorePercent = Around(80, 30),
+        BusyCores = random.Next(3),
+        SecondThreadPercent = Around(40, 20),
+        AppMemoryMegabytes = Around(9000, 60),
+        AvailableMegabytes = Around(12000, 200),
+        CommitPercent = Around(55, 2),
+        DiskActivePercent = Around(5, 8),
+        DiskReadMegabytes = Around(10, 20),
+        DiskWriteMegabytes = Around(1, 2),
+        DiskReadMilliseconds = Around(0.5, 0.6),
+        AppDiskMegabytes = Around(9, 18),
+        ReceivedKilobytes = Around(60, 40),
+        SentKilobytes = Around(20, 10),
+    };
 }

@@ -4,6 +4,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.1.0-alpha.1] - 2026-12-29
+
+### Added
+
+- Gaming shows much more about a session, in groups that open. Each number has a plain explanation.
+  - Frames: the slowest 5% and 0.1%, percentiles, a chart of how long frames took, the change from frame to frame, and the time under 30, under 60, under the display and under a frame rate you choose.
+  - Stutters and pauses: each one with its time and length, the time lost, and when they happened.
+  - What reached the screen: frames that were never shown, the delay to the screen, and whether frames went straight to the display or could tear.
+  - Graphics card: speed, temperature, fan, power, what held it back, and its memory. AMD and NVIDIA cards show the most.
+  - Processor, memory, drives and network, and the setup: window, display, HDR, driver, game and Windows version, power mode and Game Mode.
+- An introduction to the Gaming page: what it is for and how to use it.
+- Three explanations: how evenly frames come, what reached the screen, and why a graphics card slows down.
+
+### Changed
+
+- Half an hour of recording takes up to 150 KB instead of 50 KB. Sessions from earlier versions open as before.
+
 ## [1.0.0] - 2026-12-29
 
 The first version that is not an alpha. The builds are not digitally signed.

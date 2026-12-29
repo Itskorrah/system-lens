@@ -9,7 +9,7 @@ namespace SystemLens.App.Demo;
 /// <param name="Rate">What it could reach on average.</param>
 /// <param name="Cap">It never goes above this, or null.</param>
 /// <param name="StuttersPerMinute">How often a frame takes several times as long.</param>
-internal sealed record DemoScene(double Rate, double Graphics, double Thread, double? Cap = null, bool WaitsForDisplay = false, double StuttersPerMinute = 1, double? AwayFrom = null);
+internal sealed record DemoScene(double Rate, double Graphics, double Thread, double? Cap = null, bool WaitsForDisplay = false, double StuttersPerMinute = 1, double? AwayFrom = null, string Driver = "32.0.15.9144", string Build = "25H2 (26200.7462)", double Temperature = 64);
 
 /// <summary>Makes up recordings. A minute of demo recording takes two seconds, so that trying it is not a wait.</summary>
 internal sealed class DemoGameRecorder(ITelemetrySource telemetry) : IGameRecorder
@@ -26,14 +26,14 @@ internal sealed class DemoGameRecorder(ITelemetrySource telemetry) : IGameRecord
 
     public IReadOnlySet<int> ProcessesWithWindow() => telemetry.Read(includeProcesses: true).Processes.Where(p => !WithoutWindow.Contains(p.Name)).Select(p => p.Id).ToHashSet();
 
-    public IRecording Start(RunningApp app, long? videoMemoryTotalBytes) => new Running(app.Name, Access);
+    public IRecording Start(RunningApp app, Core.Machine.MachineProfile? machine) => new Running(app.Name, Access);
 
     /// <summary>Sessions from the last weeks. The graphics driver of the demo PC was updated between the first two pairs.</summary>
     public static void Fill(HistoryStore history, DateTimeOffset now)
     {
         void Add(string app, string name, double daysAgo, int seconds, DemoScene scene, string? problem = null)
         {
-            RawSession raw = Make(app, now.AddDays(-daysAgo), seconds, scene, (int)(daysAgo * 100));
+            RawSession raw = Make(app, now.AddDays(-daysAgo), seconds, daysAgo > 14 ? scene with { Driver = "32.0.15.9117" } : scene, (int)(daysAgo * 100));
             history.AddSession(SessionBuilder.Build(problem is null ? raw : raw with { Frames = null, FramesProblem = problem }) with { Name = name });
         }
 
@@ -54,29 +54,76 @@ internal sealed class DemoGameRecorder(ITelemetrySource telemetry) : IGameRecord
         var load = new List<LoadReading>();
         for (double at = 0; at < seconds;)
         {
-            frames.Add(new Frame(at, 1, 1, FrameSource.Dxgi, scene.WaitsForDisplay ? (byte)1 : (byte)0));
             double rate = scene.Rate * (1 + (0.07 * Math.Sin(at / 17)) + (0.04 * Math.Sin(at / 5.3)));
             double length = (1 + ((random.NextDouble() - 0.5) * 0.16) + (random.NextDouble() < 0.012 ? 0.45 : 0)) / rate;
             length = scene.Cap is { } cap ? Math.Max(1 / cap, length) : length;
-            at += random.NextDouble() < scene.StuttersPerMinute / 60 * length ? length * (3 + (random.NextDouble() * 5)) : length;
+            length = random.NextDouble() < scene.StuttersPerMinute / 60 * length ? length * (3 + (random.NextDouble() * 5)) : length;
+
+            // Without waiting for the display, a frame that comes less than a refresh before the next one is never seen.
+            bool isDropped = !scene.WaitsForDisplay && length * RefreshHertz < random.NextDouble();
+            double toNextRefresh = random.NextDouble() * 1000 / RefreshHertz;
+            frames.Add(new Frame(at, 1, 1, FrameSource.Dxgi, scene.WaitsForDisplay ? (byte)1 : (byte)0)
+            {
+                CallMilliseconds = scene.WaitsForDisplay ? length * 1000 * 0.4 : scene.Graphics > 90 ? length * 1000 * 0.35 : 0.2,
+                Fate = isDropped ? FrameFate.Dropped : FrameFate.Shown,
+                Path = isDropped ? ScreenPath.Unknown : ScreenPath.Direct,
+                DelayMilliseconds = isDropped ? null : toNextRefresh + (scene.Graphics > 90 ? 9 : 3) + (scene.WaitsForDisplay ? 1000.0 / RefreshHertz : 0),
+            });
+            at += length;
         }
 
         for (int second = 0; second < seconds; second++)
         {
             double Near(double percent, double spread) => Math.Clamp(percent + ((random.NextDouble() - 0.5) * spread), 0, 100);
             double graphics = Near(scene.Graphics, 3);
+            double thread = Near(scene.Thread, 5);
+            double warm = 1 - Math.Exp(-second / 45.0);
+            double Around(double value, double spread) => value + ((random.NextDouble() - 0.5) * spread);
+            bool loads = random.NextDouble() < 0.06;
             load.Add(new LoadReading
             {
                 At = second,
                 GraphicsPercent = graphics,
                 AppGraphicsPercent = Math.Max(0, graphics - 2),
                 ProcessorPercent = Near((scene.Thread / 3) + 6, 6),
-                BusiestThreadPercent = Near(scene.Thread, 5),
+                BusiestThreadPercent = thread,
                 MemoryAvailableBytes = 12L << 30,
                 MemoryTotalBytes = 32L << 30,
                 PagesReadPerSecond = random.NextDouble() * 20,
                 VideoMemoryUsedBytes = (long)(8.1 * (1L << 30)),
                 RefreshHertz = RefreshHertz,
+                Detail = new LoadDetail
+                {
+                    GraphicsMegahertz = Around(2100 + (scene.Graphics * 5), 40),
+                    GraphicsMemoryMegahertz = 2250,
+                    Temperature = 42 + ((scene.Temperature - 42) * warm),
+                    HotSpot = 50 + ((scene.Temperature - 37) * warm),
+                    MemoryTemperature = 48 + ((scene.Temperature - 34) * warm),
+                    FanRpm = Around(700 + (900 * warm), 30),
+                    FanPercent = Around(20 + (28 * warm), 1),
+                    Watts = Around(scene.Graphics * 2.1, 9),
+                    PowerPercent = Around(scene.Graphics * 0.98, 3),
+                    Slowdown = graphics > 97 ? Slowdown.Power : Slowdown.None,
+                    VideoMemoryMegabytes = Around(8300, 60),
+                    SharedMemoryMegabytes = Around(420, 10),
+                    AppVideoMemoryMegabytes = Around(7100, 60),
+                    AppSharedMemoryMegabytes = Around(180, 6),
+                    AppProcessorPercent = Around(scene.Thread / 3, 3),
+                    ProcessorMegahertz = Around(4650, 120),
+                    BusiestCorePercent = Math.Min(100, thread + Around(4, 6)),
+                    BusyCores = thread > SessionMetrics.Full ? 1 : 0,
+                    SecondThreadPercent = Around(scene.Thread * 0.45, 6),
+                    AppMemoryMegabytes = 6900 + (second * 1.5),
+                    AvailableMegabytes = Around(12300, 80),
+                    CommitPercent = 58,
+                    DiskActivePercent = loads ? Around(38, 30) : Around(1.5, 2),
+                    DiskReadMegabytes = loads ? Around(180, 160) : random.NextDouble(),
+                    DiskWriteMegabytes = random.NextDouble() * 0.6,
+                    DiskReadMilliseconds = loads ? Around(0.5, 0.4) : null,
+                    AppDiskMegabytes = loads ? Around(90, 30) : random.NextDouble(),
+                    ReceivedKilobytes = Around(38, 30),
+                    SentKilobytes = Around(11, 8),
+                },
             });
         }
 
@@ -89,6 +136,24 @@ internal sealed class DemoGameRecorder(ITelemetrySource telemetry) : IGameRecord
             InFront = scene.AwayFrom is { } away ? [new Stretch(0, away), new Stretch(away + 26, seconds)] : [new Stretch(0, seconds)],
             Load = load,
             VideoMemoryTotalBytes = 12L << 30,
+            Context = new SessionContext
+            {
+                WindowWidth = 2560,
+                WindowHeight = 1440,
+                DisplayWidth = 2560,
+                DisplayHeight = 1440,
+                FillsScreen = true,
+                Hdr = false,
+                GraphicsCard = "Example Graphics 12 GB",
+                DriverVersion = scene.Driver,
+                GameVersion = app == "StarCourier.exe" ? "1.8.2.0" : null,
+                Windows = scene.Build,
+                PowerMode = PowerMode.Balanced,
+                OnMains = true,
+                GameMode = true,
+                Cores = [.. Enumerable.Range(0, 16).Select(i => Math.Round(Math.Max(3, (scene.Thread * 0.8) - (i * 5)), 0))],
+                Threads = [.. new[] { 1, 0.45, 0.31, 0.12, 0.05 }.Select(s => Math.Round(scene.Thread * s, 0))],
+            },
         };
     }
 

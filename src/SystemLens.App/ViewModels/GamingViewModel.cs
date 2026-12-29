@@ -73,6 +73,7 @@ public sealed partial class GamingViewModel : PageViewModel
     /// <summary>Longer recordings mix many scenes and say less.</summary>
     public static readonly TimeSpan Longest = TimeSpan.FromMinutes(30);
     public const int LongestName = 60;
+    private const string TargetSetting = "gaming.target";
     private readonly AppServices _services;
     private readonly SystemState _state;
     private readonly ChangeState _changes;
@@ -81,6 +82,7 @@ public sealed partial class GamingViewModel : PageViewModel
     private IRecording? _recording;
     private Task? _saving;
     private bool _loaded;
+    private int _target;
 
     public GamingViewModel(AppServices services, SystemState state, ChangeState changes, ShellViewModel shell)
         : base("gaming", "Gaming", "\uE7FC")
@@ -89,6 +91,8 @@ public sealed partial class GamingViewModel : PageViewModel
         _state = state;
         _changes = changes;
         _shell = shell;
+        _target = int.TryParse(services.History.GetSetting(TargetSetting), NumberStyles.None, CultureInfo.InvariantCulture, out int target) && IsTarget(target) ? target : SessionMetrics.UsualTarget;
+        TargetText = _target.ToString(CultureInfo.CurrentCulture);
         _clock.Tick += (_, _) => _ = FollowAsync();
         services.Monitor.Sampled += (_, _) =>
         {
@@ -108,6 +112,10 @@ public sealed partial class GamingViewModel : PageViewModel
 
     [ObservableProperty]
     public partial GamingTab Tab { get; set; }
+
+    /// <summary>What this page is for, step by step. Open until there is a first session.</summary>
+    [ObservableProperty]
+    public partial bool IsIntroOpen { get; set; }
 
     /// <summary>Why frame rates are missing, or null.</summary>
     [ObservableProperty]
@@ -161,11 +169,16 @@ public sealed partial class GamingViewModel : PageViewModel
     [ObservableProperty]
     public partial FrameChartData? FrameTimes { get; private set; }
 
-    [ObservableProperty]
-    public partial ChartData? GraphicsUse { get; private set; }
+    /// <summary>Everything else that is known about the session. Each group opens.</summary>
+    public IReadOnlyList<SessionGroup> Groups { get; } = [.. Enum.GetValues<MetricGroup>().Select(k => new SessionGroup(k))];
 
+    /// <summary>The frame rate that the person wants to reach.</summary>
     [ObservableProperty]
-    public partial ChartData? ThreadUse { get; private set; }
+    public partial string TargetText { get; set; }
+
+    /// <summary>Why the limit was named and how to check it.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<DetailPart> LimitDetail { get; private set; } = [];
 
     [ObservableProperty]
     public partial IReadOnlyList<DetailPart> Detail { get; private set; } = [];
@@ -212,11 +225,20 @@ public sealed partial class GamingViewModel : PageViewModel
         [
             new DetailItem("SystemLens does not open the game, load anything into it, draw over it or install a driver. It reads what Windows offers to every tool that measures performance.", "No tool can promise how anti-cheat software will judge it."),
         ]),
+        new("What reached the screen",
+        [
+            new DetailItem("Windows also reports which frames the display showed and when. SystemLens follows each frame until then. If that works for fewer than nine in ten frames, it says unknown."),
+        ]),
+        new("Graphics card",
+        [
+            new DetailItem("Load, memory, temperature and speed come from Windows. Power, fan and reasons for slowing down come from the library that the graphics driver of AMD or NVIDIA installs. SystemLens only reads from it.", "It worked with an AMD card. It has not been tried with NVIDIA, and Intel cards show only what Windows knows."),
+        ]),
         new("Not visible",
         [
-            new DetailItem("Whether each picture reached the screen, and how long after your input. Pictures that the graphics driver adds by itself are not counted."),
-            new DetailItem("Whether a picture was drawn or generated. If gaps come in pairs, SystemLens says so, but frame generation can also look even."),
-            new DetailItem("The scene, resolution and settings of the game, temperatures and the speed of the graphics card."),
+            new DetailItem("The time from your mouse or keyboard to the screen. Only the part from the finished frame to the display is measured."),
+            new DetailItem("Whether a picture was drawn or generated. If gaps come in pairs, SystemLens says so, but frame generation can also look even. Pictures that the graphics driver adds by itself are not counted."),
+            new DetailItem("The scene, the graphics settings of the game, and the resolution at which it draws before it enlarges the picture."),
+            new DetailItem("The temperature of the processor. Windows gives it only to drivers, and SystemLens installs none."),
         ]),
         new("What it costs",
         [
@@ -224,7 +246,7 @@ public sealed partial class GamingViewModel : PageViewModel
         ]),
         new("What is kept",
         [
-            new DetailItem($"The results and one line for each second, about 50 KB for half an hour, in the history file on this PC. Single frames are not kept. The newest {Core.History.HistoryStore.SessionsKept} sessions stay. Settings can erase them."),
+            new DetailItem($"The results and one line for each second, about 150 KB for half an hour, in the history file on this PC. Single frames are not kept. The newest {Core.History.HistoryStore.SessionsKept} sessions stay. Settings can erase them."),
         ]),
     ];
 
@@ -276,8 +298,7 @@ public sealed partial class GamingViewModel : PageViewModel
         IsWorking = true;
         try
         {
-            long? videoMemory = _state.Profile?.Graphics.Max(g => g.DedicatedMemoryBytes);
-            _recording = await Task.Run(() => _services.GameRecorder.Start(choice.App, videoMemory));
+            _recording = await Task.Run(() => _services.GameRecorder.Start(choice.App, _state.Profile));
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
@@ -359,6 +380,26 @@ public sealed partial class GamingViewModel : PageViewModel
             Compare();
         }
     }
+
+    /// <summary>Anything that is no usable frame rate leaves the old one in place.</summary>
+    [RelayCommand]
+    public void SaveTarget()
+    {
+        if (int.TryParse(TargetText.Trim(), NumberStyles.None, CultureInfo.CurrentCulture, out int target) && IsTarget(target) && target != _target)
+        {
+            _target = target;
+            _services.History.SetSetting(TargetSetting, target.ToString(CultureInfo.InvariantCulture));
+            if (Current is { } row)
+            {
+                ShowGroups(row.Session);
+            }
+        }
+
+        TargetText = _target.ToString(CultureInfo.CurrentCulture);
+    }
+
+    [RelayCommand]
+    public void ToggleIntro() => IsIntroOpen = !IsIntroOpen;
 
     [RelayCommand]
     public void Go(FindingAction action) => _shell.Navigate(action.Destination);
@@ -518,7 +559,8 @@ public sealed partial class GamingViewModel : PageViewModel
 
         (long? first, long? second) = (First?.Id, Second?.Id);
         Rows = rows;
-        EmptyNote = rows.Length > 0 ? null : "No sessions yet. Start a game, choose it above and record a minute or two.";
+        IsIntroOpen |= rows.Length == 0;
+        EmptyNote = rows.Length > 0 ? null : "No sessions yet.";
         Current = rows.FirstOrDefault(r => r.Id == wanted) ?? (rows.Length > 0 ? rows[0] : null);
         First = rows.FirstOrDefault(r => r.Id == first);
         Second = rows.FirstOrDefault(r => r.Id == second);
@@ -531,9 +573,8 @@ public sealed partial class GamingViewModel : PageViewModel
         {
             Readings = [];
             FrameTimes = null;
-            GraphicsUse = null;
-            ThreadUse = null;
             Detail = [];
+            LimitDetail = [];
             Action = null;
             return;
         }
@@ -550,34 +591,27 @@ public sealed partial class GamingViewModel : PageViewModel
             Reading("Busiest thread", "performance-limit", Percent(session.Average(s => s.BusiestThread)), "busy"),
         ];
         FrameTimes = Chart(session);
-        GraphicsUse = Use(session, s => s.Graphics);
-        ThreadUse = Use(session, s => s.BusiestThread);
-
-        var parts = new List<DetailPart>
-        {
+        ShowGroups(session);
+        LimitDetail =
+        [
             new("Why", [new DetailItem(SurenessText(row.Limit.Sureness)), .. row.Limit.Evidence.Select(e => new DetailItem(e))]),
             new("Does not prove", [new DetailItem(row.Limit.Limits)]),
             new("Check it yourself", [new DetailItem(row.Limit.HowToCheck)]),
-        };
-        if (session.Frames is { } frames)
-        {
-            parts.Insert(0, new DetailPart("Frames",
-            [
-                new DetailItem($"Half of the frames took {frames.MedianMilliseconds.ToString("0.0", CultureInfo.CurrentCulture)} ms or less, and the longest {frames.LongestMilliseconds.ToString("0", CultureInfo.CurrentCulture)} ms."
-                    + (frames.Pauses > 0 ? $" There {(frames.Pauses == 1 ? "was one pause" : $"were {frames.Pauses} pauses")} of a second or more, the longest {frames.LongestPauseSeconds.ToString("0.0", CultureInfo.CurrentCulture)} seconds." : "")),
-                .. Notes(session, frames).Select(n => new DetailItem(n)),
-            ]));
-        }
-        else
-        {
-            parts.Insert(0, new DetailPart("Frames", [new DetailItem("Missing. " + session.FramesProblem)]));
-        }
-
-        parts.Add(new DetailPart("Recorded", [new DetailItem($"{When.Text(session.StartedAt)}. {SessionRow.Clock(session.CountedSeconds)} of {SessionRow.Clock(session.Seconds)} minutes count, because the app was in front."
-            + (session.RefreshHertz is { } hertz ? $" The display ran at {hertz} Hz." : ""))]));
-        Detail = parts;
+        ];
+        DetailItem[] notes = session.Frames is { } frames ? [.. Notes(session, frames).Select(n => new DetailItem(n))] : [new DetailItem("Frame rates are missing. " + session.FramesProblem)];
+        Detail = notes.Length > 0 ? [new DetailPart("Keep in mind", notes)] : [];
         Action = row.Limit.Action;
     }
+
+    private void ShowGroups(GameSession session)
+    {
+        foreach ((SessionGroup group, ReportGroup report) in Groups.Zip(SessionReport.Of(session, _target)))
+        {
+            group.Show(session, report);
+        }
+    }
+
+    private static bool IsTarget(int rate) => rate is >= 10 and <= 1000;
 
     private static FrameChartData? Chart(GameSession session) => session.Frames is not { } frames ? null
         : new FrameChartData([.. session.Timeline.Select(s => new FrameChartSecond(s.Counts, s.Counts ? s.AverageMilliseconds : null, s.Counts ? s.LongestMilliseconds : null))], frames.MedianMilliseconds);
@@ -616,20 +650,6 @@ public sealed partial class GamingViewModel : PageViewModel
         Sureness.Possible => "The evidence points this way, but not clearly.",
         _ => "None of the usual reasons fits most of the time.",
     };
-
-    private static ChartData? Use(GameSession session, Func<SessionSecond, double?> value)
-    {
-        if (session.Timeline.All(s => value(s) is null))
-        {
-            return null;
-        }
-
-        DateTimeOffset At(double second) => session.StartedAt.AddSeconds(second);
-        return new ChartData([.. session.Timeline.Select(s => new ChartPoint(At(s.Second + 0.5), s.Counts ? value(s) : null))], At(0), At(Math.Max(1, session.Timeline.Count)), TimeSpan.FromSeconds(3), 100, ValueKind.Percent)
-        {
-            Moment = at => "at " + SessionRow.Clock((at - session.StartedAt).TotalSeconds),
-        };
-    }
 
     private void Compare()
     {

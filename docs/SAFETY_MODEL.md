@@ -51,6 +51,7 @@ A scan can find a repository that came from anywhere. The Git repositories view 
 Recording a session reads what Windows reports and nothing else. [ADR 10](adr/0010-frame-rates-from-windows-event-tracing.md) gives the reasons.
 
 - **Nothing enters the game.** SystemLens does not open its process, load anything into it, draw over it or install a driver.
+- **Libraries of the graphics driver are only read from.** SystemLens loads the one that AMD or NVIDIA installed, from the system folder of Windows and by its full path. It calls nothing that sets anything. [ADR 15](adr/0015-follow-frames-to-the-screen-and-read-sensors.md) lists what is read and what is left out.
 - **No new rights.** Windows shows frames only to administrators and members of Performance Log Users. Without that, frame rates are missing and the page says so. SystemLens never asks for elevation and never changes a group.
 - **One trace session, only while you record.** It is named "SystemLens frames". If SystemLens crashed, the leftover session is ended before the next recording. Sessions of other programs are not touched.
 - **No tweaks.** The page measures and compares. If a setting may help, it opens the place in Windows that has it.

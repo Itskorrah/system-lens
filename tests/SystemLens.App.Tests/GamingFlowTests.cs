@@ -78,7 +78,8 @@ public class GamingFlowTests
         await page.StopAsync();
         Assert.Equal("Missing", page.Rows[0].Average);
         Assert.Null(page.FrameTimes);
-        Assert.NotNull(page.GraphicsUse);
+        Assert.Contains(Group(page, MetricGroup.Graphics).Charts, c => c.Label == "How busy");
+        Assert.All(new[] { MetricGroup.Frames, MetricGroup.Stutters, MetricGroup.Screen }, g => Assert.Equal((0, "Unknown. Not allowed."), (Group(page, g).Lines.Count, Group(page, g).Unknown)));
         Assert.All(page.Readings.Take(3), r => Assert.Equal(("Missing", ""), (r.Value, r.Unit)));
         Assert.Contains(page.Detail.SelectMany(p => p.Items), i => i.Text.Contains("Not allowed.", StringComparison.Ordinal));
     });
@@ -115,6 +116,51 @@ public class GamingFlowTests
         Assert.Equal("ms-settings:display-advanced", page.Action!.Destination);
         return Task.CompletedTask;
     });
+
+    [Fact]
+    public Task Every_reading_is_in_a_group_that_stays_open_and_the_own_frame_rate_is_kept() => WithPage(async (_, services, page) =>
+    {
+        page.Current = page.Rows.First(r => r.Name == "New driver");
+        Assert.Equal(Enum.GetValues<MetricGroup>(), page.Groups.Select(g => g.Kind));
+        Assert.All(page.Groups, g => Assert.NotEqual("unknown", g.Summary));
+        SessionGroup frames = Group(page, MetricGroup.Frames);
+        frames.IsOpen = true;
+        Assert.NotNull(frames.Bars);
+        Assert.Contains(frames.Lines, l => l.Label == "Time under 120");
+        page.TargetText = "85";
+        page.SaveTarget();
+        Assert.Contains(frames.Lines, l => l.Label == "Time under 85");
+        foreach (string wrong in new[] { "", "0", "fast", "5000" })
+        {
+            page.TargetText = wrong;
+            page.SaveTarget();
+            Assert.Equal("85", page.TargetText);
+        }
+
+        Assert.Equal("85", services.History.GetSetting("gaming.target"));
+        page.Current = page.Rows.Single(r => r.App == "OldQuest");
+        Assert.True(frames.IsOpen);
+        SessionGroup stutters = Group(page, MetricGroup.Stutters);
+        Assert.Equal(SessionGroup.FirstStutters, stutters.Stutters.Count);
+        stutters.ShowAllStutters();
+        Assert.Equal((page.Current!.Session.Stutters!.Count + page.Current.Session.Pauses!.Count, null), (stutters.Stutters.Count, stutters.MoreStutters));
+        Assert.Contains("game version", Group(page, MetricGroup.Setup).Unknown!, StringComparison.Ordinal);
+        await Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task The_introduction_is_open_until_there_is_a_session() => WithPage(async (shell, _, page) =>
+    {
+        Assert.False(page.IsIntroOpen);
+        page.ToggleIntro();
+        Assert.True(page.IsIntroOpen);
+        page.ToggleIntro();
+        shell.Settings.AskEraseSessions();
+        shell.Settings.EraseSessions();
+        await Ui.Until(() => page.Rows.Count == 0 && page.IsIntroOpen);
+    });
+
+    private static SessionGroup Group(GamingViewModel page, MetricGroup kind) => page.Groups.Single(g => g.Kind == kind);
 
     private static Task WithPage(Func<ShellViewModel, AppServices, GamingViewModel, Task> test) => Ui.WithDemo(async (shell, services) =>
     {

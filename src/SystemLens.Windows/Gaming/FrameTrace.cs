@@ -26,18 +26,22 @@ public sealed unsafe class FrameTrace : IDisposable
     private const int MostFrames = 3_000_000;
     private const int NameBytes = 1024;
     private const uint TestOnly = 1;
+    private const uint AllowsTearing = 0x200;
 
     // The IDs and fields come from the manifests of these providers, which every Windows PC holds.
     private static readonly Guid Dxgi = new("ca11c036-0102-4a2d-a6ad-f03cfed5d3c9");
     private static readonly Guid Direct3D9 = new("783aca0a-790e-4d7f-8451-aa850511c6b9");
     private static readonly Guid GraphicsKernel = new("802ec45a-1e99-4b83-9920-87c98277ba9d");
+    private static readonly Guid WindowManager = new("8c416c79-d49b-4f01-a467-e56d3aa8234c");
     private static readonly ushort[] DxgiEvents = [42, 43, 55, 56];
     private static readonly ushort[] Direct3D9Events = [1, 2];
-    private static readonly ushort[] KernelEvents = [184];
+    private static readonly ushort[] KernelEvents = [184, ScreenWatch.NewPicture, ScreenWatch.NewPictureOfPlanes, ScreenWatch.Flip, ScreenWatch.FlipOfPlanes];
+    private static readonly ushort[] WindowManagerEvents = [ScreenWatch.TokenMade, ScreenWatch.TokenChanged];
 
     private readonly HashSet<int> _processes;
-    private readonly Dictionary<(uint Thread, FrameSource Source), Frame> _handedOver = [];
-    private readonly List<Frame> _frames = [];
+    private readonly Dictionary<(uint Thread, FrameSource Source), Call> _handedOver = [];
+    private readonly FrameList _frames = new();
+    private readonly ScreenWatch _screen;
     private readonly Lock _gate = new();
     private readonly long _start;
     private readonly string _name;
@@ -50,9 +54,13 @@ public sealed unsafe class FrameTrace : IDisposable
     private long _leftOut;
     private bool _stopped;
 
+    /// <summary>A frame while the app is still inside the call that hands it over.</summary>
+    private readonly record struct Call(Frame Frame, ScreenWatch.Token? Token);
+
     private FrameTrace(IEnumerable<int> processes, long start, int most)
     {
         _most = most;
+        _screen = new ScreenWatch(Settle);
         _processes = [.. processes];
         _start = start;
         _name = SessionName + Environment.ProcessId.ToString(CultureInfo.InvariantCulture) + "." + Guid.NewGuid().ToString("N")[..8];
@@ -63,7 +71,16 @@ public sealed unsafe class FrameTrace : IDisposable
         {
             Enable(Dxgi, 0x2, DxgiEvents, _processes);
             Enable(Direct3D9, 0x2, Direct3D9Events, _processes);
-            Enable(GraphicsKernel, 0x0800_0000, KernelEvents, []); // Windows cannot limit this one to a process.
+            Enable(GraphicsKernel, 0x0800_0001, KernelEvents, []); // Windows cannot limit this one to a process.
+            try
+            {
+                Enable(WindowManager, 0x1000, WindowManagerEvents, []);
+            }
+            catch (FrameTraceException)
+            {
+                // Frame rates do not need it. What reached the screen is then unknown.
+            }
+
             Listen();
         }
         catch
@@ -89,6 +106,9 @@ public sealed unsafe class FrameTrace : IDisposable
     /// <param name="most">How many frames are kept. Tests use a small number.</param>
     internal static FrameTrace Start(IEnumerable<int> processes, long start, int most) => new(processes, start, most);
 
+    /// <summary>The number of the display with the app, as Windows counts them. It is needed to tell when a frame was seen.</summary>
+    public int Display { set => _screen.Display = value; }
+
     public int Count
     {
         get
@@ -107,8 +127,9 @@ public sealed unsafe class FrameTrace : IDisposable
         lock (_gate)
         {
             // Processors write into buffers of their own, so records can arrive slightly out of order.
-            _frames.Sort((a, b) => a.At.CompareTo(b.At));
-            return (_frames, _lost + _leftOut);
+            Frame[] frames = _frames.ToArray();
+            Array.Sort(frames, (a, b) => a.At.CompareTo(b.At));
+            return (frames, _lost + _leftOut);
         }
     }
 
@@ -333,17 +354,43 @@ public sealed unsafe class FrameTrace : IDisposable
 
     private void Read(TraceNative.EventRecord* record)
     {
+        double at = (record->TimeStamp - _start) / (double)Stopwatch.Frequency;
+        if (record->Provider == WindowManager && record->Id == ScreenWatch.TokenChanged)
+        {
+            _screen.Changed(record, at); // Written by the window manager, for every app.
+            return;
+        }
+
+        if (record->Provider == GraphicsKernel && record->Id is ScreenWatch.NewPicture or ScreenWatch.NewPictureOfPlanes)
+        {
+            _screen.Drew(record, at);
+            return;
+        }
+
+        if (record->Provider == GraphicsKernel && record->Id is ScreenWatch.Flip or ScreenWatch.FlipOfPlanes)
+        {
+            _screen.Flipped(record);
+            return;
+        }
+
         int process = (int)record->ProcessId;
         if (_processes.Count > 0 && !_processes.Contains(process))
         {
             return;
         }
 
-        double at = (record->TimeStamp - _start) / (double)Stopwatch.Frequency;
         int pointer = (record->Flags & TraceNative.HeaderIs32Bit) != 0 ? 4 : 8;
         if (record->Provider == Dxgi)
         {
             ReadCall(record, FrameSource.Dxgi, record->Id is 42 or 55, at, process, pointer);
+        }
+        else if (record->Provider == WindowManager)
+        {
+            (uint, FrameSource) call = (record->ThreadId, FrameSource.Dxgi);
+            if (_handedOver.TryGetValue(call, out Call open) && open.Token is null)
+            {
+                _handedOver[call] = open with { Token = _screen.Made(record, open.Frame.At, open.Frame.SyncInterval ?? 0, open.Frame.MayTear) };
+            }
         }
         else if (record->Provider == Direct3D9)
         {
@@ -374,31 +421,44 @@ public sealed unsafe class FrameTrace : IDisposable
             }
 
             uint sync = hasSync ? Unsafe.ReadUnaligned<uint>(record->Data + pointer + 4) : 0;
-            _handedOver[call] = new Frame(at, process, Pointer(record->Data, pointer), source, hasSync ? (byte)Math.Min(sync, 4) : null);
+            uint flags = source == FrameSource.Dxgi ? Unsafe.ReadUnaligned<uint>(record->Data + pointer) : 0;
+            _handedOver[call] = new Call(new Frame(at, process, Pointer(record->Data, pointer), source, hasSync ? (byte)Math.Min(sync, 4) : null) { MayTear = (flags & AllowsTearing) != 0 }, null);
         }
-        else if (_handedOver.Remove(call, out Frame frame) && record->DataLength >= 4 && Unsafe.ReadUnaligned<uint>(record->Data) < 0x8000_0000)
+        else if (_handedOver.Remove(call, out Call done) && record->DataLength >= 4 && Unsafe.ReadUnaligned<uint>(record->Data) < 0x8000_0000)
         {
-            Add(frame);
+            int index = Add(done.Frame with { CallMilliseconds = (at - done.Frame.At) * 1000 });
+            if (index >= 0 && done.Token is { } token)
+            {
+                _screen.Placed(token, index);
+            }
         }
     }
 
-    private void Add(Frame frame)
+    private void Settle(int index, FrameFate fate, ScreenPath path, double? delay)
+    {
+        lock (_gate)
+        {
+            _frames[index] = _frames[index] with { Fate = fate, Path = path, DelayMilliseconds = delay };
+        }
+    }
+
+    /// <summary>Where the frame went in the list, or below zero.</summary>
+    private int Add(Frame frame)
     {
         if (frame.At < 0)
         {
-            return;
+            return -1;
         }
 
         lock (_gate)
         {
             if (_frames.Count < _most)
             {
-                _frames.Add(frame);
+                return _frames.Add(frame);
             }
-            else
-            {
-                _leftOut++;
-            }
+
+            _leftOut++;
+            return -1;
         }
     }
 

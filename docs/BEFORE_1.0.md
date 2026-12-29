@@ -31,7 +31,8 @@ None of these has to be closed before 1.0. The release notes name them.
 |---|---|---|
 | A second hard disk, and a power cut during a move | A file is lost or incomplete. The copy is compared before the original goes, so this is unlikely. | A person with a spare drive and files that do not matter |
 | The build is not signed | Someone could pass on a changed copy, and nothing would show it. Windows warns or blocks. | A project that is better known, and then a new application to SignPath |
-| The connection test on Wi-Fi, with a VPN or behind a proxy, a real game, and the battery profile | Wrong advice. Nothing is damaged. | A person with Wi-Fi, a VPN, a game and a laptop |
+| The connection test on Wi-Fi, with a VPN or behind a proxy, and the battery profile | Wrong advice. Nothing is damaged. | A person with Wi-Fi, a VPN and a laptop |
+| More than one real game. One was recorded by a person after 1.0 came out, and it worked. | Wrong numbers or advice. Nothing is damaged. | A person with several games |
 | Windows 10, and a laptop with a small screen | Something may not work or look wrong | A person, or a virtual machine |
 | A screen reader | Some people cannot use it | A person who uses one every day |
 | The Hide button, added after the hand tests | A finding stays or comes back when it should not. Nothing on the PC changes. | A person who uses it for a while |

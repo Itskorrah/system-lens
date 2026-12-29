@@ -74,6 +74,7 @@ internal static partial class Kernel32
 internal static partial class Ntdll
 {
     public const int SystemProcessInformation = 5;
+    public const int SystemProcessorPerformanceInformation = 8;
     public const int StatusInfoLengthMismatch = unchecked((int)0xC000_0004);
 
     [LibraryImport("ntdll")]

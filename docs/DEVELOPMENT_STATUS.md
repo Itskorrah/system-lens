@@ -2,7 +2,7 @@
 
 For whoever picks this up next. Update it when you stop.
 
-**Version:** 1.0.0 is [published](https://github.com/Itskorrah/system-lens/releases/tag/v1.0.0) as a normal release, unsigned.
+**Version:** 1.0.0 is [published](https://github.com/Itskorrah/system-lens/releases/tag/v1.0.0) as a normal release, unsigned. Work on 1.1 comes out as alphas.
 
 The owner tried the main changes and their undo by hand with alpha.15, and all worked. [Before 1.0](BEFORE_1.0.md) says what is still untried.
 
@@ -14,8 +14,9 @@ The app, action pipeline, storage tools, findings, explanations, history, demo, 
 
 Do these one at a time and in this order. A feature is finished when it is merged with green checks, this file is up to date, and a small alpha release is out. The [roadmap](ROADMAP.md) says more about each.
 
-1. Fix what testers find.
-2. Signing, once the project is better known and SignPath Foundation accepts it, and then the WinGet catalogue. The [code signing policy](CODE_SIGNING_POLICY.md) says how. They declined on 29 December 2026.
+1. Version 1.1, in the order of the [roadmap](ROADMAP.md). Part 1, more to measure, is done. Part 2, automatic recording, comes next.
+2. Fix what testers find.
+3. Signing, once the project is better known and SignPath Foundation accepts it, and then the WinGet catalogue. The [code signing policy](CODE_SIGNING_POLICY.md) says how. They declined on 29 December 2026.
 
 Services and scheduled tasks have no place in this order yet.
 
@@ -51,6 +52,7 @@ Services and scheduled tasks have no place in this order yet.
 - `--capture <folder>` takes `light`, `dark`, `small`, `large`, `highdpi` or `contrast` and then draws only that part, so several processes can draw at the same time. If it fails, `failed.txt` in the folder says why.
 - `RealStartTests` starts the real program on GitHub's machines and uses it through UI Automation. To act out signing out, it lets Restart Manager ask the program to close, which sends the same messages.
 - Frames come from the providers named in [ADR 10](adr/0010-frame-rates-from-windows-event-tracing.md). `SystemLens.Bench -- --frames` listens on a real PC and prints counts and costs, without names. Run it after touching `FrameTrace`, because the demo hides faults there.
+- [ADR 15](adr/0015-follow-frames-to-the-screen-and-read-sensors.md) says in which order Windows writes the events that `ScreenWatch` follows. A new metric goes into `SessionMetrics`, and nothing else needs to change for the page to show it.
 - Turning on a provider takes effect a moment later, so the first frames of a program can be missed. Tests wait until frames arrive and count from there.
 - `profiles.json` may name only entries of `windows-settings.json`. [ADR 11](adr/0011-profiles-are-reviewed-setting-changes.md) says how a profile is remembered. `SystemLens.Bench -- --profiles` reads how each would find a real PC and prints counts only.
 - Whether a profile is on is worked out from the record of its change. Do not add a second place that says so. The mark `profile.on` only names the change.
