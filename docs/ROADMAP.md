@@ -15,7 +15,9 @@ Version 1.1 is about games. Each part comes out as an alpha.
 3. Compare with your usual, over time and around a change. Done in alpha.3.
 4. What else happened during a stutter. Done in alpha.4.
 5. Search that finds every page and setting, also with small typing mistakes. Done in alpha.5.
-6. A look of your own beside light and dark.
+6. A look of your own beside light and dark. Done in alpha.6.
+
+Then 1.1.0 comes out, once the owner agrees.
 
 ## Without a place yet
 

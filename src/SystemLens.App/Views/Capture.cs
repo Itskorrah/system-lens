@@ -8,6 +8,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using SystemLens.App.Controls;
 using SystemLens.App.Services;
+using SystemLens.App.Theme;
 using SystemLens.App.ViewModels;
 using SystemLens.Core.Actions;
 using SystemLens.Core.Settings;
@@ -16,7 +17,7 @@ namespace SystemLens.App.Views;
 
 /// <summary>
 /// Draws each screen to a PNG for design review and documentation. Only the --capture argument starts it.
-/// Followed by light, dark, small, large, highdpi or contrast it draws only those pictures, so that several copies can share the work.
+/// Followed by light, dark, custom, small, large, highdpi or contrast it draws only those pictures, so that several copies can share the work.
 /// The window is placed off screen, so what is captured never includes anything else on the desktop.
 /// </summary>
 internal static class Capture
@@ -417,6 +418,32 @@ internal static class Capture
             view.Discard();
         }
 
+        async Task ShootCustom()
+        {
+            LookViewModel look = shell.Settings.Look;
+            shell.Settings.Theme = ThemeChoice.Custom;
+            foreach ((string name, string codes) in new[] { ("cream", "#C85A1E #FBF4E4 #3B2A1E 125"), ("night", "#14858A #0E1726 #CFE0F5 100"), ("faint", "#8E8A80 #FBF4E4 #A89F8C 100"), ("large", "#606ACC #FFFFFF #1A1A1D 150") })
+            {
+                CustomLook chosen = CustomLook.Read(codes)!;
+                (look.Part, look.Code) = (LookPart.Accent, CustomLook.Code(chosen.Accent));
+                (look.Part, look.Code) = (LookPart.Background, CustomLook.Code(chosen.Background));
+                (look.Part, look.Code) = (LookPart.Text, CustomLook.Code(chosen.Text));
+                look.TextSize = look.TextSizes.Single(s => s.Percent == chosen.TextSize);
+                foreach (string id in new[] { "settings", "overview", "activity", "storage", "windows-settings", "gaming" })
+                {
+                    shell.SelectedPage = shell.Pages.Append(shell.Settings).Single(p => p.Id == id);
+                    await Task.Delay(120);
+                    await Shoot($"custom-{name}-{id}", 1280, 820);
+                }
+            }
+
+            shell.SelectedPage = shell.Settings;
+            await Shoot("custom-large-smallest-settings", 1230, 840); // The smallest window at this text size.
+            look.TextSize = look.TextSizes.Single(s => s.Percent == 100);
+            await Shoot("custom-small-settings", 820, 560);
+            shell.Settings.Theme = ThemeChoice.Light;
+        }
+
         foreach (ThemeChoice theme in new[] { ThemeChoice.Light, ThemeChoice.Dark }.Where(t => t == ThemeChoice.Light ? only != "dark" : only is null or "dark"))
         {
             part = theme.ToString().ToLowerInvariant();
@@ -582,6 +609,12 @@ internal static class Capture
         if (only is "light" or "dark")
         {
             return; // The other sizes are drawn in the light theme, and need what it left behind.
+        }
+
+        part = "custom";
+        if (services.IsDemo && only is null or "custom")
+        {
+            await ShootCustom();
         }
 
         ((App)Application.Current).ApplyTheme(ThemeChoice.Light, null);

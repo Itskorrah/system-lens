@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
 using SystemLens.App.Demo;
@@ -21,6 +22,7 @@ public partial class App : Application
     private AppServices? _services;
     private ShellViewModel? _shell;
     private ThemeChoice _theme;
+    private CustomLook _look = CustomLook.Dark;
     private string? _captureFolder;
 
     static App()
@@ -38,15 +40,33 @@ public partial class App : Application
     public ICommand ExplainCommand { get; }
 
     /// <summary>A contrast theme of Windows comes before the choice, because the user needs it to read anything at all.</summary>
-    public void ApplyTheme(ThemeChoice choice) => ApplyTheme(choice, ContrastColors.OfWindows());
+    public void ShowTheme(ThemeChoice choice, CustomLook look) => ApplyTheme(choice, ContrastColors.OfWindows(), look);
 
-    internal void ApplyTheme(ThemeChoice choice, ContrastColors? contrast)
+    internal bool IsDark { get; private set; }
+
+    /// <param name="look">Used only when the choice is Custom.</param>
+    internal void ApplyTheme(ThemeChoice choice, ContrastColors? contrast, CustomLook? look = null)
     {
-        _theme = choice;
-        bool dark = contrast?.IsDark ?? (choice == ThemeChoice.Dark || (choice == ThemeChoice.System && WindowsUsesDark()));
+        (_theme, _look) = (choice, look ?? _look);
+        CustomLook? own = choice == ThemeChoice.Custom ? _look.Shown : null;
+        bool dark = contrast?.IsDark ?? own?.IsDark ?? (choice == ThemeChoice.Dark || (choice == ThemeChoice.System && WindowsUsesDark()));
         var theme = new ResourceDictionary { Source = new Uri($"/SystemLens;component/Theme/{(dark ? "Dark" : "Light")}.xaml", UriKind.Relative) };
-        contrast?.PutInto(theme);
+        if (contrast is not null)
+        {
+            contrast.PutInto(theme);
+        }
+        else
+        {
+            own?.PutInto(theme);
+        }
+
+        double scale = (own?.TextSize ?? 100) / 100.0; // Also with a contrast theme, because that sets no size.
+        var transform = new ScaleTransform(scale, scale);
+        transform.Freeze();
+        theme["TextScale"] = transform;
+        IsDark = dark;
         Resources.MergedDictionaries[0] = theme;
+        (MainWindow as MainWindow)?.ApplyTextSize(scale);
         (MainWindow as MainWindow)?.ApplyCaption(dark, ofWindows: contrast is not null);
     }
 
@@ -94,7 +114,7 @@ public partial class App : Application
         _shell = new ShellViewModel(_services);
         var window = new MainWindow { DataContext = _shell };
         MainWindow = window;
-        ApplyTheme(_shell.Settings.Theme);
+        ShowTheme(_shell.Settings.Theme, _shell.Settings.Look.Current);
         if (captureFolder is null)
         {
             SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
@@ -217,7 +237,7 @@ public partial class App : Application
         if (e.Category is UserPreferenceCategory.General or UserPreferenceCategory.Color or UserPreferenceCategory.Accessibility)
         {
             // Later, so that the colours have arrived in WPF as well.
-            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle, () => ApplyTheme(_theme));
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle, () => ShowTheme(_theme, _look));
         }
     }
 }
