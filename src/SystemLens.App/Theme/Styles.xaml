@@ -509,7 +509,54 @@
     <Setter Property="Background" Value="{DynamicResource Track}" />
     <Setter Property="BorderThickness" Value="0" />
   </Style>
+  <!-- A round field with a colour in it. Its name says which. -->
+  <Style x:Key="SwatchButton" TargetType="Button">
+    <Setter Property="Width" Value="26" />
+    <Setter Property="Height" Value="26" />
+    <Setter Property="Margin" Value="3" />
+    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Frame" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource ControlLine}" BorderThickness="1" CornerRadius="13" />
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="BorderThickness" Value="2" /></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <Style x:Key="SliderButton" TargetType="RepeatButton">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="IsTabStop" Value="False" />
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton"><Rectangle Fill="Transparent" /></ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style TargetType="Slider">
+    <Setter Property="Height" Value="22" />
+    <Setter Property="IsMoveToPointEnabled" Value="True" />
+    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Slider">
+          <Grid Background="Transparent">
+            <Border Height="4" CornerRadius="2" Background="{DynamicResource Track}" />
+            <Track x:Name="PART_Track">
+              <Track.DecreaseRepeatButton><RepeatButton Command="Slider.DecreaseLarge" Style="{StaticResource SliderButton}" /></Track.DecreaseRepeatButton>
+              <Track.IncreaseRepeatButton><RepeatButton Command="Slider.IncreaseLarge" Style="{StaticResource SliderButton}" /></Track.IncreaseRepeatButton>
+              <Track.Thumb>
+                <Thumb Width="16" Height="16" Focusable="False">
+                  <Thumb.Template><ControlTemplate TargetType="Thumb"><Ellipse Fill="{DynamicResource Measure}" Stroke="{DynamicResource Surface}" StrokeThickness="2" /></ControlTemplate></Thumb.Template>
+                </Thumb>
+              </Track.Thumb>
+            </Track>
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <Style TargetType="ToolTip">
+    <Setter Property="LayoutTransform" Value="{DynamicResource TextScale}" />
     <Setter Property="Background" Value="{DynamicResource Raised}" />
     <Setter Property="Foreground" Value="{DynamicResource Ink}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Line}" />

@@ -187,6 +187,15 @@ public partial class ScreenTests
     [Fact]
     public Task Every_screen_loads_without_binding_errors_and_names_its_controls_in_a_contrast_theme() => LoadEveryScreen(ThemeChoice.Dark, ContrastColors.Known["desert"]);
 
+    /// <summary>Dark text on a coloured ground, half as large again.</summary>
+    [Fact]
+    public Task Every_screen_loads_without_binding_errors_and_names_its_controls_in_a_custom_look() => LoadEveryScreen(ThemeChoice.Custom, null, Cream);
+
+    [Fact]
+    public Task Every_gaming_screen_loads_without_binding_errors_and_names_its_controls_in_a_custom_look() => LoadGaming(ThemeChoice.Custom, null, Cream);
+
+    private static readonly CustomLook Cream = CustomLook.Read("#C85A1E #FBF4E4 #3B2A1E 150")!;
+
     // The Gaming page alone, because all of it at once takes too long on a busy machine.
     [Fact]
     public Task Every_gaming_screen_loads_without_binding_errors_and_names_its_controls_in_light() => LoadGaming(ThemeChoice.Light);
@@ -197,7 +206,7 @@ public partial class ScreenTests
     [Fact]
     public Task Every_gaming_screen_loads_without_binding_errors_and_names_its_controls_in_a_contrast_theme() => LoadGaming(ThemeChoice.Dark, ContrastColors.Known["desert"]);
 
-    private static Task LoadGaming(ThemeChoice theme, ContrastColors? contrast = null) => Load(theme, contrast, async (shell, _, window, Check) =>
+    private static Task LoadGaming(ThemeChoice theme, ContrastColors? contrast = null, CustomLook? look = null) => Load(theme, contrast, look, async (shell, _, window, Check) =>
     {
         GamingViewModel gaming = shell.Gaming;
         shell.SelectedPage = gaming;
@@ -235,7 +244,7 @@ public partial class ScreenTests
         gaming.Tab = GamingTab.Sessions;
     });
 
-    private static Task LoadEveryScreen(ThemeChoice theme, ContrastColors? contrast = null) => Load(theme, contrast, async (shell, services, _, Check) =>
+    private static Task LoadEveryScreen(ThemeChoice theme, ContrastColors? contrast = null, CustomLook? look = null) => Load(theme, contrast, look, async (shell, services, _, Check) =>
     {
         foreach (PageViewModel page in shell.Pages.Append(shell.Settings))
         {
@@ -416,14 +425,14 @@ public partial class ScreenTests
         await Check("overlays");
     });
 
-    private static Task Load(ThemeChoice theme, ContrastColors? contrast, Func<ShellViewModel, Services.AppServices, MainWindow, Func<string, Task>, Task> walk) => Ui.WithDemo(async (shell, services) =>
+    private static Task Load(ThemeChoice theme, ContrastColors? contrast, CustomLook? look, Func<ShellViewModel, Services.AppServices, MainWindow, Func<string, Task>, Task> walk) => Ui.WithDemo(async (shell, services) =>
     {
         var errors = new Collector();
         PresentationTraceSources.Refresh();
         PresentationTraceSources.DataBindingSource.Listeners.Add(errors);
         PresentationTraceSources.DataBindingSource.Switch.Level = SourceLevels.Warning;
         var window = new MainWindow { DataContext = shell, Left = -4000, WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false, ShowInTaskbar = false };
-        ((App)Application.Current).ApplyTheme(theme, contrast);
+        ((App)Application.Current).ApplyTheme(theme, contrast, look);
         window.Show();
         var unnamed = new List<string>();
         var faint = new List<string>();

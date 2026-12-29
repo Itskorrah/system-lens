@@ -15,7 +15,7 @@ public class SearchTests
         return [.. shell.Search.Results.Select(r => r.Title)];
     }
 
-    private static T? Within<T>(DependencyObject parent) where T : DependencyObject =>
+    internal static T? Within<T>(DependencyObject parent) where T : DependencyObject =>
         Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(parent)).Select(i => VisualTreeHelper.GetChild(parent, i)).Select(c => c as T ?? Within<T>(c)).FirstOrDefault(c => c is not null);
 
     private static void Open(ShellViewModel shell, string query, string title)
@@ -90,6 +90,7 @@ public class SearchTests
             ("licence", "About SystemLens"), ("old drivers", "Drivers and devices"), ("sfc scannow", "Check Windows’ system files"), ("npm", "Package caches"),
             ("git", "Git repositories"), ("do not distrub", "Do not disturb"), ("file extensions", "File name extensions"), ("hz", "Refresh rate"),
             ("svchost", "Service Host (svchost)"), ("studder", "Stutter"), ("battery profile", "Battery profile"), ("last 24 hours", "Activity in the last 24 hours"),
+            ("text size", "Text size"), ("biger text", "Text size"), ("letters too small", "Text size"), ("accent color", "Custom look"), ("own colours", "Custom look"), ("change background", "Custom look"),
         ];
         string[] missed = [.. expected.Where(e => !Titles(shell, e.Query).Take(4).Contains(e.Title)).Select(e => $"{e.Query}: {string.Join(" | ", Titles(shell, e.Query))}")];
         Assert.Empty(missed);

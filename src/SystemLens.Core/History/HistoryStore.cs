@@ -98,8 +98,12 @@ public sealed class HistoryStore : IActionJournal, IDisposable
     }
 
     /// <summary>Waits for a write that another thread is in the middle of.</summary>
+    /// <summary>The last moment to write. For changes that wait a little before they are saved.</summary>
+    public event Action? Closing;
+
     public void Dispose()
     {
+        Closing?.Invoke();
         lock (_gate)
         {
             _connection.Dispose();

@@ -16,6 +16,8 @@
     </DataTemplate>
   </Window.Resources>
   <Grid x:Name="Root" Background="{DynamicResource Window}">
+    <!-- Larger text makes everything larger, so that nothing is cut off. -->
+    <Grid x:Name="Scaled" LayoutTransform="{DynamicResource TextScale}">
     <Grid x:Name="Shell">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="200" />
@@ -79,6 +81,7 @@
 
     <Grid x:Name="SearchLayer" Visibility="{Binding Search.IsOpen, Converter={StaticResource Visible}}" Background="{DynamicResource Scrim}" KeyboardNavigation.TabNavigation="Cycle">
       <v:SearchPanel DataContext="{Binding Search}" />
+    </Grid>
     </Grid>
   </Grid>
 </Window>

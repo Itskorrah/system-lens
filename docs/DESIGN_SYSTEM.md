@@ -23,7 +23,9 @@ Colours are brushes in `Theme/Light.xaml` and `Theme/Dark.xaml`. Both files defi
 
 The greys have no tint. Never show a meaning by colour alone.
 
-**Contrast themes of Windows** come before the light or dark choice. `ContrastColors` puts the colours of the theme in place of all of these, and only the file kinds in the storage map keep theirs. There, text has one colour, every edge can be seen, and `SelectedLine`, which is transparent otherwise, draws an outline around what is selected. `Track`, the empty part of a bar, must differ from `Measure`. A new colour has to be added to `ContrastColors` as well, or a test fails.
+**The Custom look** has three chosen colours, and `CustomLook` works out the others from them. A new key needs a line there as well. Its text size is the transform `TextScale` around the whole window, so never set a size in screen pixels. See [ADR 20](adr/0020-three-colours-of-your-own.md).
+
+**Contrast themes of Windows** come before the light, dark or custom choice. `ContrastColors` puts the colours of the theme in place of all of these, and only the file kinds in the storage map keep theirs. There, text has one colour, every edge can be seen, and `SelectedLine`, which is transparent otherwise, draws an outline around what is selected. `Track`, the empty part of a bar, must differ from `Measure`. A new colour has to be added to `ContrastColors` as well, or a test fails.
 
 Tests check all of this in both themes: text contrast of at least 4.5 to 1, or 3 to 1 for captions on highlighted rows, 3 to 1 for marks and edges of fields, greys without a tint, and no green besides `Done`. The seven file kinds and grey were chosen by calculation, so that any two stay apart, also for people who see red and green alike.
 
@@ -71,4 +73,4 @@ Plain words and short sentences. Name things as people know them. State a cost a
 
 ## Check your work
 
-`--demo --capture <folder>` draws every screen in both themes and at small, large and 200% sizes. Add `light`, `dark`, `small`, `large` or `highdpi` after the folder to draw only that part, so that several runs can share the work. Look at the pictures before you commit. Beside each picture, `cut-off-<name>.txt` lists text that did not fit. An empty file is good. Long names that show in full when you point at them are fine.
+`--demo --capture <folder>` draws every screen in both themes and at small, large and 200% sizes. Add `light`, `dark`, `custom`, `small`, `large` or `highdpi` after the folder to draw only that part, so that several runs can share the work. Look at the pictures before you commit. Beside each picture, `cut-off-<name>.txt` lists text that did not fit. An empty file is good. Long names that show in full when you point at them are fine.

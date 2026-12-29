@@ -53,6 +53,14 @@ public partial class MainWindow : Window
         (Width, Height) = (Math.Min(Width, screen.Width), Math.Min(Height, screen.Height));
     }
 
+    /// <summary>With larger text the window needs more room for the same things, as far as the screen has it.</summary>
+    internal void ApplyTextSize(double scale)
+    {
+        Size screen = SystemParameters.WorkArea.Size;
+        (MinWidth, MinHeight) = (Math.Min(820 * scale, screen.Width), Math.Min(560 * scale, screen.Height));
+        PlaceExplain();
+    }
+
     /// <summary>Colours the native title bar to match, which keeps Windows' own snap layouts and window menu.</summary>
     /// <param name="ofWindows">Leaves the colour to Windows, as contrast themes need it.</param>
     public void ApplyCaption(bool dark, bool ofWindows)
@@ -136,7 +144,7 @@ public partial class MainWindow : Window
     /// <summary>In a narrow window the explanation covers part of the page instead of squeezing it.</summary>
     internal void PlaceExplain()
     {
-        bool narrow = Root.ActualWidth < 1060;
+        bool narrow = Scaled.ActualWidth < 1060;
         System.Windows.Controls.Grid.SetColumn(ExplainHost, narrow ? 1 : 2);
         ExplainHost.HorizontalAlignment = narrow ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
     }

@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.1.0-alpha.6] - 2026-12-29
+
+### Added
+
+- Custom, a third look beside light and dark: an accent, a background, a text colour and a text size of your own. Every change shows at once. A warning says when text becomes hard to read, and one button resets it. Contrast themes of Windows still come first.
+
 ## [1.1.0-alpha.5] - 2026-12-29
 
 ### Added

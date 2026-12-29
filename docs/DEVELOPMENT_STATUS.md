@@ -14,7 +14,7 @@ The app, action pipeline, storage tools, findings, explanations, history, demo, 
 
 Do these one at a time and in this order. A feature is finished when it is merged with green checks, this file is up to date, and a small alpha release is out. The [roadmap](ROADMAP.md) says more about each.
 
-1. Version 1.1, in the order of the [roadmap](ROADMAP.md). Part 1, more to measure, part 2, automatic recording, part 3, comparing, part 4, what else happened at a stutter, and part 5, search, are done. Part 6, a look of your own, comes next.
+1. Version 1.1, in the order of the [roadmap](ROADMAP.md). Part 1, more to measure, part 2, automatic recording, part 3, comparing, part 4, what else happened at a stutter, part 5, search, and part 6, a look of your own, are done and out as alpha.6. No person has tried parts 1 to 6 with a real game yet. Next comes 1.1.0 itself, and only when the owner says so.
 2. Fix what testers find.
 3. Signing, once the project is better known and SignPath Foundation accepts it, and then the WinGet catalogue. The [code signing policy](CODE_SIGNING_POLICY.md) says how. They declined on 29 December 2026.
 

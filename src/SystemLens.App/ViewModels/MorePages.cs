@@ -386,7 +386,7 @@ public sealed partial class HistoryViewModel : PageViewModel
     }
 }
 
-public enum ThemeChoice { System, Light, Dark }
+public enum ThemeChoice { System, Light, Dark, Custom }
 
 /// <summary>The parts of the page, in its order.</summary>
 public enum SettingsPart { Look, Measurements, Noticing, Recording, Sessions, Privacy, About }
@@ -396,12 +396,14 @@ public sealed partial class SettingsViewModel : PageViewModel
     public const string ThemeSetting = "theme";
     private readonly AppServices _services;
     private readonly ShellViewModel _shell;
+    private bool _isShowing;
 
     public SettingsViewModel(AppServices services, ShellViewModel shell)
         : base("settings", "Settings", "\uE713")
     {
         _services = services;
         _shell = shell;
+        Look = new LookViewModel(services.History, ShowLook);
         Theme = Enum.TryParse(services.History.GetSetting(ThemeSetting), out ThemeChoice theme) ? theme : ThemeChoice.System;
         IsRecording = services.Monitor.IsRecording;
         IsNoticing = services.Memory.IsOn;
@@ -430,7 +432,12 @@ public sealed partial class SettingsViewModel : PageViewModel
     public string Version { get; } = typeof(SettingsViewModel).Assembly.GetName().Version?.ToString(3) ?? "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCustom))]
     public partial ThemeChoice Theme { get; set; }
+
+    public bool IsCustom => Theme == ThemeChoice.Custom;
+
+    public LookViewModel Look { get; }
 
     [ObservableProperty]
     public partial bool IsRecording { get; set; }
@@ -553,7 +560,31 @@ public sealed partial class SettingsViewModel : PageViewModel
     partial void OnThemeChanged(ThemeChoice value)
     {
         _services.History.SetSetting(ThemeSetting, value.ToString());
-        (System.Windows.Application.Current as App)?.ApplyTheme(value);
+        if (value == ThemeChoice.Custom)
+        {
+            Look.StartFrom((System.Windows.Application.Current as App)?.IsDark ?? true);
+        }
+
+        (System.Windows.Application.Current as App)?.ShowTheme(value, Look.Current);
+    }
+
+    /// <summary>A slider moves faster than a whole window can be drawn, so changes that come together are shown once.</summary>
+    private void ShowLook()
+    {
+        if (_isShowing || System.Windows.Application.Current is not App app)
+        {
+            return;
+        }
+
+        _isShowing = true;
+        app.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>
+        {
+            _isShowing = false;
+            if (IsCustom)
+            {
+                app.ShowTheme(Theme, Look.Current);
+            }
+        });
     }
 
     partial void OnIsNoticingChanged(bool value)

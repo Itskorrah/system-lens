@@ -270,6 +270,8 @@ public sealed partial class SearchViewModel : ObservableObject
 
         void Setting(SettingsPart part, string title, string words) => Add(title, "SystemLens settings", shell.Settings.Icon, SearchKind.Place, "systemlens settings options " + words, () => shell.Settings.Open(part), weight: 1.1);
         Setting(SettingsPart.Look, "Light or dark look", "appearance theme mode colours colors black white night bright");
+        Setting(SettingsPart.Look, "Custom look", "own colours colors colour color accent background text font size bigger larger zoom contrast readable appearance theme");
+        Setting(SettingsPart.Look, "Text size", "bigger larger smaller font letters zoom scale custom look readable");
         Setting(SettingsPart.Measurements, "Keep a history of activity", "record measurements free space folder sizes stop recording");
         Setting(SettingsPart.Measurements, "Erase recorded measurements", "delete clear remove history data activity");
         Setting(SettingsPart.Noticing, "Notice what changed", "remember how this pc looked noticing changes startup versions watch");

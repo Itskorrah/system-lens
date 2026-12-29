@@ -8,7 +8,67 @@
         <RadioButton Content="Same as Windows" Style="{StaticResource ViewTab}" GroupName="Theme" IsChecked="{Binding Theme, Converter={StaticResource Matches}, ConverterParameter=System}" />
         <RadioButton Content="Light" Style="{StaticResource ViewTab}" GroupName="Theme" IsChecked="{Binding Theme, Converter={StaticResource Matches}, ConverterParameter=Light}" />
         <RadioButton Content="Dark" Style="{StaticResource ViewTab}" GroupName="Theme" IsChecked="{Binding Theme, Converter={StaticResource Matches}, ConverterParameter=Dark}" />
+        <RadioButton Content="Custom" Style="{StaticResource ViewTab}" GroupName="Theme" IsChecked="{Binding Theme, Converter={StaticResource Matches}, ConverterParameter=Custom}" />
       </StackPanel>
+      <StackPanel Margin="0,-10,0,24" Visibility="{Binding IsCustom, Converter={StaticResource Visible}}">
+        <TextBlock Style="{StaticResource Muted}" Text="Choose three colours, and SystemLens works out the others. You see every change at once." />
+        <StackPanel Orientation="Horizontal" Margin="-9,10,0,0">
+          <RadioButton Content="Accent" Style="{StaticResource ViewChoice}" GroupName="LookPart" IsChecked="{Binding Look.Part, Converter={StaticResource Matches}, ConverterParameter=Accent}" />
+          <RadioButton Content="Background" Style="{StaticResource ViewChoice}" GroupName="LookPart" IsChecked="{Binding Look.Part, Converter={StaticResource Matches}, ConverterParameter=Background}" />
+          <RadioButton Content="Text" Style="{StaticResource ViewChoice}" GroupName="LookPart" IsChecked="{Binding Look.Part, Converter={StaticResource Matches}, ConverterParameter=Text}" />
+        </StackPanel>
+        <ItemsControl ItemsSource="{Binding Look.Swatches}" Focusable="False" Margin="-3,8,0,0">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Button Style="{StaticResource SwatchButton}" Background="{Binding Brush}" Command="{Binding DataContext.Look.ChooseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Grid Margin="0,8,0,0" MaxWidth="460" HorizontalAlignment="Left">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="110" /><ColumnDefinition Width="290" /><ColumnDefinition Width="50" /></Grid.ColumnDefinitions>
+          <Grid.RowDefinitions><RowDefinition Height="28" /><RowDefinition Height="28" /><RowDefinition Height="28" /></Grid.RowDefinitions>
+          <TextBlock Text="Hue" VerticalAlignment="Center" />
+          <Slider Grid.Column="1" Maximum="360" SmallChange="1" LargeChange="15" Value="{Binding Look.Hue}" AutomationProperties.Name="Hue" />
+          <TextBlock Grid.Column="2" Text="{Binding Look.Hue, StringFormat={}{0:0}°}" Style="{StaticResource CellNumber}" VerticalAlignment="Center" />
+          <TextBlock Grid.Row="1" Text="Strength" VerticalAlignment="Center" />
+          <Slider Grid.Row="1" Grid.Column="1" Maximum="100" SmallChange="1" LargeChange="10" Value="{Binding Look.Strength}" AutomationProperties.Name="Strength" />
+          <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding Look.Strength, StringFormat={}{0:0}%}" Style="{StaticResource CellNumber}" VerticalAlignment="Center" />
+          <TextBlock Grid.Row="2" Text="Brightness" VerticalAlignment="Center" />
+          <Slider Grid.Row="2" Grid.Column="1" Maximum="100" SmallChange="1" LargeChange="10" Value="{Binding Look.Brightness}" AutomationProperties.Name="Brightness" />
+          <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding Look.Brightness, StringFormat={}{0:0}%}" Style="{StaticResource CellNumber}" VerticalAlignment="Center" />
+        </Grid>
+        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+          <TextBlock Text="Colour code" Width="110" VerticalAlignment="Center" />
+          <TextBox Text="{Binding Look.Code, UpdateSourceTrigger=PropertyChanged}" Width="110" MaxLength="9" FontFamily="{StaticResource CodeFont}" AutomationProperties.Name="Colour code" />
+          <Border Width="28" Height="28" CornerRadius="6" Margin="10,0,0,0" Background="{Binding Look.CurrentBrush}" BorderBrush="{DynamicResource ControlLine}" BorderThickness="1" />
+        </StackPanel>
+        <TextBlock Text="{Binding Look.CodeProblem}" Style="{StaticResource Muted}" Margin="110,4,0,0" Visibility="{Binding Look.CodeProblem, Converter={StaticResource NotEmpty}}" />
+        <DockPanel Margin="0,12,0,0" Visibility="{Binding Look.Warning, Converter={StaticResource NotEmpty}}">
+          <TextBlock Text="&#xE7BA;" Style="{StaticResource Icon}" Foreground="{DynamicResource Attention}" Margin="0,1,10,0" VerticalAlignment="Top" AutomationProperties.Name="Warning" />
+          <c:LiveText Text="{Binding Look.Warning}" Foreground="{DynamicResource Attention}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        </DockPanel>
+        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+          <TextBlock Text="Text size" Width="110" VerticalAlignment="Center" />
+          <ComboBox Width="160" ItemsSource="{Binding Look.TextSizes}" SelectedItem="{Binding Look.TextSize}" AutomationProperties.Name="Text size" />
+          <TextBlock Text="Everything around the text grows with it." Style="{StaticResource Small}" Margin="12,0,0,0" VerticalAlignment="Center" />
+        </StackPanel>
+        <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource ButtonLine}" BorderThickness="1" CornerRadius="8" Padding="16,12" Margin="0,16,0,0" MaxWidth="460" HorizontalAlignment="Left" AutomationProperties.Name="Preview">
+          <StackPanel>
+            <TextBlock Text="Preview" Style="{StaticResource SectionTitle}" />
+            <TextBlock Text="Text that you read, on your background." Margin="0,6,0,0" TextWrapping="Wrap" />
+            <TextBlock Text="Text that explains something beside it." Style="{StaticResource Muted}" />
+            <Border Background="{DynamicResource AccentSoft}" BorderBrush="{DynamicResource SelectedLine}" BorderThickness="1" CornerRadius="6" Padding="10,5" Margin="0,8,0,0"><TextBlock Text="A row that is selected" /></Border>
+            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+              <Border Background="{DynamicResource Accent}" CornerRadius="8" Padding="14,6"><TextBlock Text="Main button" Foreground="{DynamicResource OnAccent}" /></Border>
+              <TextBlock Text="A link" Foreground="{DynamicResource AccentInk}" VerticalAlignment="Center" Margin="16,0,0,0" />
+              <TextBlock Text="A problem" Foreground="{DynamicResource Attention}" VerticalAlignment="Center" Margin="16,0,0,0" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <Button Content="{Binding Look.ResetLabel}" Command="{Binding Look.ResetCommand}" HorizontalAlignment="Left" Margin="0,12,0,0" />
+      </StackPanel>
+
 
       <TextBlock x:Name="MeasurementsPart" Text="History" Style="{StaticResource SectionTitle}" />
       <CheckBox Content="Keep a history of activity, free space and folder sizes" IsChecked="{Binding IsRecording}" Margin="0,10,0,0" />
