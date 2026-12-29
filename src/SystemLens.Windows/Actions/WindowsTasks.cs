@@ -44,9 +44,8 @@ public sealed class WindowsTasks : ITaskControl, IProcessReader
 
     public bool AskToClose(IReadOnlyList<RunningProcess> processes)
     {
-        nint[] windows = WindowsOf(processes);
         bool isAsked = false;
-        foreach (nint window in windows.Any(TaskNative.Hangs) ? [] : windows)
+        foreach (nint window in AnsweringWindowsOf(processes))
         {
             isAsked |= TaskNative.AskToClose(window);
         }
@@ -54,7 +53,7 @@ public sealed class WindowsTasks : ITaskControl, IProcessReader
         return isAsked;
     }
 
-    public bool HasOpenWindow(IReadOnlyList<RunningProcess> processes) => WindowsOf(processes).Length > 0;
+    public bool HasOpenWindow(IReadOnlyList<RunningProcess> processes) => AnsweringWindowsOf(processes).Any();
 
     public void End(RunningProcess process) => TaskNative.End(process.Id, process.StartedAt);
 
@@ -88,10 +87,11 @@ public sealed class WindowsTasks : ITaskControl, IProcessReader
 
     private static bool IsInWindows(string path) => path.StartsWith(Folder + "\\", StringComparison.OrdinalIgnoreCase);
 
-    private static nint[] WindowsOf(IReadOnlyList<RunningProcess> processes)
+    /// <summary>One that hangs cannot ask about unsaved work, and must not keep the others from being asked.</summary>
+    private static IEnumerable<nint> AnsweringWindowsOf(IReadOnlyList<RunningProcess> processes)
     {
         HashSet<int> ids = [.. processes.Select(p => p.Id)];
-        return [.. WindowNative.All().Where(w => ids.Contains(WindowNative.OwnerOf(w)))];
+        return WindowNative.All().Where(w => ids.Contains(WindowNative.OwnerOf(w)) && !TaskNative.Hangs(w));
     }
 
     private static (string? Title, string? Maker) ReadProgram(string path)

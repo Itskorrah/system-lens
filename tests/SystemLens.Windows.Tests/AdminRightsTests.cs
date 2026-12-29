@@ -5,6 +5,7 @@ using SystemLens.Windows.Machine;
 
 namespace SystemLens.Windows.Tests;
 
+[Collection(DesktopTests.Name)]
 public class AdminRightsTests
 {
     [Fact]

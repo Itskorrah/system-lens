@@ -42,9 +42,10 @@ public interface ITaskControl
     /// <summary>With them, a refusal is final.</summary>
     bool HasAdminRights { get; }
 
-    /// <summary>Asks the windows of these processes to close. False when there is none, or when it does not respond anyway.</summary>
+    /// <summary>Asks the windows of these processes to close. False when there is none that responds.</summary>
     bool AskToClose(IReadOnlyList<RunningProcess> processes);
 
+    /// <summary>One that hangs does not count, because it cannot ask about unsaved work.</summary>
     bool HasOpenWindow(IReadOnlyList<RunningProcess> processes);
 
     /// <summary>Ends it without asking. Does nothing when it is gone already.</summary>
