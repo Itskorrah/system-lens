@@ -81,6 +81,6 @@ What each word means:
 | Connection: test from this PC to the router, name lookup and the internet | Partly verified | CI runs the real test on temporary machines, which have a cable only. No adapter, several adapters, a VPN, a proxy, IPv6 only, a sign-in page, failing name lookup, a silent router and slow connections are tested with made-up answers and a small local server. **No real Wi-Fi, VPN, proxy, hotel network or fault has been tried yet.** |
 | Drivers: devices with a problem, version and date | Partly verified | Read on one real PC, read-only, and compared with Windows. Devices without a driver or with a fault are tested with made-up ones only. Drivers are never installed or changed. |
 | System files | Partial | Explains the check, what it takes and changes, and copies Microsoft's commands. SystemLens does not run it. See [ADR 13](adr/0013-no-elevated-helper-for-system-files.md). |
-| Services and scheduled tasks | Planned | See the [roadmap](ROADMAP.md). |
+| Scheduled tasks | Planned | See the [roadmap](ROADMAP.md). |
 
 Supported systems: 64-bit Windows 11, and Windows 10 version 2004 or later. Development and checks so far used Windows 11. Windows 10 and Arm are untested.

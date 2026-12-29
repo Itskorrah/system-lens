@@ -2,7 +2,7 @@
 
 For whoever picks this up next. Update it when you stop.
 
-**Version:** 1.0.0 is [published](https://github.com/Itskorrah/system-lens/releases/tag/v1.0.0) as a normal release, unsigned. Work on 1.1 comes out as alphas.
+**Version:** 1.1.0 is [published](https://github.com/Itskorrah/system-lens/releases/tag/v1.1.0) as a normal release, unsigned. No person had tried its new parts by then.
 
 The owner tried the main changes and their undo by hand with alpha.15, and all worked. [Before 1.0](BEFORE_1.0.md) says what is still untried.
 
@@ -14,7 +14,7 @@ The app, action pipeline, storage tools, findings, explanations, history, demo, 
 
 Do these one at a time and in this order. A feature is finished when it is merged with green checks, this file is up to date, and a small alpha release is out. The [roadmap](ROADMAP.md) says more about each.
 
-1. Version 1.1, in the order of the [roadmap](ROADMAP.md). Part 1, more to measure, part 2, automatic recording, part 3, comparing, part 4, what else happened at a stutter, part 5, search, part 6, a look of your own, part 7, ending tasks and administrator rights, part 8, performance and process details, part 9, services and network use of each app, and part 10, priority, users and app history, are done and out as alpha.10. No person has tried any of them yet. Next comes 1.1.0 itself, only when the owner says so.
+1. Have a person try what is new in 1.1, first of all recording a real game, automatic recording and ending tasks. The [feature matrix](FEATURE_MATRIX.md) says what is only tested by machines.
 2. Fix what testers find.
 3. Signing, once the project is better known and SignPath Foundation accepts it, and then the WinGet catalogue. The [code signing policy](CODE_SIGNING_POLICY.md) says how. They declined on 29 December 2026.
 
