@@ -35,6 +35,9 @@ public interface IProcessTuner
     /// <summary>Null when it is gone or Windows does not say.</summary>
     long? Get(RunningProcess process, TuneKind kind);
 
+    /// <summary>Whether Windows would allow a change. Asking changes nothing.</summary>
+    bool MayChange(RunningProcess process);
+
     /// <exception cref="UnauthorizedAccessException">Windows does not allow it.</exception>
     void Set(RunningProcess process, TuneKind kind, long value);
 }

@@ -50,6 +50,19 @@ public class PeoplePageTests
     });
 
     [Fact]
+    public Task What_only_administrators_may_change_is_said_beforehand() => Ui.WithDemo(async (shell, _) =>
+    {
+        ActivityViewModel page = await Shown(shell, ActivityTab.Processes);
+        page.Selected = page.Rows.Single(r => r.Key == "MsMpEng.exe");
+        page.Tune();
+        TuneViewModel card = shell.Tune!;
+        await card.Loading;
+        Assert.StartsWith("Windows lets only administrators", card.Note, StringComparison.Ordinal);
+        card.IsEfficient = true;
+        Assert.False(card.ReviewCommand.CanExecute(null));
+    });
+
+    [Fact]
     public Task At_least_one_processor_stays() => Ui.WithDemo(async (shell, _) =>
     {
         ActivityViewModel page = await Shown(shell, ActivityTab.Processes);

@@ -19,6 +19,8 @@ public class TuningTests
 
         public long? Get(RunningProcess process, TuneKind kind) => Values.TryGetValue((process.Id, kind), out long value) ? value : kind switch { TuneKind.Priority => (long)ProcessPriority.Normal, TuneKind.Efficiency => 0, _ => 0xFF };
 
+        public bool MayChange(RunningProcess process) => !Refuses.Contains(process.Id);
+
         public void Set(RunningProcess process, TuneKind kind, long value)
         {
             if (Refuses.Contains(process.Id))

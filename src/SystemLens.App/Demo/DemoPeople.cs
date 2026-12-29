@@ -28,6 +28,8 @@ internal sealed class DemoTuner : IProcessTuner
         _ => TuneStepHandler.All(Processors),
     };
 
+    public bool MayChange(RunningProcess process) => process.Name is not "MsMpEng.exe";
+
     public void Set(RunningProcess process, TuneKind kind, long value) => _set[(process.Id, kind)] = value;
 }
 

@@ -20,6 +20,8 @@ public class WindowsTunerTests
             var running = new RunningProcess(process.Id, process.StartTime.ToFileTimeUtc(), "cmd.exe");
             var handler = new TuneStepHandler(new WindowsTasks(), _tuner);
             (TuneKind Kind, long Value)[] changes = [(TuneKind.Priority, (long)ProcessPriority.BelowNormal), (TuneKind.Efficiency, 1), .. _tuner.Processors > 1 ? [(TuneKind.Processors, 1L)] : Array.Empty<(TuneKind, long)>()];
+            Assert.True(_tuner.MayChange(running));
+            Assert.False(_tuner.MayChange(running with { StartedAt = 1 }));
             foreach ((TuneKind kind, long value) in changes)
             {
                 long? before = _tuner.Get(running, kind);

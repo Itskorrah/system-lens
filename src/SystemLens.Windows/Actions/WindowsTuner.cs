@@ -52,6 +52,17 @@ public sealed unsafe partial class WindowsTuner : IProcessTuner
         }
     }
 
+    public bool MayChange(RunningProcess process)
+    {
+        nint handle = Open(process, QueryLimited | SetInformation);
+        if (handle != 0)
+        {
+            _ = CloseHandle(handle);
+        }
+
+        return handle != 0;
+    }
+
     public void Set(RunningProcess process, TuneKind kind, long value)
     {
         nint handle = Open(process, QueryLimited | SetInformation);

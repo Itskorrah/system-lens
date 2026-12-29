@@ -32,6 +32,7 @@ public sealed partial class TuneViewModel : ObservableObject
     private long? _efficiency;
     private long? _threads;
     private bool _isSetting;
+    private bool _mayChange;
 
     public TuneViewModel(AppServices services, ShellViewModel shell, string title, IReadOnlyList<RunningProcess> processes)
     {
@@ -78,7 +79,7 @@ public sealed partial class TuneViewModel : ObservableObject
         }
     }
 
-    private bool CanReview() => Changes().Count > 0;
+    private bool CanReview() => _mayChange && Changes().Count > 0;
 
     [RelayCommand(CanExecute = nameof(CanReview))]
     public async Task ReviewAsync()
@@ -104,7 +105,8 @@ public sealed partial class TuneViewModel : ObservableObject
 
     private async Task LoadAsync()
     {
-        (long?[] priorities, long?[] efficiency, long?[] threads) = await Task.Run(() => (Values(TuneKind.Priority), Values(TuneKind.Efficiency), Values(TuneKind.Processors)));
+        (long?[] priorities, long?[] efficiency, long?[] threads, bool[] allowed) = await Task.Run(() => (Values(TuneKind.Priority), Values(TuneKind.Efficiency), Values(TuneKind.Processors), _services.Tasks.Running(_processes).Select(_services.Tuner.MayChange).ToArray()));
+        _mayChange = allowed.Contains(true);
         (_priority, _efficiency, _threads) = (One(priorities), One(efficiency), One(threads));
         _isSetting = true;
         Priority = Choice(_priority);
@@ -112,7 +114,8 @@ public sealed partial class TuneViewModel : ObservableObject
         Threads = [.. Enumerable.Range(0, _services.Tuner.Processors).Select(i => new ThreadChoice(i, _threads is not { } mask || (mask >> i & 1) != 0, Update))];
         _isSetting = false;
         Note = priorities.Length == 0 ? "It has ended."
-            : priorities.Contains(null) ? _shell.Rights.CanGet ? "Windows tells and changes this only with administrator rights." : "Windows does not tell how it runs."
+            : !_mayChange ? _shell.Rights.CanGet ? "Windows lets only administrators change this app. You can get the rights in Settings." : "Windows does not let anybody change this app."
+            : allowed.Contains(false) ? "Windows does not let you change some of its processes. The others change."
             : priorities.Length > 1 || efficiency.Length > 1 || threads.Length > 1 ? "Its processes differ now. What you choose here counts for all of them." : null;
         Update();
     }
