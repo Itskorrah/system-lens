@@ -12,7 +12,7 @@ The first thing people ask about a stutter is what caused it. SystemLens sees th
 - **Set it against the rest of the session.** Something that also goes on without stutters is worth little. So the page shows both: at how many stutters it was seen, and in what share of the other seconds.
 - **It stands out only beyond chance.** That takes five stutters or more, and a number of hits that would come about by chance less than once in a hundred times. Stutters within five seconds count once, because they come in bursts.
 - **"At the same time", never "because of".** A drive can be read because the game loads a new area, which is also why it stutters. A graphics card can run slower because the stutter left it without work. Nothing that is read can tell these apart.
-- **Unknown stays unknown.** A second without a reading is neither yes nor no. The counts say for how many stutters there was a reading.
+- **Unknown stays unknown.** A second without a reading is neither yes nor no. The counts say for how many stutters there was a reading. With more than 1,000 stutters only the longest are kept, so nothing is set against the rest then.
 - **Few names, and not for long.** The name of another app is kept only if it was busy during a stutter, at most 12 for each session. The page lists them. They go after 30 days with the other details, or when the session is erased. How often such an app was busy otherwise is kept as one number.
 - **Everything but the apps is worked out when the page is shown**, from readings that sessions have had since alpha.1. So those sessions get this part as well, with other apps shown as unknown.
 

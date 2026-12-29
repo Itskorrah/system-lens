@@ -53,6 +53,16 @@ public class StutterReportTests
     }
 
     [Fact]
+    public void Stutters_that_were_not_kept_do_not_pass_for_quiet_seconds()
+    {
+        GameSession session = Session(Ten, s => Ten.Contains(s) ? Reading(read: 150) : Reading());
+        StutterReport report = StutterReport.Of(session with { Stutters = [.. session.Stutters!.Take(6)] })!;
+        Assert.Equal((6, 6, null, false), (Row(report, "Much was read").At, Row(report, "Much was read").Known, Row(report, "Much was read").Rest, Row(report, "Much was read").StandsOut));
+        Assert.StartsWith("This session had 10 stutters, and only the 6 longest are kept.", report.Headline, StringComparison.Ordinal);
+        Assert.All(report.Notes, n => Assert.Contains("read from a drive", n)); // Each one still says what went on.
+    }
+
+    [Fact]
     public void Each_sign_is_seen_in_its_second_only()
     {
         GameSession session = Session(Ten, s => s switch

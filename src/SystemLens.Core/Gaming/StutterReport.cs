@@ -52,7 +52,9 @@ public sealed record StutterReport(string Headline, IReadOnlyList<Meanwhile> Row
         }
 
         HashSet<int> during = [.. stutters.SelectMany(s => s.Seconds())];
-        SessionSecond[] rest = [.. session.Timeline.Where(s => s.Counts && !during.Contains(s.Second))];
+        // Of very many stutters only the longest are kept. The seconds of the others must not pass for quiet ones.
+        bool isCut = session.Frames is { } frames && frames.Stutters > stutters.Count;
+        SessionSecond[] rest = isCut ? [] : [.. session.Timeline.Where(s => s.Counts && !during.Contains(s.Second))];
         SessionSecond[][] at = [.. stutters.Select(s => s.Seconds().Where(i => i < session.Timeline.Count).Select(i => session.Timeline[i]).ToArray())];
         double length = at.Average(s => s.Length);
         (Look Look, Meanwhile Row)[] looks = [.. Looks(session).Select(look =>
@@ -64,7 +66,7 @@ public sealed record StutterReport(string Headline, IReadOnlyList<Meanwhile> Row
             return (look, new Meanwhile(look.Name, seen.Count(s => s == true), seen.Count(s => s is not null), share, standsOut));
         })];
         Meanwhile[] rows = [.. looks.Select(l => l.Row).OrderByDescending(r => r.StandsOut).ThenByDescending(r => r.Known > 0 ? r.At / (double)r.Known : -1)];
-        return new StutterReport(Head(stutters.Count, rows), rows, [.. at.Select(seconds => Note(looks, seconds))], [.. session.Others?.Select(o => o.Name) ?? []]);
+        return new StutterReport(isCut ? $"This session had {Format.Count(session.Frames!.Stutters)} stutters, and only the {Format.Count(stutters.Count)} longest are kept. So there is nothing to set them against." : Head(stutters.Count, rows), rows, [.. at.Select(seconds => Note(looks, seconds))], [.. session.Others?.Select(o => o.Name) ?? []]);
     }
 
     private static IEnumerable<Look> Looks(GameSession session)
