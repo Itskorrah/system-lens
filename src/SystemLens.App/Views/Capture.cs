@@ -339,6 +339,9 @@ internal static class Capture
                 await Shoot(before + "gaming-group-" + kind.ToString().ToLowerInvariant() + after, width, height, scale);
             }
 
+            view.Current = view.Rows.First(r => r.App == "OldQuest");
+            page.ShowMeanwhile();
+            await Shoot(before + "gaming-meanwhile" + after, width, height, scale);
             view.ToggleIntro();
             await Shoot(before + "gaming-intro" + after, width, height, scale);
             view.ToggleIntro();

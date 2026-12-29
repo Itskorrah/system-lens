@@ -13,7 +13,7 @@ Version 1.1 is about games. Each part comes out as an alpha.
 1. More to measure: frames on the screen, the graphics card, and what the PC did meanwhile. Done in alpha.1.
 2. Record games automatically, off as delivered. Done in alpha.2.
 3. Compare with your usual, over time and around a change. Done in alpha.3.
-4. What else happened during a stutter.
+4. What else happened during a stutter. Done in alpha.4.
 5. Search that finds every page and setting, also with small typing mistakes.
 6. A look of your own beside light and dark.
 

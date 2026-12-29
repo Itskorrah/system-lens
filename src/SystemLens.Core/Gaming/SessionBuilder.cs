@@ -53,6 +53,9 @@ public static class SessionBuilder
                 : $"{raw.App} was in front, but SystemLens saw no frames from it. Some apps draw in a way that Windows does not report here.";
         }
 
+        // A reading covers the time since the one before, so it belongs to the second in the middle.
+        var load = raw.Load.GroupBy(l => (int)Math.Max(0, l.At - 0.5)).ToDictionary(g => g.Key, g => g.Last());
+        SessionSecond[] timeline = Seconds(raw, counted, gaps, shown, load);
         return new GameSession
         {
             App = raw.App,
@@ -62,9 +65,10 @@ public static class SessionBuilder
             Frames = summary,
             FramesProblem = problem ?? (summary is null ? "Frames were not recorded." : null),
             LostRecords = raw.LostRecords,
-            Timeline = Seconds(raw, counted, gaps, shown),
+            Timeline = timeline,
             Stutters = stutters,
             Pauses = summary is null ? null : [.. gaps.Where(IsPause).Select(g => new Pause(Math.Round(g.EndsAt - (g.Milliseconds / 1000), 2), Math.Round(g.Milliseconds / 1000, 2)))],
+            Others = OtherApp.Of(load, timeline, stutters),
             Spread = summary is null ? null : FrameSpread.Of(gaps.Where(g => !IsPause(g)).Select(g => g.Milliseconds)),
             Context = raw.Context,
         };
@@ -307,13 +311,10 @@ public static class SessionBuilder
         }
     }
 
-    private static SessionSecond[] Seconds(RawSession raw, Stretch[] counted, List<Gap> gaps, Frame[] frames)
+    private static SessionSecond[] Seconds(RawSession raw, Stretch[] counted, List<Gap> gaps, Frame[] frames, Dictionary<int, LoadReading> load)
     {
         ILookup<int, double> bySecond = gaps.Where(g => !IsPause(g)).ToLookup(g => (int)g.EndsAt, g => g.Milliseconds);
         ILookup<int, Frame> onScreen = frames.Where(f => f.Fate != FrameFate.Unknown).ToLookup(f => (int)f.At);
-
-        // A reading covers the time since the one before, so it belongs to the second in the middle.
-        var load = raw.Load.GroupBy(l => (int)Math.Max(0, l.At - 0.5)).ToDictionary(g => g.Key, g => g.Last());
         return [.. Enumerable.Range(0, (int)Math.Ceiling(raw.Seconds)).Select(second =>
         {
             double[] times = [.. bySecond[second]];

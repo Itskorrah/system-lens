@@ -219,6 +219,7 @@ if (args is ["--frames"])
             Console.WriteLine($"recording: {raw.Seconds:N1} s, {raw.InFront.Sum(s => s.To - s.From):N1} s in front, {raw.Frames?.Count ?? -1} frames, {raw.LostRecords} lost, {busy / 190:N2}% of one thread");
             Console.WriteLine($"  read in {raw.Load.Count} readings: graphics {raw.Load.Count(l => l.GraphicsPercent is not null)}, thread {raw.Load.Count(l => l.BusiestThreadPercent is not null)}, processor {raw.Load.Count(l => l.ProcessorPercent is not null)}, pages {raw.Load.Count(l => l.PagesReadPerSecond is not null)}, graphics memory {raw.Load.Count(l => l.VideoMemoryUsedBytes is not null)}, refresh rate {raw.Load.Count(l => l.RefreshHertz is not null)}");
             Console.WriteLine($"  busiest thread at most {raw.Load.Max(l => l.BusiestThreadPercent):N0}%, average {session.Frames?.AverageRate:N1} frames a second, {LimitReport.Of(session).Limit}");
+            Console.WriteLine($"  other apps: read {raw.Load.Count(l => l.Others is not null)} times, at most {raw.Load.Max(l => l.Others?.Count)} busy at once, {session.Others?.Count.ToString() ?? "no"} names would be kept for {session.Stutters?.Count ?? 0} stutters");
             foreach (System.Reflection.PropertyInfo part in typeof(LoadDetail).GetProperties())
             {
                 double[] values = [.. raw.Load.Select(l => l.Detail is { } d && part.GetValue(d) is { } v ? Convert.ToDouble(v, System.Globalization.CultureInfo.InvariantCulture) : (double?)null).OfType<double>()];
@@ -234,6 +235,22 @@ if (args is ["--frames"])
         }
     }
 
+    // Finding the busy ones among all processes is the only new work while recording.
+    using (var windows = new WindowsTelemetrySource())
+    {
+        windows.Read(includeProcesses: true);
+        Thread.Sleep(1000);
+        IReadOnlyList<SystemLens.Core.Telemetry.ProcessReading> processes = windows.Read(includeProcesses: true).Processes;
+        began = Stopwatch.GetTimestamp();
+        for (int i = 0; i < 10_000; i++)
+        {
+            OtherUse.Busy(processes, "example.exe");
+        }
+
+        double each = Stopwatch.GetElapsedTime(began).TotalMilliseconds / 10_000;
+        Console.WriteLine($"busy apps among {processes.Count} processes: {each * 1000:N0} microseconds, once a second, so {each / 10:N4}% of one thread");
+    }
+
     // What half an hour takes in the history file, with readings that change as much as real ones.
     var random = new Random(1);
     var made = new RawSession
@@ -242,13 +259,14 @@ if (args is ["--frames"])
         StartedAt = DateTimeOffset.UtcNow,
         Seconds = 1800,
         InFront = [new Stretch(0, 1800)],
-        Frames = [.. Enumerable.Range(0, 180_000).Select(i => new Frame((i / 100.0) + (random.NextDouble() / 400), 1, 1, FrameSource.Dxgi, 0))],
-        Load = [.. Enumerable.Range(0, 1800).Select(i => new LoadReading { At = i, GraphicsPercent = 90 + (random.NextDouble() * 10), AppGraphicsPercent = 88 + (random.NextDouble() * 10), ProcessorPercent = 20 + (random.NextDouble() * 20), BusiestThreadPercent = 60 + (random.NextDouble() * 30), MemoryAvailableBytes = (8L << 30) + random.Next(1 << 28), MemoryTotalBytes = 32L << 30, PagesReadPerSecond = random.NextDouble() * 50, VideoMemoryUsedBytes = (6L << 30) + random.Next(1 << 28), RefreshHertz = 144, Detail = Example(random) })],
+        Frames = [.. Enumerable.Range(0, 180_000).Select(i => new Frame((i / 100.0) + (random.NextDouble() / 400) + (i / 600 * 0.05), 1, 1, FrameSource.Dxgi, 0))], // With 300 stutters.
+        Load = [.. Enumerable.Range(0, 1800).Select(i => new LoadReading { At = i, GraphicsPercent = 90 + (random.NextDouble() * 10), AppGraphicsPercent = 88 + (random.NextDouble() * 10), ProcessorPercent = 20 + (random.NextDouble() * 20), BusiestThreadPercent = 60 + (random.NextDouble() * 30), MemoryAvailableBytes = (8L << 30) + random.Next(1 << 28), MemoryTotalBytes = 32L << 30, PagesReadPerSecond = random.NextDouble() * 50, VideoMemoryUsedBytes = (6L << 30) + random.Next(1 << 28), RefreshHertz = 144, Detail = Example(random), Others = [.. Enumerable.Range(0, random.Next(4)).Select(a => new OtherUse($"app {a}.exe", 5 + (random.NextDouble() * 20), 0, random.NextDouble() * 100))] })],
         VideoMemoryTotalBytes = 12L << 30,
     };
     began = Stopwatch.GetTimestamp();
     GameSession half = SessionBuilder.Build(made);
     double built = Stopwatch.GetElapsedTime(began).TotalMilliseconds;
+    Console.WriteLine($"{half.Stutters!.Count} stutters with other apps add {(SessionData.Write(half).Length - SessionData.Write(half with { Others = null }).Length) / 1024.0:N1} KB");
     Console.WriteLine($"half an hour at 100 frames a second: {180_000.0 * System.Runtime.CompilerServices.Unsafe.SizeOf<Frame>() / (1 << 20):N0} MB in memory while recording, worked out in {built:N0} ms, {SessionData.Write(half).Length / 1024.0:N0} KB kept");
     return;
 }

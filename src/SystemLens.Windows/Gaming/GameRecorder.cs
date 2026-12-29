@@ -268,6 +268,7 @@ internal sealed class Recording : IRecording
             VideoMemoryUsedBytes = (long?)(detail.VideoMemoryMegabytes * (1 << 20)), // Of the same card as the total.
             RefreshHertz = WindowNative.RefreshRate(window),
             Detail = detail with { SecondThreadPercent = secondThread },
+            Others = sample.CpuPercent is null ? null : OtherUse.Busy(sample.Processes, _app.Name),
         };
         lock (_gate)
         {

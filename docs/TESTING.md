@@ -28,7 +28,7 @@ Do not set that variable on a PC you care about.
 
 `FrameTraceTests` opens a small Direct3D 11 window far off the screen, hands over frames and counts them through real event tracing. Reading frames changes nothing, so these tests run everywhere. On an account without the right they check that Windows refuses and that the reason is given. That refusal is also tested on accounts that have the right. The graphics are drawn by the processor, because GitHub's machines have no graphics card.
 
-`ScreenWatchTests` plays the events about the way to the screen in the order in which a real PC wrote them, because a window outside the screen is never shown. `SessionMetricsTests` checks each figure against a series with a known answer, and opens a session in the format of version 1.0.
+`ScreenWatchTests` plays the events about the way to the screen in the order in which a real PC wrote them, because a window outside the screen is never shown. `SessionMetricsTests` checks each figure against a series with a known answer, and opens a session in the format of version 1.0. `StutterReportTests` checks what is said about a stutter against series in which the answer is known.
 
 ## Connections
 

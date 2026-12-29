@@ -393,6 +393,25 @@ public class GamingFlowTests
     });
 
     [Fact]
+    public Task Stutters_say_what_else_happened_and_which_names_are_kept() => WithPage((_, services, page) =>
+    {
+        page.Current = page.Rows.First(r => r.App == "OldQuest");
+        SessionGroup group = Group(page, MetricGroup.Stutters);
+        Assert.Equal(("CloudDrive was busy", true), (group.Meanwhile!.Rows[0].Name, group.Meanwhile.Rows[0].StandsOut));
+        group.ShowAllStutters();
+        Assert.Contains(group.Stutters, s => s.Meanwhile?.StartsWith("At the same time CloudDrive was busy", StringComparison.Ordinal) == true);
+        Assert.Contains("CloudDrive.exe", group.KeptNames, StringComparison.Ordinal);
+        Assert.Contains("after 30 days", group.KeptNames, StringComparison.Ordinal);
+        page.ToggleKeep();
+        Assert.Contains("because you keep it in full", group.KeptNames, StringComparison.Ordinal);
+
+        page.Current = page.Rows.Single(r => !r.Session.HasSeconds && !r.Session.IsPlayTimeOnly);
+        Assert.Null(group.Meanwhile);
+        Assert.DoesNotContain(services.History.Sessions(), s => s.Others is not null); // Lists and summaries have no names.
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task Notes_stay_with_a_session() => WithPage((_, services, page) =>
     {
         page.Current = page.Rows.First(r => r.Name == "New driver");

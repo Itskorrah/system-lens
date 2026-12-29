@@ -14,7 +14,7 @@ The app, action pipeline, storage tools, findings, explanations, history, demo, 
 
 Do these one at a time and in this order. A feature is finished when it is merged with green checks, this file is up to date, and a small alpha release is out. The [roadmap](ROADMAP.md) says more about each.
 
-1. Version 1.1, in the order of the [roadmap](ROADMAP.md). Part 1, more to measure, part 2, automatic recording, and part 3, comparing, are done. Part 4, what else happened at a stutter, comes next.
+1. Version 1.1, in the order of the [roadmap](ROADMAP.md). Part 1, more to measure, part 2, automatic recording, part 3, comparing, and part 4, what else happened at a stutter, are done. Part 5, search, comes next.
 2. Fix what testers find.
 3. Signing, once the project is better known and SignPath Foundation accepts it, and then the WinGet catalogue. The [code signing policy](CODE_SIGNING_POLICY.md) says how. They declined on 29 December 2026.
 
@@ -68,6 +68,8 @@ Services and scheduled tasks have no place in this order yet.
 - To try a crash, let a fake throw `OutOfMemoryException`. The executor does not catch it, so everything stops as it would in a real crash.
 - The numbers that decide what limited a game are constants in `LimitReport`, and those for a fair comparison are in `SessionComparison`. Both work on kept sessions, so a change also applies to old ones.
 - `RunComparison` judges groups of sessions, for "your usual", "around a change" and the benchmark. [ADR 17](adr/0017-better-or-worse-only-beyond-chance.md) gives the method. A new metric joins by itself, unless it grows with the length of a session: then add it to the list there.
+- `StutterReport` works out what else happened at a stutter whenever it is shown. Only the names of other apps are stored for it, in `GameSession.Others`. [ADR 18](adr/0018-say-what-happened-at-the-same-time-as-a-stutter.md) says why it never names a cause.
+- The numbers of erased sessions are never given away again (`session.highest`), because a benchmark remembers its runs by number.
 - The storage scanner runs its threads below normal priority. On a machine where every core is busy, a tiny scan can take many seconds. Do not give a test a short time limit for it.
 - `MoveStep` covers both moving and renaming. `MoveStepHandler` moves within a drive, and `DriveCopy` does the copy, compare and remove for another one. Tests on a PC with one drive pass `isOtherDrive` to take that path.
 - `DriveCopy` flushes every file before its original may go. That costs about 3 milliseconds a file and is why many small files are slow.

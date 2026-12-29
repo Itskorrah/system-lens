@@ -8,7 +8,8 @@ namespace SystemLens.App.ViewModels;
 
 public sealed record NamedChart(string Label, ChartData Data);
 
-public sealed record StutterRow(string At, string Length, string Note);
+/// <param name="Meanwhile">What else happened then. Null for pauses.</param>
+public sealed record StutterRow(string At, string Length, string Note, string? Meanwhile = null);
 
 /// <summary>A group of numbers that can be opened. It stays open while another session is chosen.</summary>
 public sealed partial class SessionGroup(MetricGroup kind) : ObservableObject
@@ -60,6 +61,14 @@ public sealed partial class SessionGroup(MetricGroup kind) : ObservableObject
     [ObservableProperty]
     public partial IReadOnlyList<StutterRow> Stutters { get; private set; } = [];
 
+    /// <summary>What else happened at the stutters. Null when there were none, or when they are not kept.</summary>
+    [ObservableProperty]
+    public partial StutterReport? Meanwhile { get; private set; }
+
+    /// <summary>Which names of other apps this session holds, and for how long.</summary>
+    [ObservableProperty]
+    public partial string? KeptNames { get; private set; }
+
     /// <summary>What the button says that shows the rest, or null.</summary>
     [ObservableProperty]
     public partial string? MoreStutters { get; private set; }
@@ -83,18 +92,28 @@ public sealed partial class SessionGroup(MetricGroup kind) : ObservableObject
             MetricGroup.Stutters => ("When they happened during the session", StuttersOver(session)),
             _ => ("", null),
         };
-        _allStutters = Kind == MetricGroup.Stutters ? [.. Rows(session)] : [];
+        Meanwhile = Kind == MetricGroup.Stutters ? StutterReport.Of(session) : null;
+        KeptNames = Meanwhile is null ? null : NamesOf(session);
+        _allStutters = Kind == MetricGroup.Stutters ? [.. Rows(session, Meanwhile)] : [];
         Stutters = [.. _allStutters.Take(FirstStutters)];
         MoreStutters = _allStutters.Count > FirstStutters ? $"Show all {_allStutters.Count}" : null;
     }
 
-    private static IEnumerable<StutterRow> Rows(GameSession session)
+    private static string NamesOf(GameSession session) => session.Others switch
+    {
+        null => "Other apps were not noted in this session. SystemLens does that since version 1.1.0-alpha.4.",
+        { Count: 0 } => "No name of another app is kept with this session, because none was busy during a stutter.",
+        var others => $"Kept on this PC with this session: {string.Join(", ", others.Select(o => o.Name))}. Only apps that were busy during a stutter are noted. The names go when you erase the session, "
+            + (session.IsKept ? "and otherwise stay, because you keep it in full." : $"and with the list of stutters after {Core.History.HistoryStore.SecondsRetention.Days} days."),
+    };
+
+    private static IEnumerable<StutterRow> Rows(GameSession session, StutterReport? report)
     {
         static string Ms(double value) => value.ToString("0", CultureInfo.CurrentCulture) + " ms";
         IEnumerable<(double Length, StutterRow Row)> all =
         [
             .. (session.Pauses ?? []).Select(p => (p.Seconds * 1000, new StutterRow(SessionRow.Clock(p.At), p.Seconds.ToString("0.0", CultureInfo.CurrentCulture) + " seconds", "pause, such as loading"))),
-            .. (session.Stutters ?? []).Select(s => (s.Milliseconds, new StutterRow(SessionRow.Clock(s.At), Ms(s.Milliseconds), "instead of about " + Ms(s.Usual)))),
+            .. (session.Stutters ?? []).Select((s, i) => (s.Milliseconds, new StutterRow(SessionRow.Clock(s.At), Ms(s.Milliseconds), "instead of about " + Ms(s.Usual), report?.Notes[i]))),
         ];
         return all.OrderByDescending(r => r.Length).Select(r => r.Row);
     }

@@ -4,6 +4,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.1.0-alpha.4] - 2026-12-29
+
+### Added
+
+- What else happened at a stutter: other busy apps, much reading from drives, full memory or graphics memory, and a slower processor or graphics card, for each stutter and against the rest of the session. It says "at the same time" and never "because of".
+- The page lists which names of other apps are kept with a session. Only those that were busy during a stutter are, and for 30 days.
+
 ## [1.1.0-alpha.3] - 2026-12-29
 
 ### Added

@@ -55,6 +55,7 @@ Everything SystemLens cannot do, cannot know or has not been tried with. The [fe
 - **NVIDIA and Intel graphics cards have not been tried.** Reading the sensors was checked with one AMD card. On other cards some of them may be missing.
 - There is no temperature of the processor, because Windows gives it only to drivers. The time the graphics card spends on a frame is an estimate. Network traffic is that of the whole PC.
 - It cannot see the scene, the graphics settings or the inner resolution of a game. A comparison is fair only if they were the same. You can write them into the notes of a session.
+- What it shows at a stutter happened in the same second. It is not a proven reason, and what the game does inside itself cannot be seen. An app that ran for less than a second can be missed.
 - "Better" and "worse" mean that a difference is larger than chance usually makes it in your own sessions. It takes three earlier sessions, and with so few only a large difference shows. About one verdict in twenty is still chance.
 - "Around a change" says what came before and after, never why. A change that Windows does not record cannot be listed.
 
