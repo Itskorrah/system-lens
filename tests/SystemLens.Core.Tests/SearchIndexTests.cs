@@ -79,5 +79,9 @@ public class SearchIndexTests
     public void Counts_typing_mistakes(string typed, string word, int mistakes) => Assert.Equal(mistakes, SearchIndex<string>.Distance(typed, word));
 
     [Fact]
+    public void A_mistake_is_forgiven_in_a_name_that_an_earlier_description_contains() =>
+        Assert.Equal(["Calculator"], Found(Index(("Session", "", "calculator was open"), ("Calculator", "", "")), "calclator"));
+
+    [Fact]
     public void A_very_long_query_is_cut_short() => Assert.Empty(Found(Pages, new string('q', 100_000)));
 }

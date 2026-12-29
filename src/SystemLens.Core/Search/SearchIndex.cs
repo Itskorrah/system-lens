@@ -56,7 +56,7 @@ public sealed class SearchIndex<T>
         wanted = wanted.Length == 0 ? [.. typed.Distinct()] : wanted;
         string whole = string.Join(' ', typed);
         string start = string.Join(' ', wanted);
-        var known = wanted.Select(_ => new Dictionary<string, (double Exact, double Loose)>()).ToArray();
+        var known = wanted.Select(_ => new Dictionary<string, (double Exact, double? Loose)>()).ToArray();
         var found = new List<(T Item, double Score, int Hits)>();
         foreach (Entry entry in also is null ? _entries : _entries.Concat(also._entries))
         {
@@ -67,16 +67,18 @@ public sealed class SearchIndex<T>
                 double best = 0;
                 foreach ((string word, double place) in entry.Words)
                 {
-                    if (!known[i].TryGetValue(word, out (double Exact, double Loose) fit))
+                    if (!known[i].TryGetValue(word, out (double Exact, double? Loose) fit))
                     {
-                        known[i][word] = fit = (Fit(wanted[i], word), 0);
-                        if (fit.Exact == 0 && place > InAbout)
-                        {
-                            known[i][word] = fit = (0, Mistyped(wanted[i], word));
-                        }
+                        known[i][word] = fit = (Fit(wanted[i], word), null);
                     }
 
-                    best = Math.Max(best, place * (place > InAbout ? Math.Max(fit.Exact, fit.Loose) : fit.Exact));
+                    // Mistakes are forgiven only in names. The same word may have been in a description before.
+                    if (fit is (0, null) && place > InAbout)
+                    {
+                        known[i][word] = fit = (0, Mistyped(wanted[i], word));
+                    }
+
+                    best = Math.Max(best, place * (place > InAbout ? Math.Max(fit.Exact, fit.Loose ?? 0) : fit.Exact));
                 }
 
                 score += best;
