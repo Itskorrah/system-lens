@@ -23,7 +23,9 @@ public sealed partial class ProcessDetailsViewModel : ObservableObject
     private readonly ProcessFacts? _facts;
     private ProcessDetails? _details;
     private string? _hosted;
+    private ProcessReading? _last;
     private bool _isGone;
+    private bool _isReading;
 
     public ProcessDetailsViewModel(AppServices services, ShellViewModel shell, string title, IReadOnlyList<ProcessReading> processes, ProcessFacts? facts)
     {
@@ -63,21 +65,41 @@ public sealed partial class ProcessDetailsViewModel : ObservableObject
     {
         if (value is not null)
         {
-            (_details, _isGone, _hosted) = (null, false, null);
+            (_details, _isGone, _last, _hosted) = (null, false, null, null);
             Loading = LoadAsync(value);
         }
     }
 
-    private void OnSampled(object? sender, EventArgs e) => Show();
+    /// <summary>What a process has done so far grows, and its priority can change.</summary>
+    private void OnSampled(object? sender, EventArgs e)
+    {
+        Show();
+        if (!_isReading && !_isGone)
+        {
+            _ = LoadAsync(Selected);
+        }
+    }
 
     private async Task LoadAsync(ProcessChoice choice)
     {
         ProcessReading process = choice.Process;
-        (ProcessDetails? details, string hosted) = await Task.Run(() => (_services.Processes.Read(new RunningProcess(process.Id, process.StartedAt?.ToFileTime() ?? 0, process.Name)),
-            string.Join(", ", _services.ServiceControl.Read()?.Where(s => s.ProcessId == process.Id).Select(s => s.DisplayName) ?? [])));
+        _isReading = true;
+        ProcessDetails? details;
+        string hosted;
+        try
+        {
+            (details, hosted) = await Task.Run(() => (_services.Processes.Read(new RunningProcess(process.Id, process.StartedAt?.ToFileTime() ?? 0, process.Name)),
+                string.Join(", ", _services.ServiceControl.Read()?.Where(s => s.ProcessId == process.Id).Select(s => s.DisplayName) ?? [])));
+        }
+        finally
+        {
+            _isReading = false;
+        }
+
         if (choice == Selected)
         {
-            (_details, _isGone, _hosted) = (details, details is null, hosted);
+            (_details, _isGone) = (details ?? _details, details is null);
+            _hosted = _isGone ? _hosted : hosted;
             Show();
         }
     }
@@ -87,7 +109,7 @@ public sealed partial class ProcessDetailsViewModel : ObservableObject
         ProcessReading process = Selected.Process;
         IReadOnlyList<ProcessReading> all = _services.Monitor.Processes;
         ProcessReading? now = all.FirstOrDefault(p => p.Id == process.Id && p.StartedAt == process.StartedAt);
-        ProcessReading last = now ?? process;
+        ProcessReading last = _last = now ?? _last ?? process;
 
         // Numbers are given out again, so only one that was there before can have started it.
         string? parent = all.FirstOrDefault(p => p.Id == process.ParentId && p.Id != 0 && p.StartedAt <= process.StartedAt)?.Name;

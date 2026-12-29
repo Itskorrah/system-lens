@@ -151,6 +151,8 @@ public sealed class WindowsPerformanceSource : IPerformanceSource
         Dictionary<string, double> dedicated = _counters.ByName(_dedicated);
         Dictionary<string, double> shared = _counters.ByName(_shared);
         static long? Of(Dictionary<string, double> values, string card) => values.Where(v => v.Key.StartsWith(card, StringComparison.OrdinalIgnoreCase)).Select(v => (long?)v.Value).FirstOrDefault();
+        // A card that no program uses has no counters of its own. When no card has any, Windows does not say how busy they are.
+        IReadOnlyDictionary<string, double> none = engines.Count == 0 ? new Dictionary<string, double>() : new Dictionary<string, double> { ["3D"] = 0 };
         var cards = new List<CardLoad>();
         foreach (string id in dedicated.Keys.Select(n => n.Split("_phys_")[0]).Distinct(StringComparer.OrdinalIgnoreCase))
         {
@@ -165,7 +167,7 @@ public sealed class WindowsPerformanceSource : IPerformanceSource
             }
 
             LoadDetail more = sensors.Read(new LoadDetail());
-            cards.Add(new CardLoad(id, sensors.Name ?? "Graphics card", engines.GetValueOrDefault(id) ?? new Dictionary<string, double>(), Of(dedicated, id), Of(shared, id))
+            cards.Add(new CardLoad(id, sensors.Name ?? "Graphics card", engines.GetValueOrDefault(id) ?? none, Of(dedicated, id), Of(shared, id))
             {
                 Megahertz = more.GraphicsMegahertz,
                 MemoryMegahertz = more.GraphicsMemoryMegahertz,

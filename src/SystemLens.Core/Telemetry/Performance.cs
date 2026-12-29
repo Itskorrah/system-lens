@@ -38,7 +38,7 @@ public sealed record AdapterLoad(string Id, string Name, string Device, AdapterK
     public IReadOnlyList<string> Addresses { get; init; } = [];
 }
 
-/// <param name="Engines">The busiest engine of each kind, such as "3D" or "VideoDecode". They work side by side.</param>
+/// <param name="Engines">The busiest engine of each kind, such as "3D" or "VideoDecode". They work side by side. Empty when Windows does not say.</param>
 public sealed record CardLoad(string Id, string Name, IReadOnlyDictionary<string, double> Engines, long? DedicatedBytes, long? SharedBytes)
 {
     public double? Megahertz { get; init; }
@@ -47,8 +47,8 @@ public sealed record CardLoad(string Id, string Name, IReadOnlyDictionary<string
     public double? Watts { get; init; }
     public double? FanRpm { get; init; }
 
-    /// <summary>As Task Manager counts it: the busiest engine speaks for the card.</summary>
-    public double BusyPercent => Engines.Count == 0 ? 0 : Math.Min(100, Engines.Values.Max());
+    /// <summary>As Task Manager counts it: the busiest engine speaks for the card. Null when Windows does not say.</summary>
+    public double? BusyPercent => Engines.Count == 0 ? null : Math.Min(100, Engines.Values.Max());
 
     /// <summary>Adds up what all processes do on each engine, and keeps the busiest engine of each kind.</summary>
     /// <param name="counters">By names such as "pid_1234_luid_0x0_0xD1F5_phys_0_eng_3_engtype_3D".</param>

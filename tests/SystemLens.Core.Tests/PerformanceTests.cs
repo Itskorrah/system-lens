@@ -33,6 +33,7 @@ public class PerformanceTests
         Assert.Equal(60, cards["luid_0x0_0xA"]["VideoDecode"]);
         Assert.Equal(100, cards["luid_0x0_0xB"]["3D"]);
         Assert.Equal(60, new CardLoad("a", "Card", cards["luid_0x0_0xA"], null, null).BusyPercent);
+        Assert.Null(new CardLoad("a", "Card", new Dictionary<string, double>(), null, null).BusyPercent); // Not known, which is not zero.
     }
 
     [Fact]
