@@ -43,6 +43,9 @@ public abstract record PlanStep
 
     [JsonIgnore]
     public virtual string RestoredText => "Put back as it was.";
+
+    /// <summary>True when a later step of the same plan takes this one back. Until that has worked, this one can still be undone.</summary>
+    public virtual bool IsTakenBackBy(PlanStep later) => false;
 }
 
 /// <param name="Token">Compared for equality to detect change.</param>

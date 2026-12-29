@@ -15,6 +15,7 @@ public class ServiceTests
         public List<string> Done { get; } = [];
         public bool MayChange { get; set; } = true;
         public bool Ignores { get; set; }
+        public string? DoesNotStart { get; set; }
 
         public IReadOnlyList<ServiceEntry> Read() => All;
         public ServiceEntry? Read(string name) => All.Find(s => s.Name == name);
@@ -24,7 +25,7 @@ public class ServiceTests
         private void Set(string name, bool runs)
         {
             Done.Add((runs ? "start " : "stop ") + name);
-            if (!Ignores)
+            if (!Ignores && !(runs && name == DoesNotStart))
             {
                 All[All.FindIndex(s => s.Name == name)] = Read(name)! with { State = runs ? ServiceState.Running : ServiceState.Stopped, AcceptsStop = runs };
             }
@@ -85,6 +86,34 @@ public class ServiceTests
             run = await executor.RestoreAsync(run, null, TestContext.Current.CancellationToken);
             Assert.All(run.Steps, s => Assert.Equal(StepStatus.Restored, s.Result.Status));
             Assert.Equal(["start Base", "start Top"], control.Done[2..]);
+        }
+    }
+
+    [Fact]
+    public async Task A_restart_that_does_not_finish_can_be_undone()
+    {
+        var control = new Control(One("Base"), One("Top", true, "Base")) { DoesNotStart = "Top" };
+        (PlanFactory plans, ActionExecutor executor) = With(control);
+        using (executor)
+        {
+            ActionRun run = await Run(executor, plans.RestartService(control.All[0], control.All).Plan);
+            Assert.Equal(["Top"], run.Steps.Where(s => s.Result.CanRestore).Select(s => ((ServiceStep)s.Step).Name));
+            Assert.Equal(ServiceState.Stopped, control.Read("Top")!.State);
+            control.DoesNotStart = null;
+            await executor.RestoreAsync(run, null, TestContext.Current.CancellationToken);
+            Assert.All(control.All, s => Assert.Equal(ServiceState.Running, s.State));
+        }
+    }
+
+    [Fact]
+    public void A_restart_is_refused_when_something_would_stay_off()
+    {
+        var control = new Control(One("Base"), One("Top", true, "Base") with { Start = ServiceStart.Disabled });
+        (PlanFactory plans, ActionExecutor executor) = With(control);
+        using (executor)
+        {
+            Assert.Equal("Top service needs it and is switched off, so Windows would not start it again.", Assert.Single(plans.RestartService(control.All[0], control.All).LeftOut).Reason);
+            Assert.StartsWith("It is switched off", Assert.Single(plans.RestartService(control.All[1], control.All).LeftOut).Reason, StringComparison.Ordinal);
         }
     }
 

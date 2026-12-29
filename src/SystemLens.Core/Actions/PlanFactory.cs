@@ -383,7 +383,7 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
     public ProposedPlan RestartService(Services.ServiceEntry service, IReadOnlyList<Services.ServiceEntry> all)
     {
         Services.ServiceEntry[] order = [.. Services.ServiceRules.RunningOn(service, all), service];
-        return Service(service, "Restart", Services.ServiceRules.WhyNotStop(service, all) ?? (service.Start == Services.ServiceStart.Disabled ? "It is switched off, so Windows would not start it again." : null),
+        return Service(service, "Restart", Services.ServiceRules.WhyNotStop(service, all) ?? order.Where(s => s.Start == Services.ServiceStart.Disabled).Select(s => (s == service ? "It" : s.DisplayName + " needs it and") + " is switched off, so Windows would not start it again.").FirstOrDefault(),
             [.. order.Select(s => Change(s, run: false) with { IsPartOfRestart = true }), .. order.Reverse().Select(s => Change(s, run: true) with { IsPartOfRestart = true, Before = Services.ServiceStepHandler.Stopped })],
             [.. With(service, all), "What it does is missing for a moment."], "Nothing has to be put back.");
     }
