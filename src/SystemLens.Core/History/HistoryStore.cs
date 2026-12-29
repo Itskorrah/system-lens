@@ -198,6 +198,12 @@ public sealed class HistoryStore : IActionJournal, IDisposable
 
     public void ClearSeen() => Execute("DELETE FROM seen; DELETE FROM noticed;");
 
+    /// <summary>
+    /// The highest number that a session ever had. SQLite would give the numbers of erased sessions away again, and what remembers
+    /// a session by its number, such as a benchmark, would then mean another one.
+    /// </summary>
+    private const string HighestSession = "MAX(COALESCE((SELECT MAX(id) FROM session), 0), COALESCE((SELECT CAST(value AS INTEGER) FROM setting WHERE name = 'session.highest'), 0))";
+
     /// <summary>Saves a recorded session together with its summary. Returns it with its new id.</summary>
     public GameSession AddSession(GameSession session)
     {
@@ -205,7 +211,7 @@ public sealed class HistoryStore : IActionJournal, IDisposable
         byte[] summary = SessionData.Write(session.Reduced());
         lock (_gate)
         {
-            Execute("INSERT INTO session(at, app, name, data, summary) VALUES($a, $b, $c, $d, $e)", session.StartedAt.ToUnixTimeMilliseconds(), session.App, session.Name, data, summary);
+            Execute($"INSERT INTO session(id, at, app, name, data, summary) VALUES({HighestSession} + 1, $a, $b, $c, $d, $e)", session.StartedAt.ToUnixTimeMilliseconds(), session.App, session.Name, data, summary);
             return session with { Id = Query("SELECT last_insert_rowid()", r => r.GetInt64(0))[0], HasSeconds = session.Timeline.Count > 0 };
         }
     }
@@ -284,9 +290,15 @@ public sealed class HistoryStore : IActionJournal, IDisposable
         }
     }
 
-    public void RemoveSession(long id) => Execute("DELETE FROM session WHERE id = $a", id);
+    public void RemoveSession(long id) => EraseSessions("DELETE FROM session WHERE id = $a", id);
 
-    public void ClearSessions() => Execute("DELETE FROM session");
+    public void ClearSessions() => EraseSessions("DELETE FROM session");
+
+    private void EraseSessions(string sql, params object?[] values) => Batch(() =>
+    {
+        Execute($"INSERT OR REPLACE INTO setting(name, value) SELECT 'session.highest', {HighestSession}");
+        Execute(sql, values);
+    });
 
     public void ClearMeasurements() => Execute("DELETE FROM minute; DELETE FROM volume; DELETE FROM folder;");
 

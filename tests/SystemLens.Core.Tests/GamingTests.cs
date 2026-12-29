@@ -428,6 +428,7 @@ public class GamingTests
             Assert.Equal(150, store.Sessions().Count);
             store.ClearSessions();
             Assert.Empty(store.Sessions());
+            Assert.Equal(saved.Id + 151, store.AddSession(small).Id); // The number of an erased session never means another one.
         }
         finally
         {

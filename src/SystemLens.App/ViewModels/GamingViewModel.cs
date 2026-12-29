@@ -86,7 +86,7 @@ public sealed partial class GamingViewModel : PageViewModel
     private readonly ShellViewModel _shell;
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(0.5) };
     private IRecording? _recording;
-    private Task? _saving;
+    private Task<(long? Id, string? Problem)>? _saving;
     private bool _loaded;
     private int _target;
     private long _newest;
@@ -364,6 +364,7 @@ public sealed partial class GamingViewModel : PageViewModel
     /// <summary>For Settings, after everything was erased.</summary>
     public void Reload()
     {
+        Trend.Erased(_ => true);
         _loaded = false;
         if (IsShown)
         {
@@ -374,10 +375,14 @@ public sealed partial class GamingViewModel : PageViewModel
     /// <summary>Closing SystemLens keeps what was recorded so far.</summary>
     public void FinishBeforeExit()
     {
-        if (_saving is { IsCompleted: false } saving)
+        if (_saving is { } saving)
         {
             // Saving does not need this thread, so waiting here cannot block it. What went wrong is reported where it was started.
             ((IAsyncResult)saving).AsyncWaitHandle.WaitOne();
+            if (saving.IsCompletedSuccessfully)
+            {
+                CountRunBeforeExit(saving.Result.Id);
+            }
         }
         else if (_recording is { } recording && !IsWorking)
         {
@@ -387,13 +392,34 @@ public sealed partial class GamingViewModel : PageViewModel
             {
                 try
                 {
-                    Save(recording);
+                    CountRunBeforeExit(Save(recording).Id);
                 }
                 catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or InvalidOperationException)
                 {
                     // Nobody is left to tell, and closing must not fail over it.
                 }
             }
+        }
+    }
+
+    private void CountRunBeforeExit(long? saved)
+    {
+        try
+        {
+            CountRun(saved);
+        }
+        catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or InvalidOperationException)
+        {
+            // The session itself is saved, and closing must not fail over the rest.
+        }
+    }
+
+    /// <summary>A benchmark may wait for the session that was just saved.</summary>
+    private void CountRun(long? saved)
+    {
+        if (saved is { } id && _services.History.Session(id) is { } session && Trend.Offer(session) is { } name)
+        {
+            _services.History.RenameSession(id, name);
         }
     }
 
@@ -479,6 +505,7 @@ public sealed partial class GamingViewModel : PageViewModel
         if (IsConfirmingErase && Current is { } row)
         {
             _services.History.RemoveSession(row.Id);
+            Outcome = Trend.Erased(id => id == row.Id) ? "The benchmark ended, because this was one of its runs from before the change." : null;
             await LoadAsync(null);
         }
     }
@@ -796,13 +823,10 @@ public sealed partial class GamingViewModel : PageViewModel
             LetGo();
         }
 
+        _saving = null;
         if (saved is { } id)
         {
-            if (_services.History.Session(id) is { } session && Trend.Offer(session) is { } name)
-            {
-                _services.History.RenameSession(id, name);
-            }
-
+            CountRun(id);
             Tab = Tab == GamingTab.Compare && Trend.IsRunning ? GamingTab.Compare : GamingTab.Sessions;
             await LoadAsync(saved);
         }
@@ -948,8 +972,11 @@ public sealed partial class GamingViewModel : PageViewModel
         }
     }
 
-    /// <summary>The list holds only summaries. The seconds are read for the session that is looked at.</summary>
-    private GameSession Full(SessionRow row) => row.Session.HasSeconds && _services.History.Session(row.Id) is { } whole ? whole : row.Session;
+    /// <summary>
+    /// The list holds only summaries. The seconds are read for the session that is looked at.
+    /// Only the list knows the name of the game for a session from before 1.1.
+    /// </summary>
+    private GameSession Full(SessionRow row) => row.Session.HasSeconds && _services.History.Session(row.Id) is { } whole ? whole with { Game = row.Session.Game } : row.Session;
 
     private static double? Value(GameSession session, string metric) => SessionMetrics.All.First(m => m.Key == metric).Value(session);
 

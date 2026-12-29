@@ -315,6 +315,84 @@ public class GamingFlowTests
     });
 
     [Fact]
+    public Task Erased_sessions_are_no_runs_of_a_benchmark_any_more() => WithPage(async (shell, services, page) =>
+    {
+        TrendViewModel trend = page.Trend;
+        GameSession[] runs = [.. trend.Of("Star Courier").Where(s => s.CountedSeconds is > 240 and < 450 && s.Name.Length == 0).OrderBy(s => s.StartedAt).Take(3)];
+        void ThreeRuns()
+        {
+            trend.What = "shadows on low";
+            trend.BeginRuns();
+            Assert.All(runs, r => Assert.NotNull(trend.Offer(r)));
+        }
+
+        async Task Erase(GameSession run)
+        {
+            page.Current = page.Rows.Single(r => r.Id == run.Id);
+            page.AskErase();
+            await page.EraseAsync();
+        }
+
+        ThreeRuns();
+        await Erase(runs[2]);
+        Assert.Equal((BenchmarkStep.Before, "Run 3 of 3 before the change"), (trend.RunStep, trend.RunTitle));
+        Assert.Null(page.Outcome);
+
+        runs[2] = services.History.AddSession(runs[2]);
+        await page.CompareSessions(runs[0].Id, runs[2].Id);
+        trend.EndRuns();
+        ThreeRuns();
+        trend.ChangeMade();
+        await Erase(runs[2]);
+        Assert.False(trend.IsRunning);
+        Assert.StartsWith("The benchmark ended", page.Outcome, StringComparison.Ordinal);
+
+        runs[2] = services.History.AddSession(runs[2]);
+        await page.CompareSessions(runs[0].Id, runs[2].Id);
+        ThreeRuns();
+        shell.Settings.AskEraseSessions();
+        shell.Settings.EraseSessions();
+        Assert.Equal((BenchmarkStep.Before, false), (trend.RunStep, trend.CanTakeBack));
+    });
+
+    [Fact]
+    public Task A_session_from_before_1_1_is_set_against_the_usual_of_its_game() => WithPage(async (_, services, page) =>
+    {
+        // Version 1.0 kept only the name of the program.
+        GameSession old = services.History.AddSession(services.History.Session(page.Rows.First(r => r.Name == "New driver").Id)! with { Game = null, Name = "From 1.0", StartedAt = DateTimeOffset.UtcNow });
+        await page.CompareSessions(page.Rows[0].Id, old.Id);
+        page.Current = page.Rows.Single(r => r.Id == old.Id);
+        Assert.Equal(("Star Courier", true), (page.Current.Game, page.Current.Session.HasSeconds));
+        Assert.StartsWith("This session ran", page.UsualHeadline, StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public Task A_run_that_is_saved_while_closing_counts_once() => WithPage(async (_, services, page) =>
+    {
+        page.Trend.What = "shadows on low";
+        page.Trend.BeginRuns();
+        async Task Record()
+        {
+            await page.StartRunAsync();
+            Assert.True(page.IsRecording);
+            await Task.Delay(1300);
+        }
+
+        Benchmark Kept() => Benchmark.Read(services.History.GetSetting(Benchmark.Setting))!;
+        await Record();
+        Task stop = page.StopAsync();
+        page.FinishBeforeExit(); // It is being saved.
+        Assert.Equal(services.History.NewestSession(), Assert.Single(Kept().Before));
+        await stop;
+        Assert.Single(Kept().Before);
+
+        await Record();
+        page.FinishBeforeExit(); // It is still recording.
+        Assert.Equal((2, services.History.NewestSession()), (Kept().Before.Count, Kept().Before[^1]));
+        Assert.Equal("shadows on low: before", services.History.Sessions()[0].Name);
+    });
+
+    [Fact]
     public Task Notes_stay_with_a_session() => WithPage((_, services, page) =>
     {
         page.Current = page.Rows.First(r => r.Name == "New driver");

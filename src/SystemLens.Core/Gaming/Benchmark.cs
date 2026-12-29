@@ -48,6 +48,15 @@ public sealed record Benchmark(string App, string? Game, string What, IReadOnlyL
     public Benchmark WithoutLast() => After.Count > 0 ? this with { After = [.. After.SkipLast(1)] }
         : IsChanged ? this with { IsChanged = false } : this with { Before = [.. Before.SkipLast(1)] };
 
+    public bool Has(long session) => Before.Contains(session) || After.Contains(session);
+
+    /// <summary>
+    /// What is left when sessions are erased. Their runs can be repeated, except those from before a change that was made already.
+    /// Null when that ends it.
+    /// </summary>
+    public Benchmark? Without(Func<long, bool> isErased) => IsChanged && Before.Any(isErased) ? null
+        : this with { Before = [.. Before.Where(id => !isErased(id))], After = [.. After.Where(id => !isErased(id))] };
+
     public string Write() => JsonSerializer.Serialize(this);
 
     public static Benchmark? Read(string? text)

@@ -266,7 +266,7 @@ public sealed partial class TrendViewModel : ObservableObject
     /// <summary>A recording was saved. When a benchmark waits for it, it becomes one of the runs.</summary>
     public string? Offer(GameSession session)
     {
-        if (_benchmark is not { Step: BenchmarkStep.Before or BenchmarkStep.After } running)
+        if (_benchmark is not { Step: BenchmarkStep.Before or BenchmarkStep.After } running || running.Has(session.Id))
         {
             return null;
         }
@@ -286,6 +286,18 @@ public sealed partial class TrendViewModel : ObservableObject
         name = name.Length <= GamingViewModel.LongestName ? name : name[^GamingViewModel.LongestName..];
         Keep(running.Add(session.Id));
         return name;
+    }
+
+    /// <summary>Sessions were erased, so they are no runs any more. True when that ended the benchmark.</summary>
+    public bool Erased(Func<long, bool> isErased)
+    {
+        if (_benchmark is not { } running || !running.Before.Concat(running.After).Any(isErased))
+        {
+            return false;
+        }
+
+        Keep(running.Without(isErased));
+        return _benchmark is null;
     }
 
     private void Keep(Benchmark? benchmark)
