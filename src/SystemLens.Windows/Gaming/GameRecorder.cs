@@ -31,6 +31,9 @@ internal sealed class Recording : IRecording
 {
     private const int LooksPerReading = 4;
     private const double LongestGap = 10;
+
+    /// <summary>A rate over less time than this says too little, and over almost none it would be a made-up zero.</summary>
+    private const double ShortestReading = 0.5;
     private static readonly TimeSpan LookEvery = TimeSpan.FromMilliseconds(1000.0 / LooksPerReading);
     private readonly RunningApp _app;
     private readonly MachineProfile? _machine;
@@ -179,8 +182,9 @@ internal sealed class Recording : IRecording
     {
         double? since = null;
         double last = 0;
+        (long Second, double At) reading = (-1, -1);
         nint window = 0;
-        for (int look = 0; ; look++)
+        for (long look = 0; ; look++)
         {
             double now = Now;
             nint front = _foreground();
@@ -211,12 +215,17 @@ internal sealed class Recording : IRecording
             }
 
             last = now;
-            if (look % LooksPerReading == 0 && !ReadLoad(now, window))
+            if (look / LooksPerReading > reading.Second && now - reading.At >= ShortestReading)
             {
-                return;
+                reading = (look / LooksPerReading, now);
+                if (!ReadLoad(now, window))
+                {
+                    return;
+                }
             }
 
-            // Keeps to the clock, so that slow readings do not add up.
+            // Keeps to the clock, so that slow readings do not add up. What was missed, such as while the PC slept, is not made up for.
+            look = Math.Max(look, (long)(Now / LookEvery.TotalSeconds) - 1);
             double wait = ((look + 1) * LookEvery.TotalSeconds) - Now;
             if (_stop.Wait(TimeSpan.FromSeconds(Math.Max(0, wait))))
             {
