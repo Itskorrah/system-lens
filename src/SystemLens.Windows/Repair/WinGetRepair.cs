@@ -35,7 +35,7 @@ public sealed class WinGetRepair(IStorePackages packages, Action ask, TimeSpan? 
 
     public StepOutcome Run(string? saved, IProgress<string> activity, CancellationToken cancellation)
     {
-        packages.PutBack(Family, activity);
+        packages.PutBack(Family, activity, closeFirst: true); // It runs unseen as soon as somebody asked WinGet something. The review says that it is closed.
         activity.Report("Asking WinGet");
         for (long start = Environment.TickCount64; ; Thread.Sleep(500)) // It needs a moment after it was set up.
         {

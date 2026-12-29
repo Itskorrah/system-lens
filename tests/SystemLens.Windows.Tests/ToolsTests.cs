@@ -191,7 +191,7 @@ public class ToolsTests
         public StorePackage? Find(string familyName) => null;
         public StoreVersion? Installed(string familyName) => null;
         public void Remove(string fullName, IProgress<string> activity) => throw new InvalidOperationException();
-        public void PutBack(string familyName, IProgress<string> activity) => activity.Report("Setting up");
+        public void PutBack(string familyName, IProgress<string> activity, bool closeFirst = false) => activity.Report("Setting up");
     }
 
     [Theory]
@@ -305,6 +305,19 @@ public class ToolsTests
 
         IStepHandler[] handlers = [new RepairStepHandler([new WinGetRepair(packages, WinGetSource.Ask)])];
         using var executor = new ActionExecutor(handlers, new NoJournal());
-        await Run(executor, new PlanFactory(handlers).Repair(RepairKind.WinGet));
+        ProposedPlan plan = new PlanFactory(handlers).Repair(RepairKind.WinGet);
+        Exception? before = Record.Exception(WinGetSource.Ask); // It also starts WinGet, so that the repair finds it in use.
+        TestContext.Current.TestOutputHelper!.WriteLine($"App Installer {packages.Installed("Microsoft.DesktopAppInstaller_8wekyb3d8bbwe")}, before: {before?.ToString() ?? "answers"}");
+        if (before is null)
+        {
+            await Run(executor, plan);
+            return;
+        }
+
+        // The same version is set up again, so one that never worked may stay silent. Then the repair must say so.
+        ActionRun run = await executor.RunAsync(plan.Plan.Approve(plan.Plan.Fingerprint), null, TestContext.Current.CancellationToken);
+        StepResult result = run.Steps[0].Result;
+        TestContext.Current.TestOutputHelper.WriteLine(result.Status + ": " + result.Message);
+        Assert.True(Record.Exception(WinGetSource.Ask) is null ? result.Status == StepStatus.Succeeded : result.Status == StepStatus.Failed && result.Message.Contains("still does not answer", StringComparison.Ordinal), result.Message);
     }
 }

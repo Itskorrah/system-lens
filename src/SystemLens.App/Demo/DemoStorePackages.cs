@@ -62,7 +62,7 @@ internal sealed class DemoStorePackages : IStorePackages
         _here.Remove(_all.Values.Single(p => p.FullName == fullName).FamilyName);
     }
 
-    public void PutBack(string familyName, IProgress<string> activity)
+    public void PutBack(string familyName, IProgress<string> activity, bool closeFirst = false)
     {
         activity.Report("Setting up");
         Thread.Sleep(250);
