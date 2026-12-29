@@ -19,17 +19,20 @@ public class WindowsTunerTests
         {
             var running = new RunningProcess(process.Id, process.StartTime.ToFileTimeUtc(), "cmd.exe");
             var handler = new TuneStepHandler(new WindowsTasks(), _tuner);
-            (TuneKind Kind, long Value)[] changes = [(TuneKind.Priority, (long)ProcessPriority.BelowNormal), (TuneKind.Efficiency, 1), .. _tuner.Processors > 1 ? [(TuneKind.Processors, 1L)] : Array.Empty<(TuneKind, long)>()];
+            ProcessPriorityClass started = process.PriorityClass; // Not always normal: a process takes over a low one from what started it.
+            (TuneKind Kind, long Value, long Other)[] changes = [(TuneKind.Priority, (long)ProcessPriority.BelowNormal, (long)ProcessPriority.Idle), (TuneKind.Efficiency, 1, 0), .. _tuner.Processors > 1 ? [(TuneKind.Processors, 1L, 2L)] : Array.Empty<(TuneKind, long, long)>()];
             Assert.True(_tuner.MayChange(running));
             Assert.False(_tuner.MayChange(running with { StartedAt = 1 }));
-            foreach ((TuneKind kind, long value) in changes)
+            foreach ((TuneKind kind, long first, long other) in changes)
             {
                 long? before = _tuner.Get(running, kind);
                 Assert.NotNull(before);
-                Assert.NotEqual(value, before);
+                long value = before == first ? other : first;
                 var step = new TuneStep("Test", [running], kind, value) { Before = handler.Observe(new TuneStep("Test", [running], kind, value) { Before = new StepState("", "") }) };
                 string data = handler.Execute(step, new Progress<string>(), CancellationToken.None).RestoreData!;
                 Assert.Equal(value, _tuner.Get(running, kind));
+                process.Refresh();
+                Assert.Equal(kind != TuneKind.Priority, started == process.PriorityClass);
                 handler.Restore(step, data, new Progress<string>(), CancellationToken.None);
                 Assert.Equal(before, _tuner.Get(running, kind));
             }
@@ -43,11 +46,12 @@ public class WindowsTunerTests
             Assert.Equal(2, _tuner.Get(running, TuneKind.Efficiency));
 
             process.Refresh();
-            Assert.Equal(ProcessPriorityClass.Normal, process.PriorityClass);
-            RunningProcess other = running with { StartedAt = 1 };
-            Assert.Null(_tuner.Get(other, TuneKind.Priority));
-            _tuner.Set(other, TuneKind.Priority, (long)ProcessPriority.Idle); // The number belongs to another process now.
-            Assert.Equal((long)ProcessPriority.Normal, _tuner.Get(running, TuneKind.Priority));
+            Assert.Equal(started, process.PriorityClass);
+            RunningProcess gone = running with { StartedAt = 1 };
+            Assert.Null(_tuner.Get(gone, TuneKind.Priority));
+            _tuner.Set(gone, TuneKind.Priority, (long)ProcessPriority.High); // The number belongs to another process now.
+            process.Refresh();
+            Assert.Equal(started, process.PriorityClass);
         }
         finally
         {
