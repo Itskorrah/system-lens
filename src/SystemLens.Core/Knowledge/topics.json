@@ -367,7 +367,17 @@
       "options": ["For one recording: close SystemLens, right-click it and choose \"Run as administrator\". Everything you do in SystemLens then has these rights, so close it afterwards.", "For good: an administrator can add your account to the group Performance Log Users. Sign out and in again afterwards. Every program you run could then record what other programs do, so do this only if you want that.", "Use the frame rate display of the game or its launcher, if it has one."],
       "technical": "SystemLens starts a real-time event tracing session with the providers Microsoft-Windows-DXGI, Microsoft-Windows-D3D9, Microsoft-Windows-DxgKrnl and Microsoft-Windows-Win32k, limited to the events about frames and the display. The group has the security identifier S-1-5-32-559, and its name differs between languages. The session ends with the recording.",
       "sources": [{ "title": "EnableTraceEx2 function", "url": "https://learn.microsoft.com/windows/win32/api/evntrace/nf-evntrace-enabletraceex2" }, { "title": "Performance Log Users", "url": "https://learn.microsoft.com/windows-server/identity/ad-ds/manage/understand-security-groups" }],
-      "related": ["frame-rate"]
+      "related": ["frame-rate", "auto-recording"]
+    },
+    {
+      "id": "auto-recording",
+      "title": "Recording games automatically",
+      "summary": "SystemLens starts with Windows, without a window, and saves a session of each game that you play. It is off until you switch it on.",
+      "normal": "While it waits, it looks every five seconds at which program is in front, and does nothing else. It knows games from Steam, Epic Games, GOG, Ubisoft, Xbox and Riot Games by the folders where they are installed. If another program fills the screen and uses the graphics card, it asks you once whether that is a game. Play time counts while the game is in front.",
+      "options": ["Choose for each game on the tab Games whether everything, only the play time or nothing is recorded.", "Pause or quit it with the icon beside the clock. It starts again at your next sign-in.", "Switch it off on the Gaming page or in Settings. That removes the startup entry."],
+      "technical": "The switch writes the value SystemLens under HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run with the program file and the argument --background. The background part reads the same database as the window. It ends by itself when the entry is gone or leads to another folder.",
+      "sources": [{ "title": "Run and RunOnce registry keys", "url": "https://learn.microsoft.com/windows/win32/setupapi/run-and-runonce-registry-keys" }],
+      "related": ["frame-recording", "startup-apps"]
     },
     {
       "id": "refresh-rate",

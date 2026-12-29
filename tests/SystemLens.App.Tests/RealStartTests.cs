@@ -121,7 +121,7 @@ public sealed partial class RealStartTests : IDisposable
     }
 
     [DisposableMachineFact]
-    public void A_second_copy_with_fewer_rights_says_that_one_is_open()
+    public void A_second_copy_with_fewer_rights_shows_the_one_that_is_open()
     {
         using (WindowsIdentity me = WindowsIdentity.GetCurrent())
         {
@@ -130,10 +130,12 @@ public sealed partial class RealStartTests : IDisposable
 
         Process first = Start();
         Named(first, "Overview");
+        var window = (WindowPattern)Element(first, e => e.Current.ControlType == ControlType.Window, "the window").GetCurrentPattern(WindowPattern.Pattern);
+        window.SetWindowVisualState(WindowVisualState.Minimized);
+        Until(() => window.Current.WindowVisualState == WindowVisualState.Minimized, "the minimised window");
         Process second = Keep(StartWithFewerRights(Program));
         nint handle = second.Handle;
-        Element(second, e => e.Current.Name == "SystemLens is already open.", "the message");
-        Answer(second, "2");
+        Until(() => window.Current.WindowVisualState == WindowVisualState.Normal, "the first window to come back", () => "On screen: " + string.Join(" | ", All(second).Select(Text)));
         Assert.True(second.WaitForExit(20000));
         Assert.True(GetExitCodeProcess(handle, out uint ended)); // Process gives the code only for what it started itself.
         Assert.Equal(0u, ended);

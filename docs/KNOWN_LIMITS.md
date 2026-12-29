@@ -45,6 +45,11 @@ Everything SystemLens cannot do, cannot know or has not been tried with. The [fe
 
 - **One real game has been recorded by a person**, by hand on a personal Windows 11 PC with version 1.0, and it worked. Everything that came later was tested only with a small test program and made-up series. Vulkan, OpenGL, frame generation and a variable refresh rate have not been tried.
 - No tool can promise how anti-cheat software will judge it. SystemLens stays outside the game, but it has not been tried beside any anti-cheat software.
+- Automatic recording has never been tried with a real game or for a whole day. For games known to have strict anti-cheat it keeps only the play time, until you choose otherwise. The list of those games cannot be complete.
+- It recognises a game by its folder or when it is in front. A game of a launcher that it does not know is asked about once, and only if it fills the screen.
+- It has no administrator rights, so frame rates are missing until an administrator adds your account to the group Performance Log Users. The tab Games shows how.
+- Quit it from the icon beside the clock before you replace, move or delete the folder of SystemLens. If you delete the folder without switching it off, an entry stays in the registry that does nothing.
+- Version 1.0 can open the history of 1.1, but then keeps only the newest 100 sessions.
 - What reached the screen, and when, depends on events that Microsoft does not promise to keep. It is unknown for some games, with displays on two graphics cards, and perhaps on another version of Windows. Pictures added by the graphics driver are not counted.
 - The delay to the screen starts when the game has finished a frame. The delay after your mouse or keyboard cannot be seen.
 - **NVIDIA and Intel graphics cards have not been tried.** Reading the sensors was checked with one AMD card. On other cards some of them may be missing.

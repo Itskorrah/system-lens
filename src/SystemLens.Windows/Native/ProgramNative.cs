@@ -1,0 +1,95 @@
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace SystemLens.Windows.Native;
+
+/// <summary>Which program file a process runs. Windows answers from its own list, so the process is not opened, whoever it belongs to.</summary>
+internal static unsafe partial class ProgramNative
+{
+    private const int SystemProcessIdInformation = 88;
+    private const int LongestPath = 32_767;
+
+    /// <summary>Null when the process is gone or its program lies on a network drive.</summary>
+    public static string? PathOf(int process)
+    {
+        char[] name = System.Buffers.ArrayPool<char>.Shared.Rent(LongestPath);
+        try
+        {
+            fixed (char* buffer = name)
+            {
+                var question = new ProcessName { Process = process, MaximumLength = (ushort)((LongestPath - 1) * sizeof(char)), Buffer = buffer };
+                return Ntdll.NtQuerySystemInformation(SystemProcessIdInformation, (byte*)&question, (uint)sizeof(ProcessName), out _) == 0 && question.Length > 0
+                    ? WithDrive(new string(buffer, 0, question.Length / sizeof(char))) : null;
+            }
+        }
+        finally
+        {
+            System.Buffers.ArrayPool<char>.Shared.Return(name);
+        }
+    }
+
+    /// <summary>The processes that run a program with this file name.</summary>
+    public static List<int> ProcessesOf(string program)
+    {
+        // Offsets follow the 64-bit SYSTEM_PROCESS_INFORMATION, as in WindowsTelemetrySource.
+        byte[] list = GC.AllocateUninitializedArray<byte>(1 << 20, pinned: true); // The names in it are pointers into it.
+        while (true)
+        {
+            fixed (byte* start = list)
+            {
+                int status = Ntdll.NtQuerySystemInformation(Ntdll.SystemProcessInformation, start, (uint)list.Length, out uint needed);
+                if (status == Ntdll.StatusInfoLengthMismatch)
+                {
+                    list = GC.AllocateUninitializedArray<byte>((int)needed + (256 * 1024), pinned: true);
+                    continue;
+                }
+
+                var found = new List<int>();
+                for (byte* p = start; status == 0; p += *(uint*)p)
+                {
+                    char* name = *(char**)(p + 64);
+                    if (name is not null && new ReadOnlySpan<char>(name, *(ushort*)(p + 56) / sizeof(char)).Equals(program, StringComparison.OrdinalIgnoreCase))
+                    {
+                        found.Add((int)*(long*)(p + 80));
+                    }
+
+                    if (*(uint*)p == 0)
+                    {
+                        break;
+                    }
+                }
+
+                return found;
+            }
+        }
+    }
+
+    /// <summary>From \Device\HarddiskVolume3\Games to C:\Games.</summary>
+    private static string? WithDrive(string path)
+    {
+        char* target = stackalloc char[512];
+        foreach (string root in Environment.GetLogicalDrives())
+        {
+            string drive = root.TrimEnd('\\');
+            if (QueryDosDevice(drive, target, 512) != 0 && new string(target) is { Length: > 0 } device && path.StartsWith(device + "\\", StringComparison.OrdinalIgnoreCase))
+            {
+                return new StringBuilder(drive).Append(path.AsSpan(device.Length)).ToString();
+            }
+        }
+
+        return null;
+    }
+
+    [LibraryImport("kernel32", EntryPoint = "QueryDosDeviceW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial uint QueryDosDevice(string device, char* target, uint size);
+
+    /// <summary>SYSTEM_PROCESS_ID_INFORMATION</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ProcessName
+    {
+        public nint Process;
+        public ushort Length;
+        public ushort MaximumLength;
+        public char* Buffer;
+    }
+}

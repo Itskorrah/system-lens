@@ -28,6 +28,8 @@ References only point downward. Core defines interfaces such as `IDirectoryReade
 
 **Gaming.** `GameRecorder` records one app from the outside. `FrameTrace` holds a live event tracing session and collects the time of each frame. `ScreenWatch` follows each one to the screen, and `GraphicsSensors` reads the graphics card. `WindowsTelemetrySource` reads the load once a second, and `WindowNative` says whether the app is in front. `SessionBuilder` turns that into a `GameSession` with results and one line for each second. `SessionMetrics` lists every number a session can give, with its explanation, and `SessionReport` sorts them into the groups of the page. `LimitReport` works out what probably limited it, and `SessionComparison` sets two sessions side by side. Both are worked out again whenever they are shown, so better rules also apply to old sessions. See [ADR 10](adr/0010-frame-rates-from-windows-event-tracing.md) and [ADR 15](adr/0015-follow-frames-to-the-screen-and-read-sensors.md).
 
+**Automatic recording.** `Program.Main` starts either the window or `BackgroundHost`, which never loads WPF. It owns the icon beside the clock (`TrayIcon`) and a thread that calls `AutoRecorder.Look` every five seconds. `GameWatch` says which program is in front, `GameLibraries` reads what launchers have installed, and `GameJudge` decides what is a game and what may be recorded of it. The window and the background part share the history file and notice each other by named events (`Presence`).
+
 **Profiles.** `ProfileCatalog` reads `profiles.json`, and `ProfileItemState` compares a profile with the PC, or with how the PC will be once another profile has ended. `PlanFactory.SwitchOn` turns the chosen items into an ordinary plan of setting steps. `ProfileSwitch` runs it, ends it and works out from the journal whether a profile is on. `ProfileState` tells every page. See [ADR 11](adr/0011-profiles-are-reviewed-setting-changes.md).
 
 **Connection.** `ConnectionProbe` reads adapters, routes and the proxy into `ConnectionFacts` without sending anything. When the user starts the test, `ConnectionCheck` asks the router, the name server and the test page one after the other and collects a `ConnectionTest`. `ConnectionReport` works out from these two where the way stops or slows down. `ConnectionCheck.Contacts` lists who would be asked, and a test checks that nobody else is. See [ADR 12](adr/0012-what-a-normal-user-may-read-and-test.md).
@@ -38,7 +40,7 @@ References only point downward. Core defines interfaces such as `IDirectoryReade
 
 ## Storage on disk
 
-`%LOCALAPPDATA%\SystemLens\history.db` is a SQLite database with minute summaries (30 days), daily free space (two years), folder totals (last 20 scans of each place), settings, a mark that names the change of the profile that is on, the last seen list of apps, startup entries and Windows settings with the differences noticed (30 days), recorded gaming sessions (the newest 100, at most about 150 KB for half an hour), and the record of changes. It opens with `synchronous=FULL`, because the record of changes is what makes undo possible after a crash. A database written by a newer version is refused rather than changed.
+`%LOCALAPPDATA%\SystemLens\history.db` is a SQLite database with minute summaries (30 days), daily free space (two years), folder totals (last 20 scans of each place), settings, a mark that names the change of the profile that is on, the last seen list of apps, startup entries and Windows settings with the differences noticed (30 days), recorded gaming sessions (in full for 30 days, then about 2 KB each, at most about 150 KB for half an hour), and the record of changes. It opens with `synchronous=FULL`, because the record of changes is what makes undo possible after a crash. A database written by a newer version is refused rather than changed.
 
 ## Threads
 
@@ -56,6 +58,7 @@ Release build on one desktop PC (20 processor threads, NVMe drive, Windows 11), 
 | One reading with every process | 4.2 ms |
 | Reading every record for What changed? | 0.4 to 0.5 s, in the background |
 | Recording a session with all readings, beside the window | 1.4% of one processor thread |
+| Waiting for a game in the background | 0.1% of one processor core, 11 MB in memory |
 | Listening to frames alone, with a test program at 500 frames a second | 0.3 to 0.5% of one processor thread |
 | Half an hour at 100 frames a second | 7 MB in memory while recording, at most 150 KB kept |
 | App open on Overview | 4.9% of one processor thread, 213 MB working set |

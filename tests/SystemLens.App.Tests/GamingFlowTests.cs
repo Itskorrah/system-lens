@@ -2,6 +2,7 @@ using SystemLens.App.Demo;
 using SystemLens.App.Services;
 using SystemLens.App.ViewModels;
 using SystemLens.Core.Gaming;
+using SystemLens.Core.Gaming.Automatic;
 
 namespace SystemLens.App.Tests;
 
@@ -127,8 +128,11 @@ public class GamingFlowTests
         frames.IsOpen = true;
         Assert.NotNull(frames.Bars);
         Assert.Contains(frames.Lines, l => l.Label == "Time under 120");
+        int listed = Group(page, MetricGroup.Stutters).Stutters.Count;
+        Assert.NotEqual(0, listed);
         page.TargetText = "85";
         page.SaveTarget();
+        Assert.Equal(listed, Group(page, MetricGroup.Stutters).Stutters.Count);
         Assert.Contains(frames.Lines, l => l.Label == "Time under 85");
         foreach (string wrong in new[] { "", "0", "fast", "5000" })
         {
@@ -143,7 +147,8 @@ public class GamingFlowTests
         SessionGroup stutters = Group(page, MetricGroup.Stutters);
         Assert.Equal(SessionGroup.FirstStutters, stutters.Stutters.Count);
         stutters.ShowAllStutters();
-        Assert.Equal((page.Current!.Session.Stutters!.Count + page.Current.Session.Pauses!.Count, null), (stutters.Stutters.Count, stutters.MoreStutters));
+        GameSession whole = services.History.Session(page.Current!.Id)!; // The list holds only summaries.
+        Assert.Equal((whole.Stutters!.Count + whole.Pauses!.Count, null), (stutters.Stutters.Count, stutters.MoreStutters));
         Assert.Contains("game version", Group(page, MetricGroup.Setup).Unknown!, StringComparison.Ordinal);
         await Task.CompletedTask;
     });
@@ -159,6 +164,89 @@ public class GamingFlowTests
         shell.Settings.EraseSessions();
         await Ui.Until(() => page.Rows.Count == 0 && page.IsIntroOpen);
     });
+
+    [Fact]
+    public Task Automatic_recording_is_switched_on_and_off_after_a_review() => WithPage(async (shell, services, page) =>
+    {
+        Assert.False(page.Auto.IsOn);
+        page.Auto.Toggle();
+        var review = (PlanDialogViewModel)shell.Dialog!;
+        Assert.Contains(review.Steps, s => s.Detail?.Contains("--background", StringComparison.Ordinal) == true);
+        review.Cancel();
+        Assert.False(page.Auto.IsOn);
+
+        await Change(shell, page);
+        Assert.True(page.Auto.IsOn);
+        Assert.True(services.Auto.Background.IsRunning);
+        Assert.StartsWith("Waiting for a game", shell.Settings.Auto.Text, StringComparison.Ordinal);
+        page.Auto.Act();
+        Assert.True(services.Auto.IsPaused);
+        Assert.Equal("Go on recording", page.Auto.ActionLabel);
+        page.Auto.Act();
+        Assert.False(services.Auto.IsPaused);
+
+        await Change(shell, page);
+        Assert.False(page.Auto.IsOn);
+        Assert.False(services.Auto.Background.IsRunning);
+        Assert.Null(page.Auto.ActionLabel);
+        Assert.Equal(2, services.History.Recent(5).Count);
+    });
+
+    [Fact]
+    public Task Games_are_listed_with_their_play_time_and_what_is_recorded_can_be_chosen() => WithPage(async (_, services, page) =>
+    {
+        page.AnswerNo(Assert.Single(page.Questions));
+        Assert.Empty(page.Questions);
+        page.Tab = GamingTab.Games;
+        await Ui.Until(() => page.Games.Any(g => g.Name == "PuzzleBox"));
+        Assert.Equal(RecordMode.Nothing, page.Games.Single(g => g.Name == "PuzzleBox").Mode);
+        GameRow rivals = page.Games.Single(g => g.Name == "Arena Rivals");
+        Assert.Equal((RecordMode.PlayTime, "5 h 10 min", 3), (rivals.Mode, rivals.PlayTime, rivals.Count));
+        page.CurrentGame = rivals;
+        Assert.Contains("could cost you your account", page.GameModeNote, StringComparison.Ordinal);
+        page.ChooseMode(RecordMode.Everything);
+        await Ui.Until(() => page.CurrentGame is { Name: "Arena Rivals", Mode: RecordMode.Everything });
+        Assert.Contains("nobody has tried it", page.GameModeNote, StringComparison.Ordinal);
+        page.ForgetChoice();
+        await Ui.Until(() => page.CurrentGame is { Name: "Arena Rivals", Mode: RecordMode.PlayTime, IsDecided: false });
+
+        page.AddGame();
+        await Ui.Until(() => page.Games.Any(g => g.Name == "TinyRacer" && g.Mode == RecordMode.Everything));
+
+        page.ShowSessionsOfGame();
+        Assert.Equal((GamingTab.Sessions, 3), (page.Tab, page.Rows.Count));
+        page.TimeFilter = page.TimeFilters.Single(f => f.Days == 7);
+        SessionRow row = Assert.Single(page.Rows);
+        Assert.Equal((row, "Time only"), (page.Current, row.Average));
+        Assert.Equal(["Played", "Open"], page.Readings.Select(r => r.Label));
+        Assert.Null(page.Action);
+        page.GameFilter = page.GameFilters[0];
+        page.TimeFilter = page.TimeFilters[0];
+        Assert.Equal(services.History.Sessions().Count, page.Rows.Count);
+    });
+
+    [Fact]
+    public Task An_old_session_shows_its_results_and_a_marked_one_keeps_everything() => WithPage((_, services, page) =>
+    {
+        page.Current = page.Rows.Single(r => !r.Session.HasSeconds && !r.Session.IsPlayTimeOnly);
+        Assert.Null(page.FrameTimes);
+        Assert.Contains(page.Detail.SelectMany(d => d.Items), i => i.Text.Contains("older than 30 days", StringComparison.Ordinal));
+        Assert.Contains(page.Readings, r => r.Label == "Average" && r.Value != "Missing");
+        page.Current = page.Rows.First(r => r.Name == "New driver");
+        page.ToggleKeep();
+        services.History.ReduceSessions(DateTimeOffset.UtcNow.AddYears(1));
+        Assert.Equal([page.Current!.Id], services.History.Sessions().Where(s => s.HasSeconds).Select(s => s.Id));
+        return Task.CompletedTask;
+    });
+
+    private static async Task Change(ShellViewModel shell, GamingViewModel page)
+    {
+        page.Auto.Toggle();
+        var review = (PlanDialogViewModel)shell.Dialog!;
+        await review.ConfirmAsync();
+        Assert.Equal(PlanPhase.Done, review.Phase);
+        review.Cancel();
+    }
 
     private static SessionGroup Group(GamingViewModel page, MetricGroup kind) => page.Groups.Single(g => g.Kind == kind);
 

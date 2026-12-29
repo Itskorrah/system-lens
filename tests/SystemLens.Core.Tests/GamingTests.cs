@@ -50,6 +50,9 @@ public class GamingTests
         }) with
         { Name = name, Id = id };
 
+    /// <summary>A minute with every reading, for other tests.</summary>
+    internal static GameSession Example() => Session(Frames(60, Uneven(8, 16)), 60, t => Load(t, graphics: 98, thread: 40 + (t / 3)));
+
     private static Func<int, double, double> Uneven(double low, double high, int seed = 1)
     {
         var random = new Random(seed);
@@ -407,7 +410,8 @@ public class GamingTests
             GameSession hour = Session(Frames(1800, Uneven(5, 9)), 1800, t => Load(t, 90 + (random.NextDouble() * 10), 60 + (random.NextDouble() * 20)));
             Assert.True(SessionData.Write(hour).Length < 60_000, "30 minutes take " + SessionData.Write(hour).Length);
             GameSession saved = store.AddSession(hour with { Name = "First" });
-            GameSession read = Assert.Single(store.Sessions());
+            Assert.Empty(Assert.Single(store.Sessions()).Timeline); // Lists do without the seconds.
+            GameSession read = store.Session(saved.Id)!;
             Assert.Equal((saved.Id, "First", hour.Frames), (read.Id, read.Name, read.Frames));
             Assert.Equal(hour.Timeline.Count, read.Timeline.Count);
             Assert.Equal(LimitReport.Of(hour).Title, LimitReport.Of(read).Title);
@@ -415,16 +419,14 @@ public class GamingTests
             Assert.Equal("Second", store.Sessions()[0].Name);
 
             GameSession small = Session(Frames(10, (_, _) => 10), 10);
-            for (int i = 1; i <= HistoryStore.SessionsKept; i++)
+            for (int i = 1; i <= 150; i++)
             {
                 store.AddSession(small with { StartedAt = DateTimeOffset.UnixEpoch.AddDays(i) });
             }
 
-            IReadOnlyList<GameSession> kept = store.Sessions();
-            Assert.Equal(HistoryStore.SessionsKept, kept.Count);
-            Assert.DoesNotContain(kept, s => s.Name == "Second"); // The oldest made room.
-            store.RemoveSession(kept[0].Id);
-            Assert.Equal(HistoryStore.SessionsKept - 1, store.Sessions().Count);
+            Assert.Equal(151, store.Sessions().Count); // None makes room for another.
+            store.RemoveSession(saved.Id);
+            Assert.Equal(150, store.Sessions().Count);
             store.ClearSessions();
             Assert.Empty(store.Sessions());
         }

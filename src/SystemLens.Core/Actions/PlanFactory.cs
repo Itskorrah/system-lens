@@ -306,6 +306,34 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
             refusal is null ? [] : [(entry.Name, refusal)]);
     }
 
+    /// <summary>Automatic recording works by starting SystemLens with Windows, so switching it on or off is this one entry.</summary>
+    public ProposedPlan AutoStart(string command, bool enable)
+    {
+        IStepHandler handler = _handlers[typeof(AutoStartStep)];
+        var draft = new AutoStartStep(enable, command) { Before = new StepState("", "") };
+        StepState now = handler.Observe(draft);
+        string? refusal = handler.Refuse(draft) ?? (handler.IsSatisfied(draft, now) ? "It is already so." : null);
+        return new ProposedPlan(
+            new ActionPlan
+            {
+                Title = enable ? "Record my games automatically" : "Stop recording games automatically",
+                Why = enable
+                    ? "SystemLens then starts when you sign in to Windows, without a window. It waits for a game, records it and saves the session when the game ends."
+                    : "SystemLens then no longer starts with Windows. The sessions it recorded stay.",
+                Steps = refusal is null ? [draft with { Before = now }] : [],
+                ExpectedBenefit = enable ? "You see how each game ran without thinking of recording it, and how that changes over time." : "One program less runs in the background.",
+                SideEffects = enable
+                    ? ["A small icon beside the clock shows that it is there. Its menu opens SystemLens, pauses recording and quits.",
+                        "Which games you play, and when, is kept on this PC. Nothing is sent anywhere.",
+                        "Of games with strict anti-cheat only the play time is recorded, until you choose otherwise.",
+                        "While it runs, Windows does not let you move or delete the folder of SystemLens. Switch this off first. If the folder is gone anyway, the entry does nothing."]
+                    : ["You can still record a game yourself on the Gaming page."],
+                Reversibility = Reversibility.Full,
+                HowToReverse = "Use the same switch again, or undo it in History.",
+            },
+            refusal is null ? [] : [("SystemLens", refusal)]);
+    }
+
     public ProposedPlan Update(IReadOnlyList<AppUpdate> updates)
     {
         IStepHandler handler = _handlers[typeof(UpdateStep)];

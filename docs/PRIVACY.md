@@ -27,7 +27,8 @@ Everything SystemLens saves is in `%LOCALAPPDATA%\SystemLens`:
 - each change it made, with the names and places of the items and what undo needs
 - readings of how busy the PC was, and free space over time
 - the names and versions of your apps, your startup entries and a list of Windows settings, to show what changed. Changes are kept for 30 days.
-- game recordings that you started, at most the newest 100
+- game recordings that you started. After 30 days only their results stay, unless you keep one in full
+- if you switch on automatic recording: which games you play, when and for how long, and what you answered about a program
 - your choices in SystemLens
 
 You can turn off and erase the record of changes on the PC, and erase recordings, in Settings. Deleting the folder removes everything, including what undo needs.

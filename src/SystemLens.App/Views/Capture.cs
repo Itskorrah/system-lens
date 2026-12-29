@@ -317,6 +317,9 @@ internal static class Capture
                 await Task.Delay(20);
             }
 
+            view.Auto.Toggle();
+            await Shoot(before + "gaming-switch-on" + after, width, height, scale);
+            ((PlanDialogViewModel)shell.Dialog!).CancelCommand.Execute(null);
             view.Tab = GamingTab.Sessions;
             foreach (string name in new[] { "New driver", "Vertical sync on" })
             {
@@ -338,8 +341,20 @@ internal static class Capture
             view.Current = view.Rows.First(r => r.App == "OldQuest");
             view.AskErase();
             await Shoot(before + "gaming-processor" + after, width, height, scale);
-            view.Current = view.Rows.First(r => r.Session.Frames is null);
+            view.Current = view.Rows.First(r => r.Session.Frames is null && !r.Session.IsPlayTimeOnly);
             await Shoot(before + "gaming-missing" + after, width, height, scale);
+            view.Current = view.Rows.First(r => r.Session.IsPlayTimeOnly);
+            await Shoot(before + "gaming-timeonly" + after, width, height, scale);
+            view.Current = view.Rows.First(r => !r.Session.IsPlayTimeOnly && !r.Session.HasSeconds);
+            await Shoot(before + "gaming-reduced" + after, width, height, scale);
+            view.Tab = GamingTab.Games;
+            while (view.Games.Count == 0)
+            {
+                await Task.Delay(20);
+            }
+
+            view.CurrentGame = view.Games.First(g => g.AntiCheat is not null);
+            await Shoot(before + "gaming-games" + after, width, height, scale);
             view.First = view.Rows.First(r => r.Name == "Old driver");
             view.Second = view.Rows.First(r => r.Name == "New driver");
             view.Tab = GamingTab.Compare;
@@ -355,6 +370,11 @@ internal static class Capture
             shell.SelectedPage = shell.Settings;
             shell.SelectedPage = view;
             await Shoot(before + "gaming-refused" + after, width, height, scale);
+            view.Tab = GamingTab.Games;
+            page.ShowAccess();
+            await Shoot(before + "gaming-games-refused" + after, width, height, scale);
+            page.ShowAccess();
+            view.Tab = GamingTab.Sessions;
             recorder.Access = new Core.Gaming.FrameAccess(true);
             shell.SelectedPage = shell.Settings;
             shell.SelectedPage = view;

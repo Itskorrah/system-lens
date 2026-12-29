@@ -10,12 +10,14 @@
 // "--connection" reads how this PC is connected and prints counts and yes or no, without names or addresses. It tests nothing and sends nothing.
 // "--devices" reads the connected devices and their drivers, and prints counts only.
 // "--frames" listens to presented frames for ten seconds, then records the app in front for twenty, and prints counts and costs, without names.
+// "--watch" measures what waiting for a game costs, and counts the games that launchers have installed, without names. It records nothing.
 using System.Diagnostics;
 using SystemLens.Core.Apps;
 using SystemLens.Core.Changes;
 using SystemLens.Core.Connection;
 using SystemLens.Core.Devices;
 using SystemLens.Core.Gaming;
+using SystemLens.Core.Gaming.Automatic;
 using SystemLens.Core.History;
 using SystemLens.Core.Profiles;
 using SystemLens.Core.Repositories;
@@ -41,6 +43,33 @@ if (args is ["--updates"])
         Console.WriteLine($"updates {run}: {check.Installed} apps, {check.Known} in the catalogue, {check.Updates.Count} updates, {check.Updates.Count(u => u.NeedsAgreement)} need an agreement, {check.Updates.Count(u => u.AsksForAdmin)} may ask for approval, version read back {(same ? "matches" : "DIFFERS")}, {Stopwatch.GetElapsedTime(start).TotalSeconds:N1} s");
     }
 
+    return;
+}
+
+if (args is ["--watch"])
+{
+    var catalog = GameCatalog.Load();
+    var libraries = new GameLibraries(catalog);
+    long start = Stopwatch.GetTimestamp();
+    IReadOnlyList<FoundGame> games = libraries.Read();
+    Console.WriteLine($"libraries: {games.Count} games from {games.Select(g => g.Store).Distinct().Count()} launchers, {games.Count(g => Directory.Exists(g.Place) || File.Exists(g.Place))} of them there, {games.Count(g => g.Build is not null)} with a build number, {Stopwatch.GetElapsedTime(start).TotalMilliseconds:N0} ms");
+    start = Stopwatch.GetTimestamp();
+    var judge = new GameJudge(catalog, libraries.AntiCheatIn);
+    Console.WriteLine($"careful with {games.Count(g => judge.Usual(g).Mode == RecordMode.PlayTime)} of them, {Stopwatch.GetElapsedTime(start).TotalMilliseconds:N0} ms");
+    var watch = new GameWatch();
+    int seen = 0;
+    TimeSpan before = Process.GetCurrentProcess().TotalProcessorTime;
+    const int Looks = 720;
+    for (int i = 0; i < Looks; i++)
+    {
+        seen += watch.InFront() is { } front && judge.Judge(front.Path, games, []) is not null ? 1 : 0;
+    }
+
+    double each = (Process.GetCurrentProcess().TotalProcessorTime - before).TotalMilliseconds / Looks;
+    Console.WriteLine($"looking: {seen} of {Looks} looks named the program in front, {each:N3} ms each, so {each / AutoRecorder.LookEvery.TotalMilliseconds:P3} of one thread");
+    start = Stopwatch.GetTimestamp();
+    double use = watch.GraphicsUse(Environment.ProcessId);
+    Console.WriteLine($"graphics use of one program: {(use >= 0 ? "read" : "MISSING")}, {Stopwatch.GetElapsedTime(start).TotalMilliseconds:N0} ms");
     return;
 }
 

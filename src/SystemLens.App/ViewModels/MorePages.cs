@@ -404,6 +404,12 @@ public sealed partial class SettingsViewModel : PageViewModel
         IsNoticing = services.Memory.IsOn;
     }
 
+    public AutoRecordingViewModel Auto => _shell.Auto;
+
+    /// <summary>What the recorded sessions take up.</summary>
+    [ObservableProperty]
+    public partial string SessionSpace { get; private set; } = "";
+
     public string DataFolder => _services.IsDemo ? "The demo keeps nothing" : _services.DataFolder;
 
     public string Version { get; } = typeof(SettingsViewModel).Assembly.GetName().Version?.ToString(3) ?? "";
@@ -500,6 +506,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             _services.History.ClearSessions();
             IsConfirmingSessions = false;
             SessionsNote = "Erased.";
+            ReadSpace();
             _shell.Gaming.Reload();
         }
     }
@@ -512,6 +519,14 @@ public sealed partial class SettingsViewModel : PageViewModel
             WindowsLinks.OpenWeb("https://github.com/Itskorrah/system-lens");
         }
     }
+
+    protected override void OnShown()
+    {
+        Auto.Refresh();
+        ReadSpace();
+    }
+
+    private void ReadSpace() => SessionSpace = _services.History.SessionBytes() is > 0 and var bytes ? $"All sessions together take up {Format.Bytes(bytes)}." : "No session is saved.";
 
     protected override void OnHidden()
     {

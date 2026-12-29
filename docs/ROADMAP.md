@@ -11,7 +11,7 @@ Overview, activity, storage, clean-up, moving and renaming files, developer fold
 Version 1.1 is about games. Each part comes out as an alpha.
 
 1. More to measure: frames on the screen, the graphics card, and what the PC did meanwhile. Done in alpha.1.
-2. Record games automatically, off as delivered.
+2. Record games automatically, off as delivered. Done in alpha.2.
 3. Compare with your usual, over time and around a change.
 4. What else happened during a stutter.
 5. Search that finds every page and setting, also with small typing mistakes.

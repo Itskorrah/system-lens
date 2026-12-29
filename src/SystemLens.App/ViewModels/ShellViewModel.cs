@@ -50,6 +50,7 @@ public sealed partial class ShellViewModel : ObservableObject
         Explain = new ExplainViewModel(services, State, this);
         Storage = new StorageViewModel(services, State, this);
         WindowsSettings = new WindowsSettingsViewModel(services, this);
+        Auto = new AutoRecordingViewModel(services, this);
         Gaming = new GamingViewModel(services, State, Changes, this);
         Profiles = new ProfilesViewModel(services, ProfileOn, this);
         Connection = new ConnectionViewModel(services, this);
@@ -86,6 +87,7 @@ public sealed partial class ShellViewModel : ObservableObject
     public ExplainViewModel Explain { get; }
     public StorageViewModel Storage { get; }
     public WindowsSettingsViewModel WindowsSettings { get; }
+    public AutoRecordingViewModel Auto { get; }
     public GamingViewModel Gaming { get; }
     public ProfileState ProfileOn { get; }
     public ProfilesViewModel Profiles { get; }

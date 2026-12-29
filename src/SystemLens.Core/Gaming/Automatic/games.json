@@ -1,0 +1,50 @@
+{
+  "notGames": [
+    "chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "vivaldi.exe", "arc.exe", "zen.exe", "librewolf.exe", "waterfox.exe", "tor.exe", "iexplore.exe", "msedgewebview2.exe", "duckduckgo.exe", "thorium.exe",
+    "claude.exe", "chatgpt.exe", "copilot.exe", "cursor.exe", "perplexity.exe", "ollama app.exe", "lm studio.exe",
+    "vlc.exe", "mpv.exe", "mpc-hc64.exe", "mpc-hc.exe", "mpc-be64.exe", "potplayermini64.exe", "wmplayer.exe", "microsoft.media.player.exe", "video.ui.exe", "plex.exe", "plex htpc.exe", "jellyfinmediaplayer.exe", "kodi.exe", "netflix.exe", "primevideo.exe", "spotify.exe", "itunes.exe", "applemusic.exe", "appletv.exe", "tidal.exe", "stremio.exe", "disneyplus.exe",
+    "code.exe", "code - insiders.exe", "devenv.exe", "rider64.exe", "idea64.exe", "pycharm64.exe", "webstorm64.exe", "clion64.exe", "studio64.exe", "sublime_text.exe", "notepad.exe", "notepad++.exe", "zed.exe", "windowsterminal.exe", "powershell.exe", "pwsh.exe", "cmd.exe", "conhost.exe",
+    "photoshop.exe", "lightroom.exe", "lightroomclassic.exe", "illustrator.exe", "indesign.exe", "adobe premiere pro.exe", "afterfx.exe", "resolve.exe", "capcut.exe", "blender.exe", "gimp-3.exe", "gimp-2.10.exe", "krita.exe", "affinity.exe", "photo.exe", "designer.exe", "paintdotnet.exe", "mspaint.exe", "photos.exe", "figma.exe", "inkscape.exe", "audacity.exe", "clipstudiopaint.exe",
+    "3dsmax.exe", "maya.exe", "cinema 4d.exe", "houdini.exe", "zbrush.exe", "acad.exe", "sldworks.exe", "fusion360.exe", "freecad.exe", "sketchup.exe",
+    "unity.exe", "unrealeditor.exe", "ue4editor.exe", "godot.exe", "robloxstudiobeta.exe",
+    "winword.exe", "excel.exe", "powerpnt.exe", "outlook.exe", "olk.exe", "onenote.exe", "acrobat.exe", "acrord32.exe", "soffice.bin", "obsidian.exe", "notion.exe",
+    "discord.exe", "discordptb.exe", "discordcanary.exe", "slack.exe", "teams.exe", "ms-teams.exe", "zoom.exe", "telegram.exe", "whatsapp.exe", "whatsapp.root.exe", "signal.exe", "skype.exe", "thunderbird.exe",
+    "obs64.exe", "obs32.exe", "streamlabs obs.exe", "streamlabs desktop.exe", "xsplit.core.exe", "medal.exe", "screentogif.exe",
+    "steam.exe", "steamwebhelper.exe", "epicgameslauncher.exe", "epicwebhelper.exe", "riotclientservices.exe", "riot client.exe", "riotclientux.exe", "riotclientuxrender.exe", "leagueclient.exe", "leagueclientux.exe", "leagueclientuxrender.exe", "battle.net.exe", "galaxyclient.exe", "galaxyclient helper.exe", "eadesktop.exe", "origin.exe", "ubisoftconnect.exe", "upc.exe", "uplaywebcore.exe", "rockstar games launcher.exe", "launcherpatcher.exe", "xboxpcapp.exe", "gamebar.exe", "gamebarftserver.exe", "playnite.desktopapp.exe", "playnite.fullscreenapp.exe", "heroic.exe", "itch.exe", "curseforge.exe", "overwolf.exe", "blitz.exe", "porofessor.exe",
+    "nvidia app.exe", "nvidia overlay.exe", "nvcplui.exe", "radeonsoftware.exe", "msiafterburner.exe", "rtss.exe", "capframex.exe", "presentmon.exe", "wallpaper32.exe", "wallpaper64.exe", "wallpaperservice32.exe", "lively.exe", "rainmeter.exe", "vrserver.exe", "vrcompositor.exe", "vrmonitor.exe", "vrdashboard.exe",
+    "mstsc.exe", "msrdc.exe", "anydesk.exe", "teamviewer.exe", "parsecd.exe", "moonlight.exe", "vmware.exe", "vmplayer.exe", "virtualboxvm.exe", "vmconnect.exe",
+    "systemlens.exe", "taskmgr.exe", "explorer.exe", "systemsettings.exe", "applicationframehost.exe"
+  ],
+  "helperWords": ["launcher", "setup", "install", "unins", "redist", "crashreport", "crashhandler", "crashpad", "updater", "patcher", "anticheat", "easyanticheat", "beservice", "bootstrap", "prereq", "configtool", "benchmarktool"],
+  "notGameFolders": ["Steamworks Shared", "SteamVR", "wallpaper_engine", "Blender", "Aseprite", "Soundpad", "OBS Studio", "Krita", "GameMaker Studio 2 Desktop", "RPG Maker MZ", "RPG Maker MV", "SteamControllerConfigs", "3DMark", "Lossless Scaling", "VRMark", "Borderless Gaming", "DisplayFusion", "Fences", "Start11"],
+  "careful": [
+    { "program": "League of Legends.exe", "name": "League of Legends", "antiCheat": "Riot Vanguard" },
+    { "program": "VALORANT-Win64-Shipping.exe", "name": "VALORANT", "antiCheat": "Riot Vanguard" },
+    { "program": "FortniteClient-Win64-Shipping.exe", "name": "Fortnite", "antiCheat": "Easy Anti-Cheat" },
+    { "program": "cod.exe", "name": "Call of Duty", "antiCheat": "RICOCHET Anti-Cheat" },
+    { "program": "r5apex.exe", "name": "Apex Legends", "antiCheat": "Easy Anti-Cheat" },
+    { "program": "r5apex_dx12.exe", "name": "Apex Legends", "antiCheat": "Easy Anti-Cheat" },
+    { "program": "EscapeFromTarkov.exe", "name": "Escape from Tarkov", "antiCheat": "BattlEye" },
+    { "program": "RainbowSix.exe", "name": "Rainbow Six Siege", "antiCheat": "BattlEye" },
+    { "program": "RainbowSix_DX11.exe", "name": "Rainbow Six Siege", "antiCheat": "BattlEye" },
+    { "program": "TslGame.exe", "name": "PUBG", "antiCheat": "BattlEye" },
+    { "program": "DayZ_x64.exe", "name": "DayZ", "antiCheat": "BattlEye" },
+    { "program": "destiny2.exe", "name": "Destiny 2", "antiCheat": "BattlEye" },
+    { "program": "GTA5.exe", "name": "Grand Theft Auto V", "antiCheat": "BattlEye" },
+    { "program": "GTA5_Enhanced.exe", "name": "Grand Theft Auto V", "antiCheat": "BattlEye" },
+    { "program": "RustClient.exe", "name": "Rust", "antiCheat": "Easy Anti-Cheat" },
+    { "program": "FACEIT.exe", "name": "FACEIT", "antiCheat": "FACEIT Anti-Cheat" },
+    { "program": "Overwatch.exe", "name": "Overwatch", "antiCheat": "the anti-cheat of its maker" },
+    { "program": "GenshinImpact.exe", "name": "Genshin Impact", "antiCheat": "the anti-cheat of its maker" }
+  ],
+  "marks": [
+    { "mark": "EasyAntiCheat", "antiCheat": "Easy Anti-Cheat" },
+    { "mark": "start_protected_game.exe", "antiCheat": "Easy Anti-Cheat" },
+    { "mark": "BattlEye", "antiCheat": "BattlEye" },
+    { "mark": "BEService", "antiCheat": "BattlEye" },
+    { "mark": "EAAntiCheat", "antiCheat": "EA Anti-Cheat" },
+    { "mark": "GameGuard", "antiCheat": "nProtect GameGuard" },
+    { "mark": "XIGNCODE", "antiCheat": "XIGNCODE3" },
+    { "mark": "AntiCheatExpert", "antiCheat": "Anti-Cheat Expert" }
+  ]
+}

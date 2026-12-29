@@ -8,10 +8,11 @@ using SystemLens.Core.Changes;
 using SystemLens.Core.Diagnostics;
 using SystemLens.Core.Formatting;
 using SystemLens.Core.Gaming;
+using SystemLens.Core.Gaming.Automatic;
 
 namespace SystemLens.App.ViewModels;
 
-public enum GamingTab { Sessions, Compare, Method }
+public enum GamingTab { Sessions, Compare, Games, Method }
 
 public sealed record AppChoice(RunningApp App)
 {
@@ -33,18 +34,21 @@ public sealed partial class SessionRow(GameSession session, LimitReport limit) :
     public LimitReport Limit { get; } = limit;
     public long Id => Session.Id;
     public string App => ShortName(Session.App);
+
+    /// <summary>The name of the game where it is known, and otherwise that of its program.</summary>
+    public string Game => Session.Game ?? App;
     public string Name => Session.Name;
     public string StartedAt { get; } = When.Short(session.StartedAt);
     public DateTimeOffset SortedAt => Session.StartedAt;
     public string Length { get; } = Clock(session.CountedSeconds);
     public double LengthValue => Session.CountedSeconds;
-    public string Average { get; } = Rate(session.Frames?.AverageRate);
+    public string Average { get; } = session.IsPlayTimeOnly ? "Time only" : Rate(session.Frames?.AverageRate);
     public double AverageValue => Session.Frames?.AverageRate ?? -1;
-    public string Slowest { get; } = Rate(session.Frames?.SlowestRate);
+    public string Slowest { get; } = session.IsPlayTimeOnly ? "" : Rate(session.Frames?.SlowestRate);
     public double SlowestValue => Session.Frames?.SlowestRate ?? -1;
-    public string Stutters { get; } = session.StuttersPerMinute?.ToString("0.0", CultureInfo.CurrentCulture) ?? "Missing";
+    public string Stutters { get; } = session.IsPlayTimeOnly ? "" : session.StuttersPerMinute?.ToString("0.0", CultureInfo.CurrentCulture) ?? "Missing";
     public double StuttersValue => Session.StuttersPerMinute ?? -1;
-    public string LimitedBy => Limit.Limit switch
+    public string LimitedBy => Session.IsPlayTimeOnly ? "" : Limit.Limit switch
     {
         Core.Gaming.Limit.Graphics => "Graphics card",
         Core.Gaming.Limit.Processor => "Processor",
@@ -55,7 +59,7 @@ public sealed partial class SessionRow(GameSession session, LimitReport limit) :
     };
 
     /// <summary>For the two lists on the Compare tab.</summary>
-    public string Label => $"{App}, {(Name.Length > 0 ? Name + ", " : "")}{StartedAt}{(Session.Frames is null ? "" : ", average " + Average)}";
+    public string Label => $"{Game}, {(Name.Length > 0 ? Name + ", " : "")}{StartedAt}{(Session.Frames is null ? "" : ", average " + Average)}";
 
     public override string ToString() => Label;
 
@@ -63,7 +67,7 @@ public sealed partial class SessionRow(GameSession session, LimitReport limit) :
 
     internal static string Rate(double? rate) => rate is { } r ? r.ToString(r < 100 ? "0.0" : "0", CultureInfo.CurrentCulture) : "Missing";
 
-    internal static string Clock(double seconds) => $"{(int)seconds / 60}:{(int)seconds % 60:00}";
+    internal static string Clock(double seconds) => seconds < 3600 ? $"{(int)seconds / 60}:{(int)seconds % 60:00}" : $"{(int)seconds / 3600}:{(int)seconds / 60 % 60:00}:{(int)seconds % 60:00}";
 }
 
 public sealed record SessionReading(string Label, string Topic, string Value, string Unit);
@@ -73,6 +77,8 @@ public sealed partial class GamingViewModel : PageViewModel
     /// <summary>Longer recordings mix many scenes and say less.</summary>
     public static readonly TimeSpan Longest = TimeSpan.FromMinutes(30);
     public const int LongestName = 60;
+    private static readonly SessionFilter AllGames = new("All games");
+    private static readonly SessionFilter AllTime = new("All time");
     private const string TargetSetting = "gaming.target";
     private readonly AppServices _services;
     private readonly SystemState _state;
@@ -83,6 +89,10 @@ public sealed partial class GamingViewModel : PageViewModel
     private Task? _saving;
     private bool _loaded;
     private int _target;
+    private long _newest;
+    private int _looks;
+    private IDisposable? _holdBack;
+    private Judgement? _game;
 
     public GamingViewModel(AppServices services, SystemState state, ChangeState changes, ShellViewModel shell)
         : base("gaming", "Gaming", "\uE7FC")
@@ -93,12 +103,18 @@ public sealed partial class GamingViewModel : PageViewModel
         _shell = shell;
         _target = int.TryParse(services.History.GetSetting(TargetSetting), NumberStyles.None, CultureInfo.InvariantCulture, out int target) && IsTarget(target) ? target : SessionMetrics.UsualTarget;
         TargetText = _target.ToString(CultureInfo.CurrentCulture);
+        Auto = shell.Auto;
         _clock.Tick += (_, _) => _ = FollowAsync();
         services.Monitor.Sampled += (_, _) =>
         {
             if (IsShown && !IsRecording && !IsChoosing)
             {
                 ListApps();
+            }
+
+            if (IsShown && ++_looks % 5 == 0)
+            {
+                Look();
             }
         };
         changes.Changed += (_, _) =>
@@ -112,6 +128,60 @@ public sealed partial class GamingViewModel : PageViewModel
 
     [ObservableProperty]
     public partial GamingTab Tab { get; set; }
+
+    public AutoRecordingViewModel Auto { get; }
+
+    /// <summary>Programs that filled the screen and might be games.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<GameChoice> Questions { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<GameRow> Games { get; private set; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(GameModeNote), nameof(CanChooseMode))]
+    public partial GameRow? CurrentGame { get; set; }
+
+    public bool CanChooseMode => CurrentGame?.Place is not null;
+
+    /// <summary>What the choice means for this game.</summary>
+    public string GameModeNote => CurrentGame switch
+    {
+        null => "",
+        { Place: null } => "SystemLens does not know where this program is, so it records it only when you start that yourself. Add it as a game to change that.",
+        { AntiCheat: { } name, Mode: RecordMode.Everything } => $"This game uses {name}. SystemLens stays outside the game, but nobody has tried it with this protection, and only its maker decides what it accepts. If you are not sure, choose the play time only.",
+        { AntiCheat: { } name } => $"This game uses {name}. So SystemLens records only the play time, until you choose otherwise. It stays outside every game, but nobody has tried it with this protection, and a wrong judgement could cost you your account.",
+        { Mode: RecordMode.Everything } => "Frame rates, stutters and how busy the PC was.",
+        { Mode: RecordMode.PlayTime } => "Only when you played and for how long.",
+        _ => "SystemLens leaves this program alone.",
+    };
+
+    [ObservableProperty]
+    public partial string? GamesNote { get; private set; }
+
+    /// <summary>What an administrator can enter once to allow frame rates. Null when they are allowed already.</summary>
+    [ObservableProperty]
+    public partial string? AccessCommand { get; private set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<SessionFilter> GameFilters { get; private set; } = [AllGames];
+
+    [ObservableProperty]
+    public partial SessionFilter GameFilter { get; set; } = AllGames;
+
+    public IReadOnlyList<SessionFilter> TimeFilters { get; } = [AllTime, new("Last 7 days", Days: 7), new("Last 30 days", Days: 30), new("Last 12 months", Days: 365)];
+
+    [ObservableProperty]
+    public partial SessionFilter TimeFilter { get; set; } = AllTime;
+
+    /// <summary>How many sessions are shown, how long they took and how much space all of them use.</summary>
+    [ObservableProperty]
+    public partial string FilterNote { get; private set; } = "";
+
+    /// <summary>Every session, whatever the filters say. The lists on the Compare tab use it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Comparable))]
+    public partial IReadOnlyList<SessionRow> AllRows { get; private set; } = [];
 
     /// <summary>What this page is for, step by step. Open until there is a first session.</summary>
     [ObservableProperty]
@@ -157,7 +227,7 @@ public sealed partial class GamingViewModel : PageViewModel
     public partial string? EmptyNote { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanCompare))]
+    [NotifyPropertyChangedFor(nameof(CanCompare), nameof(HasReadings))]
     public partial SessionRow? Current { get; set; }
 
     [ObservableProperty]
@@ -211,7 +281,12 @@ public sealed partial class GamingViewModel : PageViewModel
     [ObservableProperty]
     public partial IReadOnlyList<DetailPart> ComparisonDetail { get; private set; } = [];
 
-    public bool CanCompare => Current is not null && Rows.Any(r => r.Id != Current.Id && r.Session.App == Current.Session.App);
+    public bool CanCompare => Current is { Session.IsPlayTimeOnly: false } && Comparable.Any(r => r.Id != Current.Id && r.Session.App == Current.Session.App);
+
+    /// <summary>Whether there is more to show than when it was played.</summary>
+    public bool HasReadings => Current is { Session.IsPlayTimeOnly: false };
+
+    public IReadOnlyList<SessionRow> Comparable => [.. AllRows.Where(r => !r.Session.IsPlayTimeOnly)];
 
     public IReadOnlyList<DetailPart> Method { get; } =
     [
@@ -246,7 +321,8 @@ public sealed partial class GamingViewModel : PageViewModel
         ]),
         new("What is kept",
         [
-            new DetailItem($"The results and one line for each second, about 150 KB for half an hour, in the history file on this PC. Single frames are not kept. The newest {Core.History.HistoryStore.SessionsKept} sessions stay. Settings can erase them."),
+            new DetailItem($"The results and one line for each second, about 150 KB for half an hour, in the history file on this PC. Single frames are not kept. After {Core.History.HistoryStore.SecondsRetention.Days} days only the results stay, about 2 KB, unless you keep a session in full. Settings can erase them."),
+            new DetailItem("Which games you played and when, also for games of which only the play time is recorded. Nothing leaves this PC."),
         ]),
     ];
 
@@ -298,11 +374,13 @@ public sealed partial class GamingViewModel : PageViewModel
         IsWorking = true;
         try
         {
-            _recording = await Task.Run(() => _services.GameRecorder.Start(choice.App, _state.Profile));
+            _holdBack = _services.Auto.Background.HoldBack();
+            (_recording, _game) = await Task.Run(() => (_services.GameRecorder.Start(choice.App, _state.Profile), _services.Auto.GameOf(choice.App.ProcessIds)));
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
             Outcome = "The recording did not start. " + ex.Message;
+            LetGo();
             return;
         }
         finally
@@ -326,6 +404,7 @@ public sealed partial class GamingViewModel : PageViewModel
         _recording?.Dispose();
         _recording = null;
         IsRecording = false;
+        LetGo();
         Outcome = "The recording was thrown away.";
     }
 
@@ -338,7 +417,7 @@ public sealed partial class GamingViewModel : PageViewModel
         }
 
         // The latest earlier session with another name is most likely the "before". A repeated run comes next.
-        SessionRow[] others = [.. Rows.Where(r => r.Id != current.Id && r.Session.App == current.Session.App)];
+        SessionRow[] others = [.. Comparable.Where(r => r.Id != current.Id && r.Session.App == current.Session.App)];
         SessionRow? other = others.Where(r => r.SortedAt < current.SortedAt && r.Name != current.Name).MaxBy(r => r.SortedAt) ?? others.MaxBy(r => r.SortedAt);
         (First, Second) = other is null || other.SortedAt < current.SortedAt ? (other, current) : (current, other);
         Tab = GamingTab.Compare;
@@ -348,8 +427,8 @@ public sealed partial class GamingViewModel : PageViewModel
     public async Task CompareSessions(long first, long second)
     {
         await LoadAsync(second);
-        First = Rows.FirstOrDefault(r => r.Id == first);
-        Second = Rows.FirstOrDefault(r => r.Id == second);
+        First = AllRows.FirstOrDefault(r => r.Id == first);
+        Second = AllRows.FirstOrDefault(r => r.Id == second);
         Tab = GamingTab.Compare;
     }
 
@@ -391,7 +470,7 @@ public sealed partial class GamingViewModel : PageViewModel
             _services.History.SetSetting(TargetSetting, target.ToString(CultureInfo.InvariantCulture));
             if (Current is { } row)
             {
-                ShowGroups(row.Session);
+                ShowGroups(Full(row));
             }
         }
 
@@ -407,10 +486,76 @@ public sealed partial class GamingViewModel : PageViewModel
     [RelayCommand]
     public void OpenChanges() => _shell.Navigate("changes");
 
+    /// <summary>Keeps or lets go of the seconds of this session after 30 days.</summary>
+    [RelayCommand]
+    public void ToggleKeep()
+    {
+        if (Current is { } row)
+        {
+            _services.History.KeepSession(row.Id, !row.Session.IsKept);
+            row.Session = row.Session with { IsKept = !row.Session.IsKept };
+        }
+    }
+
+    [RelayCommand]
+    public void Answer(GameChoice question) => Decide(question, RecordMode.Everything);
+
+    [RelayCommand]
+    public void AnswerNo(GameChoice question) => Decide(question, RecordMode.Nothing);
+
+    /// <summary>What to record of the game that is chosen on the Games tab.</summary>
+    [RelayCommand]
+    public void ChooseMode(RecordMode mode)
+    {
+        if (CurrentGame is { Place: { } place } game && game.Mode != mode)
+        {
+            Decide(new GameChoice(place, game.Name, null), mode);
+        }
+    }
+
+    /// <summary>Goes back to what SystemLens would do by itself. A game that only the user knew leaves the list.</summary>
+    [RelayCommand]
+    public void ForgetChoice()
+    {
+        if (CurrentGame is { Place: { } place, IsDecided: true } game)
+        {
+            _services.History.RemoveGameChoice(place);
+            GamesNote = $"SystemLens decides again about {game.Name}." + (game.Sessions.Count > 0 ? " Its sessions stay." : "");
+            _ = ListGamesAsync();
+        }
+    }
+
+    [RelayCommand]
+    public void AddGame()
+    {
+        if (_services.ListPlaces.ChooseProgram() is { } path)
+        {
+            string name = System.IO.Path.GetFileNameWithoutExtension(path);
+            Judgement judged = _services.Auto.Judge.Judge(path, [], []);
+            _services.History.SetGameChoice(new GameChoice(path, judged.As == JudgedAs.Game ? judged.Name : name, judged.AntiCheat is null ? RecordMode.Everything : RecordMode.PlayTime));
+            GamesNote = $"{name} was added.";
+            _ = ListGamesAsync();
+        }
+    }
+
+    [RelayCommand]
+    public void ShowSessionsOfGame()
+    {
+        if (CurrentGame is { } game)
+        {
+            TimeFilter = AllTime;
+            GameFilter = GameFilters.FirstOrDefault(f => f.Game == game.Name) ?? AllGames;
+            Tab = GamingTab.Sessions;
+        }
+    }
+
     protected override void OnShown()
     {
         FrameAccess access = _services.GameRecorder.CheckAccess();
         AccessProblem = access.IsAllowed ? null : access.Problem;
+        AccessCommand = access.IsAllowed ? null : $"Add-LocalGroupMember -SID S-1-5-32-559 -Member \"{(_services.IsDemo ? "Demo" : Environment.UserName)}\"";
+        Auto.Refresh();
+        Questions = [.. _services.History.GameChoices().Where(c => c.Mode is null)];
         ListApps();
         if (!_loaded)
         {
@@ -428,11 +573,21 @@ public sealed partial class GamingViewModel : PageViewModel
         SaveName();
         IsConfirmingErase = false;
         Outcome = null;
+        GamesNote = null;
     }
+
+    partial void OnGameFilterChanged(SessionFilter value) => Filter();
+
+    partial void OnTimeFilterChanged(SessionFilter value) => Filter();
 
     partial void OnTabChanged(GamingTab value)
     {
         SaveName();
+        if (value == GamingTab.Games)
+        {
+            _ = ListGamesAsync();
+        }
+
         if (value == GamingTab.Compare)
         {
             if (First is null && Second is null && (Current ?? (Rows.Count > 0 ? Rows[0] : null)) is { } row)
@@ -456,6 +611,55 @@ public sealed partial class GamingViewModel : PageViewModel
         CurrentName = value?.Name ?? "";
         Describe(value);
     }
+
+    /// <summary>Lets the part in the background record again.</summary>
+    private void LetGo()
+    {
+        _holdBack?.Dispose();
+        _holdBack = null;
+    }
+
+    /// <summary>The part in the background can have saved a session or asked something since.</summary>
+    private void Look()
+    {
+        Auto.Refresh();
+        Questions = Questions is var before && _services.History.GameChoices().Where(c => c.Mode is null).ToArray() is var now && now.SequenceEqual(before) ? before : now;
+        if (_loaded && !IsRecording && !IsWorking && !IsConfirmingErase && _services.History.NewestSession() is var newest && newest > _newest)
+        {
+            _newest = newest;
+            _ = LoadAsync(null);
+        }
+    }
+
+    private void Decide(GameChoice about, RecordMode mode)
+    {
+        _services.History.SetGameChoice(about with { Mode = mode });
+        Questions = [.. Questions.Where(q => q.Place != about.Place)];
+        GamesNote = null;
+        _ = ListGamesAsync();
+    }
+
+    private async Task ListGamesAsync()
+    {
+        string? chosen = CurrentGame?.Name;
+        IReadOnlyList<SessionRow> sessions = AllRows;
+        IReadOnlyList<GameRow> games = await Task.Run(() => GameRow.Build(sessions, _services.Auto.FindGames(), _services.History.GameChoices(), _services.Auto.Judge));
+        Games = games;
+        CurrentGame = games.FirstOrDefault(g => g.Name == chosen) ?? (games.Count > 0 ? games[0] : null);
+    }
+
+    private void Filter()
+    {
+        DateTimeOffset since = TimeFilter?.Days is { } days ? DateTimeOffset.Now.AddDays(-days) : DateTimeOffset.MinValue;
+        long? chosen = Current?.Id;
+        Rows = [.. AllRows.Where(r => r.SortedAt >= since && (GameFilter?.Game is not { } game || game.Equals(r.Game, StringComparison.OrdinalIgnoreCase)))];
+        FilterNote = $"{Format.Plural(Rows.Count, "session", "sessions")}, played {GameRow.Hours(Rows.Sum(r => r.LengthValue))}";
+        EmptyNote = AllRows.Count == 0 ? "No sessions yet." : Rows.Count == 0 ? "No session fits these filters." : null;
+        Current = Rows.FirstOrDefault(r => r.Id == chosen) ?? (Rows.Count > 0 ? Rows[0] : null);
+        OnPropertyChanged(nameof(HasSessions));
+    }
+
+    public bool HasSessions => AllRows.Count > 0;
 
     private bool CanStart() => SelectedApp is not null && !IsRecording && !IsWorking;
 
@@ -525,6 +729,7 @@ public sealed partial class GamingViewModel : PageViewModel
             _recording = null;
             IsRecording = false;
             IsWorking = false;
+            LetGo();
         }
 
         if (saved is not null)
@@ -537,6 +742,11 @@ public sealed partial class GamingViewModel : PageViewModel
     private (long? Id, string? Problem) Save(IRecording recording)
     {
         GameSession session = SessionBuilder.Build(recording.Stop());
+        if (_game is { } game)
+        {
+            session = session with { Game = game.Name, Context = (session.Context ?? new SessionContext()) with { GameBuild = game.Build } };
+        }
+
         return session.CountedSeconds < 1 ? (null, $"Nothing was saved, because {session.App} was not in front long enough. Start the recording, switch to it and stay there.")
             : (_services.History.AddSession(session).Id, null);
     }
@@ -548,7 +758,17 @@ public sealed partial class GamingViewModel : PageViewModel
         SessionRow[] rows;
         try
         {
-            rows = await Task.Run(() => _services.History.Sessions().Select(s => new SessionRow(s, LimitReport.Of(s))).ToArray());
+            rows = await Task.Run(() =>
+            {
+                IReadOnlyList<GameSession> sessions = _services.History.Sessions();
+                Dictionary<string, string> names = new(StringComparer.OrdinalIgnoreCase); // Sessions from before 1.1 know only the program.
+                foreach (GameSession session in sessions.Where(s => s.Game is not null))
+                {
+                    names.TryAdd(session.App, session.Game!);
+                }
+
+                return sessions.Select(s => new SessionRow(s.Game is null && names.TryGetValue(s.App, out string? game) ? s with { Game = game } : s, LimitReport.Of(s))).ToArray();
+            });
         }
         catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or InvalidOperationException)
         {
@@ -558,13 +778,23 @@ public sealed partial class GamingViewModel : PageViewModel
         }
 
         (long? first, long? second) = (First?.Id, Second?.Id);
-        Rows = rows;
+        _newest = rows.Length == 0 ? 0 : rows.Max(r => r.Id);
+        AllRows = rows;
         IsIntroOpen |= rows.Length == 0;
-        EmptyNote = rows.Length > 0 ? null : "No sessions yet.";
-        Current = rows.FirstOrDefault(r => r.Id == wanted) ?? (rows.Length > 0 ? rows[0] : null);
+        SessionFilter[] games = [AllGames, .. rows.Select(r => r.Game).Distinct(StringComparer.CurrentCultureIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase).Select(g => new SessionFilter(g, g))];
+        SessionFilter kept = games.FirstOrDefault(g => g == GameFilter) ?? AllGames;
+        GameFilters = games;
+        GameFilter = select is not null && rows.FirstOrDefault(r => r.Id == select)?.Game is { } shown && kept.Game is not null && kept.Game != shown ? AllGames : kept;
+        TimeFilter = select is null ? TimeFilter : AllTime;
+        Filter();
+        Current = Rows.FirstOrDefault(r => r.Id == wanted) ?? (Rows.Count > 0 ? Rows[0] : null);
         First = rows.FirstOrDefault(r => r.Id == first);
         Second = rows.FirstOrDefault(r => r.Id == second);
         OnPropertyChanged(nameof(CanCompare));
+        if (Tab == GamingTab.Games)
+        {
+            await ListGamesAsync();
+        }
     }
 
     private void Describe(SessionRow? row)
@@ -579,16 +809,25 @@ public sealed partial class GamingViewModel : PageViewModel
             return;
         }
 
-        GameSession session = row.Session;
+        GameSession session = Full(row);
         static SessionReading Reading(string label, string topic, string? value, string unit) => new(label, topic, value ?? "Missing", value is null or "Missing" ? "" : unit);
         static string? Percent(double? value) => value is { } v ? Format.Percent(v) : null;
+        if (session.IsPlayTimeOnly)
+        {
+            Readings = [Reading("Played", "auto-recording", GameRow.Hours(session.CountedSeconds), "with the game in front"), Reading("Open", "auto-recording", GameRow.Hours(session.Seconds), "from start to end")];
+            FrameTimes = null;
+            (LimitDetail, Action) = ([], null);
+            Detail = [new DetailPart("Keep in mind", [new DetailItem("Only the play time of this game is recorded. The tab Games says why and lets you change it.")])];
+            return;
+        }
+
         Readings =
         [
             Reading("Average", "frame-rate", row.Average, "frames a second"),
             Reading("Slowest 1%", "slowest-frames", row.Slowest, "frames a second"),
             Reading("Stutters", "stutter", row.Stutters, "a minute"),
-            Reading("Graphics card", "gpu", Percent(session.Average(s => s.Graphics)), "busy"),
-            Reading("Busiest thread", "performance-limit", Percent(session.Average(s => s.BusiestThread)), "busy"),
+            Reading("Graphics card", "gpu", Percent(Value(session, "graphics")), "busy"),
+            Reading("Busiest thread", "performance-limit", Percent(Value(session, "thread")), "busy"),
         ];
         FrameTimes = Chart(session);
         ShowGroups(session);
@@ -599,6 +838,7 @@ public sealed partial class GamingViewModel : PageViewModel
             new("Check it yourself", [new DetailItem(row.Limit.HowToCheck)]),
         ];
         DetailItem[] notes = session.Frames is { } frames ? [.. Notes(session, frames).Select(n => new DetailItem(n))] : [new DetailItem("Frame rates are missing. " + session.FramesProblem)];
+        notes = row.Session.HasSeconds ? notes : [.. notes, new DetailItem($"This session is older than {Core.History.HistoryStore.SecondsRetention.Days} days, so only its results are kept. The charts and the list of stutters are gone.")];
         Detail = notes.Length > 0 ? [new DetailPart("Keep in mind", notes)] : [];
         Action = row.Limit.Action;
     }
@@ -611,9 +851,14 @@ public sealed partial class GamingViewModel : PageViewModel
         }
     }
 
+    /// <summary>The list holds only summaries. The seconds are read for the session that is looked at.</summary>
+    private GameSession Full(SessionRow row) => row.Session.HasSeconds && _services.History.Session(row.Id) is { } whole ? whole : row.Session;
+
+    private static double? Value(GameSession session, string metric) => SessionMetrics.All.First(m => m.Key == metric).Value(session);
+
     private static bool IsTarget(int rate) => rate is >= 10 and <= 1000;
 
-    private static FrameChartData? Chart(GameSession session) => session.Frames is not { } frames ? null
+    private static FrameChartData? Chart(GameSession session) => session.Frames is not { } frames || session.Timeline.Count == 0 ? null
         : new FrameChartData([.. session.Timeline.Select(s => new FrameChartSecond(s.Counts, s.Counts ? s.AverageMilliseconds : null, s.Counts ? s.LongestMilliseconds : null))], frames.MedianMilliseconds);
 
     private static IEnumerable<string> Notes(GameSession session, FrameSummary frames)
@@ -660,14 +905,14 @@ public sealed partial class GamingViewModel : PageViewModel
 
         if (First is not { } first || Second is not { } second)
         {
-            ComparisonHeadline = Rows.Count < 2 ? "It takes two sessions of the same app. Record one before a change and one after it." : "Choose two sessions of the same app.";
+            ComparisonHeadline = Comparable.Count < 2 ? "It takes two sessions of the same app. Record one before a change and one after it." : "Choose two sessions of the same app.";
             Measures = [];
             ComparisonDetail = [];
             (FirstFrames, SecondFrames) = (null, null);
             return;
         }
 
-        SessionComparison result = SessionComparison.Of(first.Session, second.Session, [.. Rows.Select(r => r.Session)]);
+        SessionComparison result = SessionComparison.Of(first.Session, second.Session, [.. AllRows.Select(r => r.Session)]);
         ComparisonHeadline = result.Headline;
         Measures = result.Measures;
         if (result.Refusal is not null)
@@ -677,10 +922,10 @@ public sealed partial class GamingViewModel : PageViewModel
             return;
         }
 
-        FrameChartData a = Chart(first.Session)!;
-        FrameChartData b = Chart(second.Session)!;
-        double top = Math.Max(FrameChart.Top(a), FrameChart.Top(b));
-        (FirstFrames, SecondFrames) = (a with { Top = top }, b with { Top = top });
+        FrameChartData? a = Chart(Full(first));
+        FrameChartData? b = Chart(Full(second));
+        double top = Math.Max(a is null ? 0 : FrameChart.Top(a), b is null ? 0 : FrameChart.Top(b));
+        (FirstFrames, SecondFrames) = a is null || b is null ? (null, null) : (a with { Top = top }, b with { Top = top });
         ComparisonDetail =
         [
             new("Limited by", [new DetailItem("First: " + first.Limit.Title + "."), new DetailItem("Second: " + second.Limit.Title + ".")]),

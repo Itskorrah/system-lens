@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using SystemLens.Core.Actions;
 using SystemLens.Core.Gaming;
+using SystemLens.Core.Gaming.Automatic;
 using SystemLens.Core.Telemetry;
 
 namespace SystemLens.Core.History;
@@ -21,7 +22,9 @@ public sealed class HistoryStore : IActionJournal, IDisposable
     public static readonly TimeSpan VolumeRetention = TimeSpan.FromDays(730);
     public static readonly TimeSpan NoticedRetention = TimeSpan.FromDays(30);
     public const int ScansKeptPerRoot = 20;
-    public const int SessionsKept = 100;
+
+    /// <summary>After this only the summary of a session stays, unless the user wants to keep all of it.</summary>
+    public static readonly TimeSpan SecondsRetention = TimeSpan.FromDays(30);
 
     private const int SchemaVersion = 1;
     private const int Damaged = 11;
@@ -177,6 +180,7 @@ public sealed class HistoryStore : IActionJournal, IDisposable
         Execute("DELETE FROM minute WHERE at < $a", (now - MinuteRetention).ToUnixTimeSeconds());
         Execute("DELETE FROM volume WHERE day < $a", Day(DateOnly.FromDateTime((now - VolumeRetention).UtcDateTime)));
         Execute("DELETE FROM noticed WHERE at < $a", (now - NoticedRetention).ToUnixTimeSeconds());
+        ReduceSessions(now);
     }
 
     /// <summary>How one part of the PC looked the last time. ChangeMemory decides what is in it.</summary>
@@ -194,23 +198,75 @@ public sealed class HistoryStore : IActionJournal, IDisposable
 
     public void ClearSeen() => Execute("DELETE FROM seen; DELETE FROM noticed;");
 
-    /// <summary>Saves a recorded session and lets go of the oldest ones above the limit. Returns it with its new id.</summary>
+    /// <summary>Saves a recorded session together with its summary. Returns it with its new id.</summary>
     public GameSession AddSession(GameSession session)
     {
+        byte[] data = SessionData.Write(session);
+        byte[] summary = SessionData.Write(session.Reduced());
         lock (_gate)
         {
-            using SqliteTransaction transaction = _connection.BeginTransaction();
-            Run(transaction, "INSERT INTO session(at, app, name, data) VALUES($a, $b, $c, $d)", session.StartedAt.ToUnixTimeMilliseconds(), session.App, session.Name, SessionData.Write(session));
-            long id = Query("SELECT last_insert_rowid()", r => r.GetInt64(0))[0];
-            Run(transaction, "DELETE FROM session WHERE id NOT IN (SELECT id FROM session ORDER BY at DESC, id DESC LIMIT $a)", SessionsKept);
-            transaction.Commit();
-            return session with { Id = id };
+            Execute("INSERT INTO session(at, app, name, data, summary) VALUES($a, $b, $c, $d, $e)", session.StartedAt.ToUnixTimeMilliseconds(), session.App, session.Name, data, summary);
+            return session with { Id = Query("SELECT last_insert_rowid()", r => r.GetInt64(0))[0], HasSeconds = session.Timeline.Count > 0 };
         }
     }
 
-    /// <summary>Newest first. One that cannot be read, for example from a later version, is left out.</summary>
-    public IReadOnlyList<GameSession> Sessions() =>
-        [.. Query("SELECT id, name, data FROM session ORDER BY at DESC, id DESC", r => SessionData.Read(r.GetFieldValue<byte[]>(2)) is { } session ? session with { Id = r.GetInt64(0), Name = r.GetString(1) } : null).OfType<GameSession>()];
+    /// <summary>
+    /// The summaries of all sessions, newest first. One that cannot be read, for example from a later version, is left out.
+    /// The first time, this works out the summaries of sessions from before version 1.1.
+    /// </summary>
+    public IReadOnlyList<GameSession> Sessions()
+    {
+        foreach (long id in Query("SELECT id FROM session WHERE summary IS NULL", r => r.GetInt64(0)))
+        {
+            Summarise(id);
+        }
+
+        return [.. Query("SELECT id, name, summary, keep, reduced FROM session WHERE summary IS NOT NULL ORDER BY at DESC, id DESC",
+            r => SessionData.Read(r.GetFieldValue<byte[]>(2)) is { } session ? session with { Id = r.GetInt64(0), Name = r.GetString(1), IsKept = r.GetInt64(3) != 0, HasSeconds = r.GetInt64(4) == 0 && !session.IsPlayTimeOnly } : null).OfType<GameSession>()];
+    }
+
+    /// <summary>One session with everything that is still kept of it. Null when it is gone or cannot be read.</summary>
+    public GameSession? Session(long id) =>
+        Query("SELECT name, data, keep, reduced FROM session WHERE id = $a",
+            r => SessionData.Read(r.GetFieldValue<byte[]>(1)) is { } session ? session with { Id = id, Name = r.GetString(0), IsKept = r.GetInt64(2) != 0, HasSeconds = r.GetInt64(3) == 0 && !session.IsPlayTimeOnly } : null, id) is [{ } found] ? found : null;
+
+    /// <summary>The number of the last session that was saved, to notice a new one cheaply.</summary>
+    public long NewestSession() => Query("SELECT COALESCE(MAX(id), 0) FROM session", r => r.GetInt64(0))[0];
+
+    /// <summary>What the sessions take up in the history file.</summary>
+    public long SessionBytes() => Query("SELECT COALESCE(SUM(length(data) + COALESCE(length(summary), 0)), 0) FROM session", r => r.GetInt64(0))[0];
+
+    /// <summary>A kept session stays complete for as long as the user wants. Letting go of it takes effect at the next start.</summary>
+    public void KeepSession(long id, bool keep) => Execute("UPDATE session SET keep = $b WHERE id = $a", id, keep ? 1 : 0);
+
+    /// <summary>Lets go of the seconds of old sessions. Their summaries stay.</summary>
+    public void ReduceSessions(DateTimeOffset now)
+    {
+        foreach (long id in Query("SELECT id FROM session WHERE at < $a AND keep = 0 AND reduced = 0", r => r.GetInt64(0), (now - SecondsRetention).ToUnixTimeMilliseconds()))
+        {
+            Summarise(id);
+
+            // The summary goes where the seconds were, so that older versions can still show it. One that cannot be read stays as it is.
+            Execute("UPDATE session SET data = summary, reduced = 1 WHERE id = $a AND summary IS NOT NULL", id);
+        }
+    }
+
+    private void Summarise(long id)
+    {
+        if (Query("SELECT data FROM session WHERE id = $a AND summary IS NULL", r => SessionData.Read(r.GetFieldValue<byte[]>(0)), id) is [{ } session])
+        {
+            Execute("UPDATE session SET summary = $b WHERE id = $a", id, SessionData.Write(session.Reduced()));
+        }
+    }
+
+    /// <summary>What the user decided about programs, and questions that wait for an answer.</summary>
+    public IReadOnlyList<GameChoice> GameChoices() =>
+        Query("SELECT place, name, mode FROM game ORDER BY name", r => new GameChoice(r.GetString(0), r.GetString(1), !r.IsDBNull(2) && Enum.TryParse(r.GetString(2), out RecordMode mode) ? mode : null));
+
+    public void SetGameChoice(GameChoice choice) =>
+        Execute("INSERT OR REPLACE INTO game(place, name, mode) VALUES($a, $b, $c)", choice.Place, choice.Name, choice.Mode?.ToString());
+
+    public void RemoveGameChoice(string place) => Execute("DELETE FROM game WHERE place = $a", place);
 
     public void RenameSession(long id, string name) => Execute("UPDATE session SET name = $b WHERE id = $a", id, name);
 
@@ -363,12 +419,33 @@ public sealed class HistoryStore : IActionJournal, IDisposable
                 """);
         }
 
+        else if (Query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'game'", r => 1).Count == 0
+            && Query("PRAGMA quick_check(1)", r => r.GetString(0)) is not ["ok"])
+        {
+            // Version 1.1 adds to the file once. A damaged one stays exactly as it is, so that it can be put aside whole.
+            throw new SqliteException("The history file is damaged.", Damaged);
+        }
+
         // Older versions ignore tables they do not know, but refuse a file with a higher version number. So these do not raise it.
         Execute("""
             CREATE TABLE IF NOT EXISTS seen(part TEXT PRIMARY KEY, at INTEGER NOT NULL, state TEXT NOT NULL) WITHOUT ROWID;
             CREATE TABLE IF NOT EXISTS noticed(id INTEGER PRIMARY KEY, at INTEGER NOT NULL, change TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS session(id INTEGER PRIMARY KEY, at INTEGER NOT NULL, app TEXT NOT NULL, name TEXT NOT NULL, data BLOB NOT NULL);
+            CREATE TABLE IF NOT EXISTS game(place TEXT PRIMARY KEY, name TEXT NOT NULL, mode TEXT) WITHOUT ROWID;
             """);
+
+        // The window and the automatic recorder can start at the same moment, so the look and the change belong together.
+        Execute("BEGIN IMMEDIATE");
+        var columns = new HashSet<string>(Query("SELECT name FROM pragma_table_info('session')", r => r.GetString(0)));
+        foreach ((string name, string kind) in new[] { ("summary", "BLOB"), ("keep", "INTEGER NOT NULL DEFAULT 0"), ("reduced", "INTEGER NOT NULL DEFAULT 0") })
+        {
+            if (!columns.Contains(name))
+            {
+                Execute($"ALTER TABLE session ADD COLUMN {name} {kind}");
+            }
+        }
+
+        Execute("COMMIT");
     }
 
     private int Execute(string sql, params object?[] values)

@@ -4,6 +4,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.1.0-alpha.2] - 2026-12-29
+
+### Added
+
+- **Record my games automatically**, a switch on the Gaming page and in Settings. It is off as delivered. When it is on, SystemLens starts with Windows without a window, waits for a game and saves a session when the game ends. An icon beside the clock opens SystemLens, pauses and quits.
+- A tab Games: every game with its play time, and what is recorded of it. Games of Steam, Epic Games, GOG, Ubisoft, Xbox and Riot Games are recognised. SystemLens asks once about other programs that fill the screen, and you can add games yourself.
+- For games with strict anti-cheat, such as League of Legends, only the play time is recorded until you choose otherwise.
+- Filters for the sessions by game and by time.
+- How to allow frame rates once, step by step, and what that also allows.
+
+### Changed
+
+- The limit of 100 sessions is gone. After 30 days a session keeps only its results, about 2 KB, unless you choose "Keep in full". Settings says how much space all of them take up.
+- Starting SystemLens a second time brings the open window to the front.
+
 ## [1.1.0-alpha.1] - 2026-12-29
 
 ### Added

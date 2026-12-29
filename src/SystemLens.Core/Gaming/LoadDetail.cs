@@ -120,6 +120,9 @@ public sealed record SessionContext
     /// <summary>From the program file of the game. Many games never change it.</summary>
     public string? GameVersion { get; init; }
 
+    /// <summary>The number that the launcher gives to this state of the game. It changes with every update.</summary>
+    public string? GameBuild { get; init; }
+
     /// <summary>Such as "25H2 (26200.1234)".</summary>
     public string? Windows { get; init; }
     public PowerMode? PowerMode { get; init; }

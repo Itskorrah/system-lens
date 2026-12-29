@@ -30,6 +30,7 @@ public sealed class GameRecorder : IGameRecorder
 internal sealed class Recording : IRecording
 {
     private const int LooksPerReading = 4;
+    private const double LongestGap = 10;
     private static readonly TimeSpan LookEvery = TimeSpan.FromMilliseconds(1000.0 / LooksPerReading);
     private readonly RunningApp _app;
     private readonly MachineProfile? _machine;
@@ -73,7 +74,7 @@ internal sealed class Recording : IRecording
             _framesProblem = ex.Message;
         }
 
-        _version = Task.Run(() => app.ProcessIds.Select(GameFile.PathOf).OfType<string>().FirstOrDefault() is { } path ? GameFile.VersionOf(path) : null);
+        _version = Task.Run(() => app.ProcessIds.Select(ProgramNative.PathOf).OfType<string>().FirstOrDefault() is { } path ? GameFile.VersionOf(path) : null);
         _thread = new Thread(Watch) { IsBackground = true, Name = "Recording" };
         _thread.Start();
     }
@@ -187,6 +188,11 @@ internal sealed class Recording : IRecording
             window = isInFront ? front : window;
             lock (_gate)
             {
+                if (now - last > LongestGap)
+                {
+                    since = null; // The PC slept, and nobody played then.
+                }
+
                 if (isInFront && since is not null)
                 {
                     _inFront[^1] = new Stretch(since.Value, now);

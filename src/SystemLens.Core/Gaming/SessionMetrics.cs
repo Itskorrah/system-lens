@@ -13,7 +13,7 @@ public enum MetricGroup { Frames, Stutters, Screen, Graphics, Processor, Memory,
 /// <summary>One number that a session can give, in words that need no other knowledge.</summary>
 /// <param name="Key">Stays the same between versions.</param>
 /// <param name="Explanation">What it means, in one or two sentences.</param>
-public sealed record Metric(string Key, MetricGroup Group, string Label, MetricUnit Unit, Better Better, Func<GameSession, double?> Value, string Explanation)
+public sealed record Metric(string Key, MetricGroup Group, string Label, MetricUnit Unit, Better Better, Func<GameSession, double?> Read, string Explanation)
 {
     /// <summary>A second number beside the first, such as the highest temperature beside the average.</summary>
     public Func<GameSession, double?>? Second { get; init; }
@@ -21,8 +21,13 @@ public sealed record Metric(string Key, MetricGroup Group, string Label, MetricU
     /// <summary>With {0} for the second number.</summary>
     public string SecondText { get; init; } = "at most {0}";
 
+    /// <summary>Null when the session has no reading for it.</summary>
+    public double? Value(GameSession session) => session.Digest is { } digest ? digest.Values.GetValueOrDefault(Key)?[0] : Read(session);
+
+    public double? SecondValue(GameSession session) => session.Digest is { } digest ? digest.Values.GetValueOrDefault(Key) is [_, var second] ? second : null : Second?.Invoke(session);
+
     public string? Text(GameSession session) => Value(session) is not { } value ? null
-        : Second?.Invoke(session) is { } second ? $"{Show(value)}, {string.Format(CultureInfo.CurrentCulture, SecondText, Show(second))}" : Show(value);
+        : SecondValue(session) is { } second ? $"{Show(value)}, {string.Format(CultureInfo.CurrentCulture, SecondText, Show(second))}" : Show(value);
 
     public string Show(double value) => Unit switch
     {
