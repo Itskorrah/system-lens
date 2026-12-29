@@ -141,7 +141,7 @@ internal static class TableKeys
         return null;
     }
 
-    private static IEnumerable<T> Descendants<T>(DependencyObject from)
+    internal static IEnumerable<T> Descendants<T>(DependencyObject from)
         where T : DependencyObject
     {
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(from); i++)

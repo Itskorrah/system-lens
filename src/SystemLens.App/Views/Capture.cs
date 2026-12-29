@@ -6,6 +6,7 @@ using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using SystemLens.App.Controls;
 using SystemLens.App.Services;
 using SystemLens.App.ViewModels;
 using SystemLens.Core.Actions;
@@ -323,6 +324,17 @@ internal static class Capture
                 await Shoot(before + "gaming-" + name.Split(' ')[0].ToLowerInvariant() + after, width, height, scale);
             }
 
+            GamingPage page = TableKeys.Descendants<GamingPage>(window).First();
+            foreach (Core.Gaming.MetricGroup kind in after.Length > 0 ? Enum.GetValues<Core.Gaming.MetricGroup>() : [Core.Gaming.MetricGroup.Frames, Core.Gaming.MetricGroup.Graphics])
+            {
+                view.Current = view.Rows.First(r => kind == Core.Gaming.MetricGroup.Stutters ? r.App == "OldQuest" : r.Name == "New driver");
+                page.ShowGroup(kind);
+                await Shoot(before + "gaming-group-" + kind.ToString().ToLowerInvariant() + after, width, height, scale);
+            }
+
+            view.ToggleIntro();
+            await Shoot(before + "gaming-intro" + after, width, height, scale);
+            view.ToggleIntro();
             view.Current = view.Rows.First(r => r.App == "OldQuest");
             view.AskErase();
             await Shoot(before + "gaming-processor" + after, width, height, scale);

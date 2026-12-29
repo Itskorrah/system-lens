@@ -98,6 +98,9 @@ public partial class FrameTraceTests
         Assert.Equal([200, 20], surfaces.Select(s => s.Length));
         Assert.All(surfaces[0], f => Assert.Equal((Environment.ProcessId, (byte)0), (f.ProcessId, f.SyncInterval!.Value)));
         Assert.All(surfaces[1], f => Assert.Equal((byte)1, f.SyncInterval!.Value));
+        // The window is far outside the screen, so nothing is asked about what was seen, only that nothing impossible is said.
+        Assert.All(surfaces[0], f => Assert.InRange(f.CallMilliseconds!.Value, 0, 5000));
+        Assert.All(surfaces[0], f => Assert.True(f.DelayMilliseconds is null || f.Fate == FrameFate.Shown));
         for (int i = 0; i < 200; i++)
         {
             // Both sides use the same clock, so no allowance is needed, however busy the machine is.
@@ -152,6 +155,20 @@ public partial class FrameTraceTests
         Assert.All(raw.Load, l => Assert.InRange(l.MemoryAvailableBytes!.Value, 1, l.MemoryTotalBytes!.Value));
         Assert.Equal(FrameTrace.HasRight(), raw.Frames is not null);
         Assert.Equal(FrameTrace.HasRight() ? null : FrameTrace.NeedsRight, raw.FramesProblem);
+
+        LoadDetail[] details = [.. raw.Load.Skip(1).Select(l => l.Detail!)];
+        Assert.All(details, d => Assert.InRange(d.AppMemoryMegabytes!.Value, 1, 64_000));
+        Assert.All(details, d => Assert.InRange(d.AppProcessorPercent!.Value, 0, 100));
+        Assert.All(details, d => Assert.True(d.BusiestCorePercent is null or (>= 0 and <= 100)));
+        Assert.All(details, d => Assert.True(d.Temperature is null or (> 0 and < 130)));
+        SessionContext context = raw.Context!;
+        Assert.InRange(context.WindowWidth!.Value, 1, 4000);
+        Assert.InRange(context.DisplayWidth!.Value, 300, 16_000);
+        Assert.False(context.FillsScreen);
+        Assert.Equal(Environment.ProcessorCount, context.Cores?.Count ?? Environment.ProcessorCount);
+        Assert.NotEmpty(context.Threads!);
+        Assert.NotEmpty(context.GameVersion!); // Of the test program itself.
+        Assert.Null(context.GraphicsCard is null ? null : context.DriverVersion); // Nobody told the recorder about the machine.
 
         GameSession session = SessionBuilder.Build(raw);
         Assert.InRange(session.CountedSeconds, 2, 6);

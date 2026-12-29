@@ -17,10 +17,71 @@
         </ItemsControl>
       </Grid>
     </DataTemplate>
+    <DataTemplate x:Key="Group">
+      <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,10">
+        <v:Disclosure Header="{Binding Title}" Summary="{Binding Summary}" IsExpanded="{Binding IsOpen}">
+          <StackPanel Margin="0,8,0,6">
+            <StackPanel Visibility="{Binding Bars, Converter={StaticResource NotEmpty}}" Margin="0,0,0,12">
+              <TextBlock Text="{Binding BarsLabel}" Style="{StaticResource Small}" />
+              <c:BarChart Data="{Binding Bars}" Height="120" Margin="0,6,0,0" AutomationProperties.Name="{Binding BarsLabel}" />
+            </StackPanel>
+            <ItemsControl ItemsSource="{Binding Charts}" Focusable="False">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <StackPanel Margin="0,0,20,12">
+                    <TextBlock Text="{Binding Label}" Style="{StaticResource Small}" />
+                    <c:LineChart Data="{Binding Data}" Height="64" Margin="0,4,0,0" AutomationProperties.Name="{Binding Label}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ItemsControl ItemsSource="{Binding Lines}" Focusable="False">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Grid Margin="0,4">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="1.1*" /><ColumnDefinition Width="1.1*" /><ColumnDefinition Width="2.4*" /></Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Label}" TextWrapping="Wrap" Margin="0,0,12,0" />
+                    <TextBlock Grid.Column="1" Text="{Binding Value}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,12,0" />
+                    <TextBlock Grid.Column="2" Text="{Binding Explanation}" Style="{StaticResource Muted}" TextWrapping="Wrap" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <DockPanel Visibility="{Binding HasTarget, Converter={StaticResource Visible}}" Margin="0,8,0,0">
+              <TextBlock Text="A frame rate you want to reach" VerticalAlignment="Center" />
+              <TextBox Text="{Binding DataContext.TargetText, RelativeSource={RelativeSource AncestorType=UserControl}, UpdateSourceTrigger=PropertyChanged}" LostKeyboardFocus="OnTargetLeft" PreviewKeyDown="OnTargetKey" Width="64" MaxLength="4" Margin="12,0,0,0" HorizontalAlignment="Left" AutomationProperties.Name="A frame rate you want to reach" />
+            </DockPanel>
+            <StackPanel Visibility="{Binding Stutters, Converter={StaticResource NotEmpty}}" Margin="0,8,0,0">
+              <TextBlock Text="The longest first. The time counts from the start of the recording." Style="{StaticResource Small}" Margin="0,0,0,4" />
+              <ItemsControl ItemsSource="{Binding Stutters}" Focusable="False" AutomationProperties.Name="Stutters and pauses, the longest first">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Grid Margin="0,3">
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="56" /><ColumnDefinition Width="96" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                      <TextBlock Text="{Binding At}" />
+                      <TextBlock Grid.Column="1" Text="{Binding Length}" FontWeight="SemiBold" />
+                      <TextBlock Grid.Column="2" Text="{Binding Note}" Style="{StaticResource Muted}" TextWrapping="Wrap" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Button Content="{Binding MoreStutters}" Click="OnMoreStutters" HorizontalAlignment="Left" Margin="0,6,0,0" Visibility="{Binding MoreStutters, Converter={StaticResource NotEmpty}}" />
+            </StackPanel>
+            <TextBlock Text="{Binding Unknown}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding Unknown, Converter={StaticResource NotEmpty}}" />
+            <Button Content="More about this" Style="{StaticResource Term}" CommandParameter="{Binding Topic}" HorizontalAlignment="Left" Margin="0,10,0,0" />
+          </StackPanel>
+        </v:Disclosure>
+      </Border>
+    </DataTemplate>
     <DataTemplate x:Key="SessionChoice"><TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" /></DataTemplate>
   </UserControl.Resources>
   <DockPanel Margin="28,24,24,0">
     <TextBlock DockPanel.Dock="Top" Text="Gaming" Style="{StaticResource PageTitle}" />
+    <DockPanel DockPanel.Dock="Top" Margin="0,4,0,0">
+      <Button x:Name="IntroButton" DockPanel.Dock="Right" Content="How to use this page" Command="{Binding ToggleIntroCommand}" Style="{StaticResource QuietButton}" VerticalAlignment="Top" Margin="16,-8,0,-8" />
+      <TextBlock x:Name="Purpose" Text="See how smoothly your games run, what holds them back, and whether a change made them faster." Style="{StaticResource Muted}" TextWrapping="Wrap" />
+    </DockPanel>
     <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Margin="0,8,0,0">
       <StackPanel Orientation="Horizontal">
         <RadioButton Content="Sessions" Style="{StaticResource ViewTab}" GroupName="GamingTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Sessions}" />
@@ -33,6 +94,12 @@
       <Grid Visibility="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Sessions}" Margin="0,14,0,0">
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
         <StackPanel x:Name="Head">
+          <Border Visibility="{Binding IsIntroOpen, Converter={StaticResource Visible}}" Background="{DynamicResource AccentSoft}" CornerRadius="8" Padding="16,12" Margin="0,0,0,14">
+            <StackPanel>
+              <TextBlock TextWrapping="Wrap" LineHeight="20"><Run Text="1." FontWeight="SemiBold" /> Start your game. Then choose it below and press “Start recording”.<LineBreak /><Run Text="2." FontWeight="SemiBold" /> Switch back to the game and play for a minute or two. SystemLens counts each picture that the game draws.<LineBreak /><Run Text="3." FontWeight="SemiBold" /> Come back here and stop. You see how smooth it was and whether the graphics card, the processor or a limit held it back.<LineBreak /><Run Text="4." FontWeight="SemiBold" /> To test a change, such as a new driver or setting, record the same scene again and press “Compare”.</TextBlock>
+              <TextBlock Text="Two numbers matter most. The average says how smooth it was overall, and the slowest 1% says how bad the worst moments were. Click an underlined word to have it explained." Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0" />
+            </StackPanel>
+          </Border>
           <TextBlock TextWrapping="Wrap" MaxWidth="820" HorizontalAlignment="Left" LineHeight="19" Margin="0,0,0,10" Visibility="{Binding AccessProblem, Converter={StaticResource NotEmpty}}"><Run Text="Frame rates cannot be recorded here." FontWeight="SemiBold" /> <Run Text="{Binding AccessProblem, Mode=OneWay}" /> <Run Text="A session still shows how busy the processor, graphics card and memory were." /></TextBlock>
           <Button Content="What can I do about it?" Style="{StaticResource Term}" CommandParameter="frame-recording" Margin="0,0,0,14" Visibility="{Binding AccessProblem, Converter={StaticResource NotEmpty}}" />
           <DockPanel Visibility="{Binding IsRecording, Converter={StaticResource Hidden}}">
@@ -108,18 +175,16 @@
                 <TextBlock Text="Frame times. The line is the average of each second, and the bars reach up to its longest frame. Lower and flatter is smoother." Style="{StaticResource Small}" />
                 <c:FrameChart Data="{Binding FrameTimes}" Height="150" Margin="0,6,0,0" AutomationProperties.Name="Frame times during the session" />
               </StackPanel>
-              <UniformGrid Rows="1" Margin="0,14,0,0">
-                <StackPanel Margin="0,0,12,0" Visibility="{Binding GraphicsUse, Converter={StaticResource NotEmpty}}">
-                  <TextBlock Text="Graphics card" Style="{StaticResource Small}" />
-                  <c:LineChart Data="{Binding GraphicsUse}" Height="64" Margin="0,4,0,0" AutomationProperties.Name="Graphics card during the session" />
-                </StackPanel>
-                <StackPanel Margin="12,0,0,0" Visibility="{Binding ThreadUse, Converter={StaticResource NotEmpty}}">
-                  <TextBlock Text="Busiest thread of the app" Style="{StaticResource Small}" />
-                  <c:LineChart Data="{Binding ThreadUse}" Height="64" Margin="0,4,0,0" AutomationProperties.Name="Busiest thread during the session" />
-                </StackPanel>
-              </UniformGrid>
               <ItemsControl ItemsSource="{Binding Detail}" Focusable="False" Margin="0,8,0,0" ItemTemplate="{StaticResource Part}" />
-              <Button Content="{Binding Action.Label, FallbackValue=Open}" Command="{Binding GoCommand}" CommandParameter="{Binding Action}" HorizontalAlignment="Left" Margin="132,8,0,0" Visibility="{Binding Action, Converter={StaticResource NotEmpty}}" />
+              <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Margin="0,16,0,0" Padding="0,10">
+                <v:Disclosure Header="Why this limit" Summary="and how to check it">
+                  <StackPanel>
+                    <ItemsControl ItemsSource="{Binding LimitDetail}" Focusable="False" ItemTemplate="{StaticResource Part}" />
+                    <Button Content="{Binding Action.Label, FallbackValue=Open}" Command="{Binding GoCommand}" CommandParameter="{Binding Action}" HorizontalAlignment="Left" Margin="132,8,0,0" Visibility="{Binding Action, Converter={StaticResource NotEmpty}}" />
+                  </StackPanel>
+                </v:Disclosure>
+              </Border>
+              <ItemsControl x:Name="GroupList" ItemsSource="{Binding Groups}" Focusable="False" ItemTemplate="{StaticResource Group}" />
             </StackPanel>
             </Grid>
           </ScrollViewer>

@@ -7,8 +7,11 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using SystemLens.App.Controls;
 using SystemLens.App.Theme;
 using SystemLens.App.ViewModels;
+using SystemLens.App.Views;
+using SystemLens.Core.Gaming;
 using SystemLens.Core.Knowledge;
 
 namespace SystemLens.App.Tests;
@@ -184,7 +187,236 @@ public partial class ScreenTests
     [Fact]
     public Task Every_screen_loads_without_binding_errors_and_names_its_controls_in_a_contrast_theme() => LoadEveryScreen(ThemeChoice.Dark, ContrastColors.Known["desert"]);
 
-    private static Task LoadEveryScreen(ThemeChoice theme, ContrastColors? contrast = null) => Ui.WithDemo(async (shell, services) =>
+    // The Gaming page alone, because all of it at once takes too long on a busy machine.
+    [Fact]
+    public Task Every_gaming_screen_loads_without_binding_errors_and_names_its_controls_in_light() => LoadGaming(ThemeChoice.Light);
+
+    [Fact]
+    public Task Every_gaming_screen_loads_without_binding_errors_and_names_its_controls_in_dark() => LoadGaming(ThemeChoice.Dark);
+
+    [Fact]
+    public Task Every_gaming_screen_loads_without_binding_errors_and_names_its_controls_in_a_contrast_theme() => LoadGaming(ThemeChoice.Dark, ContrastColors.Known["desert"]);
+
+    private static Task LoadGaming(ThemeChoice theme, ContrastColors? contrast = null) => Load(theme, contrast, async (shell, _, window, Check) =>
+    {
+        GamingViewModel gaming = shell.Gaming;
+        shell.SelectedPage = gaming;
+        await Ui.Until(() => gaming.Rows.Count > 0);
+        foreach (SessionRow row in gaming.Rows)
+        {
+            gaming.Current = row;
+            await Check("gaming session " + row.Label);
+        }
+
+        GamingPage gamingPage = TableKeys.Descendants<GamingPage>(window).First();
+        foreach (MetricGroup kind in Enum.GetValues<MetricGroup>())
+        {
+            gaming.Current = gaming.Rows.First(r => r.App == "OldQuest");
+            gamingPage.ShowGroup(kind);
+            await Check("gaming, group " + kind);
+        }
+
+        gaming.ToggleIntro();
+        await Check("gaming, introduction");
+        gaming.ToggleIntro();
+        gaming.AskErase();
+        await Check("gaming, erase");
+        await gaming.StartAsync();
+        await Check("gaming, recording");
+        gaming.Discard();
+        gaming.IsChoosing = true;
+        await Check("gaming, choosing an app");
+        gaming.IsChoosing = false;
+        gaming.Current = gaming.Rows.First(r => r.Name == "New driver");
+        gaming.ShowComparison();
+        await Check("gaming, compare");
+        gaming.Tab = GamingTab.Method;
+        await Check("gaming, method");
+        gaming.Tab = GamingTab.Sessions;
+    });
+
+    private static Task LoadEveryScreen(ThemeChoice theme, ContrastColors? contrast = null) => Load(theme, contrast, async (shell, services, _, Check) =>
+    {
+        foreach (PageViewModel page in shell.Pages.Append(shell.Settings))
+        {
+            shell.SelectedPage = page;
+            await Check(page.Id);
+        }
+
+        ChangesViewModel changes = shell.Pages.OfType<ChangesViewModel>().Single();
+        shell.SelectedPage = changes;
+        await shell.Changes.RefreshAsync();
+        changes.ShowStandout();
+        await Check("changes, problem");
+        changes.ShowRoutine = true;
+        changes.Current = changes.Rows.First(r => r.Change?.Action is not null);
+        await Check("changes, change");
+        changes.Tab = ChangesTab.Sources;
+        await Check("changes, sources");
+        shell.SelectedPage = shell.Settings;
+        shell.Settings.AskEraseSessions();
+        shell.Settings.AskForget();
+        await Check("settings, erase what was remembered");
+        shell.SelectedPage = shell.Storage;
+        await shell.Storage.StartScanAsync(@"C:\");
+        await shell.Storage.FindDuplicatesAsync();
+        foreach (StorageTab tab in Enum.GetValues<StorageTab>())
+        {
+            shell.Storage.Tab = tab;
+            await Ui.Until(() => !shell.Storage.IsMeasuringCleanup);
+            await Check("storage " + tab);
+        }
+
+        shell.Storage.Tab = StorageTab.Developer;
+        shell.Storage.DeveloperView = DeveloperView.Repositories;
+        await Ui.Until(() => shell.Storage.Repositories.Rows.Count > 0);
+        shell.Storage.Repositories.Current = shell.Storage.Repositories.Rows[0];
+        await Check("repositories");
+        shell.Storage.DeveloperView = DeveloperView.Caches;
+        await Ui.Until(() => shell.Storage.Caches.Rows.Count > 0);
+        shell.Storage.Caches.Current = shell.Storage.Caches.Rows[0];
+        await Check("package caches");
+        shell.Storage.Tab = StorageTab.Cleanup;
+
+        shell.Storage.Tab = StorageTab.Map;
+        shell.Storage.Selection = [(@"C:\pagefile.sys", false, 1)];
+        await Ui.Until(() => shell.Storage.SelectionNote.Length > 0);
+        await Check("something that stays");
+        shell.Storage.Selection = [(@"E:\presentation.pptx", false, 1), (Demo.DemoDisk.Profile + @"\Music", true, 1)];
+        await shell.Storage.RecycleSelectionAsync();
+        await Check("no recycle bin");
+        shell.Dialog!.ReviewDeletion();
+        await Ui.Until(() => shell.Dialog?.IsDeletion == true);
+        await Check("deletion review");
+        shell.Dialog!.Cancel();
+
+        shell.Storage.Tab = StorageTab.Cleanup;
+        shell.Storage.CleanupRows.First(r => r.CanRecycle).IsSelected = true;
+        await shell.Storage.ReviewCleanupAsync();
+        await Check("review");
+        await shell.Dialog!.ConfirmAsync();
+        await Check("done");
+        shell.Dialog.Cancel();
+        HistoryViewModel history = shell.Pages.OfType<HistoryViewModel>().Single();
+        shell.SelectedPage = history;
+        foreach (HistoryTab tab in Enum.GetValues<HistoryTab>())
+        {
+            history.Tab = tab;
+            await Check("history " + tab);
+        }
+
+        AppsViewModel apps = shell.Pages.OfType<AppsViewModel>().Single();
+        shell.SelectedPage = apps;
+        apps.Tab = AppsTab.Updates;
+        await apps.CheckForUpdatesAsync();
+        await Check("updates");
+        apps.Tab = AppsTab.Find;
+        await Check("find apps");
+        apps.Find.Words = "note";
+        await apps.Find.SearchAsync();
+        apps.Find.Rows[0].IsChosen = true;
+        apps.Find.Current = apps.Find.Rows[0];
+        await Check("found apps, details on their way");
+        await Ui.Until(() => apps.Find.Offer is not null);
+        await Check("found apps");
+        apps.Tab = AppsTab.Lists;
+        await Check("app lists");
+        Task open = apps.Lists.OpenAsync();
+        await Check("opening a list");
+        await open;
+        apps.Lists.Current = apps.Lists.Rows[0];
+        await Check("opened list");
+        await apps.Lists.ChooseAppsAsync();
+        apps.Lists.Current = apps.Lists.Rows[^1];
+        await Check("new list");
+        PreinstalledViewModel preinstalled = apps.Preinstalled;
+        apps.Tab = AppsTab.Preinstalled;
+        await preinstalled.ReloadAsync();
+        preinstalled.Current = preinstalled.Offered[0];
+        preinstalled.Offered[0].IsChosen = true;
+        await Check("preinstalled apps");
+        await preinstalled.ReviewAsync();
+        await Check("removal review");
+        await shell.Dialog!.ConfirmAsync();
+        shell.Dialog.Cancel();
+        await Ui.Until(() => preinstalled.Removed.Count == 1);
+        preinstalled.List = PreinstalledList.LeftOut;
+        await Check("preinstalled apps left out");
+        preinstalled.List = PreinstalledList.Removed;
+        preinstalled.CurrentRemoved = preinstalled.Removed[0];
+        await Check("removed apps");
+        WindowsSettingsViewModel settings = shell.WindowsSettings;
+        foreach (string id in new[] { "taskbar-search", "explorer-extensions", "privacy-recent-items", "notifications-start-tips", "power-screen" })
+        {
+            settings.Open(id);
+            await Ui.Until(() => settings.Current?.Id == id);
+            await Check("setting " + id);
+        }
+
+        settings.Open("taskbar-alignment");
+        settings.Current!.Options[1].IsChosen = true;
+        await Check("chosen setting");
+        await settings.ReviewAsync();
+        await Check("settings review");
+        shell.Dialog!.Cancel();
+
+        ProfilesViewModel profiles = shell.Profiles;
+        foreach (ProfileTab tab in profiles.Tabs)
+        {
+            profiles.Open(tab.Profile.Id);
+            await profiles.ReloadAsync();
+            await Check("profile " + tab.Name);
+        }
+
+        profiles.Open("work");
+        await profiles.ReloadAsync();
+        await profiles.ReviewAsync();
+        await Check("profile review");
+        await shell.Dialog!.ConfirmAsync();
+        await Check("profile switched on");
+        shell.Dialog.Cancel();
+        services.WindowsSettings.Write(services.Settings.Find("taskbar-labels")!, 2);
+        ((Demo.DemoSettings)services.WindowsSettings).Policies.Add("NoFolderOptions");
+        await shell.ProfileOn.RefreshAsync();
+        await Check("profile on");
+        await profiles.EndAsync();
+        await Check("profile end");
+        await shell.Dialog!.ConfirmAsync();
+        await Check("profile partly ended");
+        shell.Dialog.Cancel();
+
+        var network = (Demo.DemoConnection)services.Connection;
+        shell.SelectedPage = shell.Connection;
+        foreach (Demo.DemoNetwork state in Enum.GetValues<Demo.DemoNetwork>())
+        {
+            network.Network = state;
+            await shell.Connection.ReloadAsync();
+            await shell.Connection.TestAsync();
+            await Check("connection " + state);
+        }
+
+        network.Network = Demo.DemoNetwork.Fine;
+        await shell.Connection.ReloadAsync();
+        network.Wait = TimeSpan.FromMinutes(1);
+        Task test = shell.Connection.TestAsync();
+        await Ui.Until(() => shell.Connection.Stations.Any(s => s.State == "Testing"));
+        await Check("connection, testing");
+        shell.Connection.Stop();
+        await test;
+        shell.SelectedPage = shell.Maintenance;
+        shell.Maintenance.List = DriverList.All;
+        await Check("all drivers");
+        shell.Maintenance.Tab = MaintenanceTab.SystemFiles;
+        await Check("system files");
+
+        shell.SelectedPage = shell.Pages[0];
+        ((OverviewViewModel)shell.Pages[0]).Findings[0].IsOpen = true;
+        shell.Explain.Open("memory");
+        shell.Search.Open();
+        await Check("overlays");
+    });
+
+    private static Task Load(ThemeChoice theme, ContrastColors? contrast, Func<ShellViewModel, Services.AppServices, MainWindow, Func<string, Task>, Task> walk) => Ui.WithDemo(async (shell, services) =>
     {
         var errors = new Collector();
         PresentationTraceSources.Refresh();
@@ -204,206 +436,7 @@ public partial class ScreenTests
 
         try
         {
-            foreach (PageViewModel page in shell.Pages.Append(shell.Settings))
-            {
-                shell.SelectedPage = page;
-                await Check(page.Id);
-            }
-
-            ChangesViewModel changes = shell.Pages.OfType<ChangesViewModel>().Single();
-            shell.SelectedPage = changes;
-            await shell.Changes.RefreshAsync();
-            changes.ShowStandout();
-            await Check("changes, problem");
-            changes.ShowRoutine = true;
-            changes.Current = changes.Rows.First(r => r.Change?.Action is not null);
-            await Check("changes, change");
-            changes.Tab = ChangesTab.Sources;
-            await Check("changes, sources");
-            GamingViewModel gaming = shell.Gaming;
-            shell.SelectedPage = gaming;
-            await Ui.Until(() => gaming.Rows.Count > 0);
-            foreach (SessionRow row in gaming.Rows)
-            {
-                gaming.Current = row;
-                await Check("gaming session " + row.Label);
-            }
-
-            gaming.AskErase();
-            await Check("gaming, erase");
-            await gaming.StartAsync();
-            await Check("gaming, recording");
-            gaming.Discard();
-            gaming.IsChoosing = true;
-            await Check("gaming, choosing an app");
-            gaming.IsChoosing = false;
-            gaming.Current = gaming.Rows.First(r => r.Name == "New driver");
-            gaming.ShowComparison();
-            await Check("gaming, compare");
-            gaming.Tab = GamingTab.Method;
-            await Check("gaming, method");
-            gaming.Tab = GamingTab.Sessions;
-            shell.SelectedPage = shell.Settings;
-            shell.Settings.AskEraseSessions();
-            shell.Settings.AskForget();
-            await Check("settings, erase what was remembered");
-            shell.SelectedPage = shell.Storage;
-            await shell.Storage.StartScanAsync(@"C:\");
-            await shell.Storage.FindDuplicatesAsync();
-            foreach (StorageTab tab in Enum.GetValues<StorageTab>())
-            {
-                shell.Storage.Tab = tab;
-                await Ui.Until(() => !shell.Storage.IsMeasuringCleanup);
-                await Check("storage " + tab);
-            }
-
-            shell.Storage.Tab = StorageTab.Developer;
-            shell.Storage.DeveloperView = DeveloperView.Repositories;
-            await Ui.Until(() => shell.Storage.Repositories.Rows.Count > 0);
-            shell.Storage.Repositories.Current = shell.Storage.Repositories.Rows[0];
-            await Check("repositories");
-            shell.Storage.DeveloperView = DeveloperView.Caches;
-            await Ui.Until(() => shell.Storage.Caches.Rows.Count > 0);
-            shell.Storage.Caches.Current = shell.Storage.Caches.Rows[0];
-            await Check("package caches");
-            shell.Storage.Tab = StorageTab.Cleanup;
-
-            shell.Storage.Tab = StorageTab.Map;
-            shell.Storage.Selection = [(@"C:\pagefile.sys", false, 1)];
-            await Ui.Until(() => shell.Storage.SelectionNote.Length > 0);
-            await Check("something that stays");
-            shell.Storage.Selection = [(@"E:\presentation.pptx", false, 1), (Demo.DemoDisk.Profile + @"\Music", true, 1)];
-            await shell.Storage.RecycleSelectionAsync();
-            await Check("no recycle bin");
-            shell.Dialog!.ReviewDeletion();
-            await Ui.Until(() => shell.Dialog?.IsDeletion == true);
-            await Check("deletion review");
-            shell.Dialog!.Cancel();
-
-            shell.Storage.Tab = StorageTab.Cleanup;
-            shell.Storage.CleanupRows.First(r => r.CanRecycle).IsSelected = true;
-            await shell.Storage.ReviewCleanupAsync();
-            await Check("review");
-            await shell.Dialog!.ConfirmAsync();
-            await Check("done");
-            shell.Dialog.Cancel();
-            HistoryViewModel history = shell.Pages.OfType<HistoryViewModel>().Single();
-            shell.SelectedPage = history;
-            foreach (HistoryTab tab in Enum.GetValues<HistoryTab>())
-            {
-                history.Tab = tab;
-                await Check("history " + tab);
-            }
-
-            AppsViewModel apps = shell.Pages.OfType<AppsViewModel>().Single();
-            shell.SelectedPage = apps;
-            apps.Tab = AppsTab.Updates;
-            await apps.CheckForUpdatesAsync();
-            await Check("updates");
-            apps.Tab = AppsTab.Find;
-            await Check("find apps");
-            apps.Find.Words = "note";
-            await apps.Find.SearchAsync();
-            apps.Find.Rows[0].IsChosen = true;
-            apps.Find.Current = apps.Find.Rows[0];
-            await Check("found apps, details on their way");
-            await Ui.Until(() => apps.Find.Offer is not null);
-            await Check("found apps");
-            apps.Tab = AppsTab.Lists;
-            await Check("app lists");
-            Task open = apps.Lists.OpenAsync();
-            await Check("opening a list");
-            await open;
-            apps.Lists.Current = apps.Lists.Rows[0];
-            await Check("opened list");
-            await apps.Lists.ChooseAppsAsync();
-            apps.Lists.Current = apps.Lists.Rows[^1];
-            await Check("new list");
-            PreinstalledViewModel preinstalled = apps.Preinstalled;
-            apps.Tab = AppsTab.Preinstalled;
-            await preinstalled.ReloadAsync();
-            preinstalled.Current = preinstalled.Offered[0];
-            preinstalled.Offered[0].IsChosen = true;
-            await Check("preinstalled apps");
-            await preinstalled.ReviewAsync();
-            await Check("removal review");
-            await shell.Dialog!.ConfirmAsync();
-            shell.Dialog.Cancel();
-            await Ui.Until(() => preinstalled.Removed.Count == 1);
-            preinstalled.List = PreinstalledList.LeftOut;
-            await Check("preinstalled apps left out");
-            preinstalled.List = PreinstalledList.Removed;
-            preinstalled.CurrentRemoved = preinstalled.Removed[0];
-            await Check("removed apps");
-            WindowsSettingsViewModel settings = shell.WindowsSettings;
-            foreach (string id in new[] { "taskbar-search", "explorer-extensions", "privacy-recent-items", "notifications-start-tips", "power-screen" })
-            {
-                settings.Open(id);
-                await Ui.Until(() => settings.Current?.Id == id);
-                await Check("setting " + id);
-            }
-
-            settings.Open("taskbar-alignment");
-            settings.Current!.Options[1].IsChosen = true;
-            await Check("chosen setting");
-            await settings.ReviewAsync();
-            await Check("settings review");
-            shell.Dialog!.Cancel();
-
-            ProfilesViewModel profiles = shell.Profiles;
-            foreach (ProfileTab tab in profiles.Tabs)
-            {
-                profiles.Open(tab.Profile.Id);
-                await profiles.ReloadAsync();
-                await Check("profile " + tab.Name);
-            }
-
-            profiles.Open("work");
-            await profiles.ReloadAsync();
-            await profiles.ReviewAsync();
-            await Check("profile review");
-            await shell.Dialog!.ConfirmAsync();
-            await Check("profile switched on");
-            shell.Dialog.Cancel();
-            services.WindowsSettings.Write(services.Settings.Find("taskbar-labels")!, 2);
-            ((Demo.DemoSettings)services.WindowsSettings).Policies.Add("NoFolderOptions");
-            await shell.ProfileOn.RefreshAsync();
-            await Check("profile on");
-            await profiles.EndAsync();
-            await Check("profile end");
-            await shell.Dialog!.ConfirmAsync();
-            await Check("profile partly ended");
-            shell.Dialog.Cancel();
-
-            var network = (Demo.DemoConnection)services.Connection;
-            shell.SelectedPage = shell.Connection;
-            foreach (Demo.DemoNetwork state in Enum.GetValues<Demo.DemoNetwork>())
-            {
-                network.Network = state;
-                await shell.Connection.ReloadAsync();
-                await shell.Connection.TestAsync();
-                await Check("connection " + state);
-            }
-
-            network.Network = Demo.DemoNetwork.Fine;
-            await shell.Connection.ReloadAsync();
-            network.Wait = TimeSpan.FromMinutes(1);
-            Task test = shell.Connection.TestAsync();
-            await Ui.Until(() => shell.Connection.Stations.Any(s => s.State == "Testing"));
-            await Check("connection, testing");
-            shell.Connection.Stop();
-            await test;
-            shell.SelectedPage = shell.Maintenance;
-            shell.Maintenance.List = DriverList.All;
-            await Check("all drivers");
-            shell.Maintenance.Tab = MaintenanceTab.SystemFiles;
-            await Check("system files");
-
-            shell.SelectedPage = shell.Pages[0];
-            ((OverviewViewModel)shell.Pages[0]).Findings[0].IsOpen = true;
-            shell.Explain.Open("memory");
-            shell.Search.Open();
-            await Check("overlays");
+            await walk(shell, services, window, Check);
         }
         finally
         {

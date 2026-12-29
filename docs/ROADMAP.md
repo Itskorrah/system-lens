@@ -8,7 +8,14 @@ Overview, activity, storage, clean-up, moving and renaming files, developer fold
 
 ## Next, in this order
 
-1. **Version 1.0.** It is ready. [Before 1.0](BEFORE_1.0.md) says what was tried by a person and what is still untried.
+Version 1.1 is about games. Each part comes out as an alpha.
+
+1. More to measure: frames on the screen, the graphics card, and what the PC did meanwhile. Done in alpha.1.
+2. Record games automatically, off as delivered.
+3. Compare with your usual, over time and around a change.
+4. What else happened during a stutter.
+5. Search that finds every page and setting, also with small typing mistakes.
+6. A look of your own beside light and dark.
 
 ## Without a place yet
 
@@ -17,7 +24,7 @@ Overview, activity, storage, clean-up, moving and renaming files, developer fold
 - Containers and images beside the other developer folders.
 - Profiles that switch by themselves, for example when a game starts, once something can end them while the window is closed.
 - Screen and sleep times in a profile. Windows allows it without administrator rights, but they apply to everyone who uses the PC.
-- Temperature sensors, if a safe source exists that does not need a kernel driver.
+- The temperature of the processor, if a safe source appears that does not need a kernel driver.
 
 ## Not planned
 

@@ -16,6 +16,9 @@ public sealed record ChartData(IReadOnlyList<ChartPoint> Points, DateTimeOffset 
 {
     /// <summary>How the readout names a moment. Null uses the time of day.</summary>
     public Func<DateTimeOffset, string>? Moment { get; init; }
+
+    /// <summary>How a value reads. Null uses the kind.</summary>
+    public Func<double, string>? Show { get; init; }
 }
 
 /// <summary>One measure over time, with a value readout under the pointer.</summary>
@@ -64,6 +67,8 @@ public sealed class LineChart : FrameworkElement
         return Math.Min(nice * power, kind == ValueKind.Percent ? double.MaxValue : 1024) * unit;
     }
 
+    private static string Describe(double value, ChartData data) => data.Show?.Invoke(value) ?? Describe(value, data.Kind);
+
     internal static string Describe(double value, ValueKind kind) => kind switch
     {
         ValueKind.Percent => Format.Percent(value),
@@ -102,7 +107,7 @@ public sealed class LineChart : FrameworkElement
 
         if (ShowScale)
         {
-            drawingContext.DrawText(Label(Describe(maximum, data.Kind)), new Point(0, 0));
+            drawingContext.DrawText(Label(Describe(maximum, data)), new Point(0, 0));
         }
 
         DrawSeries(drawingContext, data, X, Y, bottom);
@@ -194,7 +199,7 @@ public sealed class LineChart : FrameworkElement
             : data.To - data.From > TimeSpan.FromMinutes(10)
             ? nearest.At.LocalDateTime.ToString("ddd HH:mm", CultureInfo.CurrentCulture)
             : Format.Ago(nearest.At, data.To) is "just now" or null ? nearest.At.LocalDateTime.ToString("HH:mm:ss", CultureInfo.CurrentCulture) : Format.Ago(nearest.At, data.To);
-        FormattedText text = Label(Describe(nearest.Value.Value, data.Kind) + "  " + when);
+        FormattedText text = Label(Describe(nearest.Value.Value, data) + "  " + when);
         double tx = Math.Clamp(px - (text.Width / 2), 0, Math.Max(0, width - text.Width));
         drawingContext.DrawRectangle(Surface, null, new Rect(tx - 4, 0, text.Width + 8, text.Height));
         drawingContext.DrawText(text, new Point(tx, 0));

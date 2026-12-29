@@ -21,7 +21,16 @@ public static class SessionBuilder
     private const int FewestBlocks = 10;
     private const int MostBlocks = 30;
 
-    private readonly record struct Gap(double EndsAt, double Milliseconds);
+    /// <summary>Longer lists help nobody, and a broken recording could have a hundred thousand.</summary>
+    public const int MostStutters = 1000;
+
+    /// <summary>So that each share holds at least ten frames, as with the slowest 1%.</summary>
+    public const int FewestForTenth = 10_000;
+    public const int FewestForFive = 200;
+    private const double KnownFate = 0.9;
+
+    /// <param name="Waited">How much of it the app spent handing over the frame before. Null when that was not reported.</param>
+    private readonly record struct Gap(double EndsAt, double Milliseconds, double? Waited);
 
     public static GameSession Build(RawSession raw)
     {
@@ -29,13 +38,16 @@ public static class SessionBuilder
         double seconds = counted.Sum(s => s.To - s.From);
         List<Gap> gaps = [];
         FrameSummary? summary = null;
+        List<Stutter>? stutters = null;
+        Frame[] shown = [];
         string? problem = raw.FramesProblem;
         if (raw.Frames is { } frames)
         {
             Frame[] inFront = [.. frames.Where(f => counted.Any(s => f.At >= s.From && f.At <= s.To))];
             (Frame[][] surfaces, int others) = MainSurfaces(inFront);
             gaps = [.. surfaces.SelectMany(s => Gaps(s, counted)).OrderBy(g => g.EndsAt)];
-            summary = Summarise(gaps, surfaces, others);
+            shown = [.. surfaces.SelectMany(s => s)];
+            (summary, stutters) = Summarise(gaps, shown, others);
             problem = summary is not null ? null
                 : counted.Length == 0 ? $"{raw.App} was not in front long enough. Only the time in which it is the active window counts."
                 : $"{raw.App} was in front, but SystemLens saw no frames from it. Some apps draw in a way that Windows does not report here.";
@@ -50,7 +62,11 @@ public static class SessionBuilder
             Frames = summary,
             FramesProblem = problem ?? (summary is null ? "Frames were not recorded." : null),
             LostRecords = raw.LostRecords,
-            Timeline = Seconds(raw, counted, gaps),
+            Timeline = Seconds(raw, counted, gaps, shown),
+            Stutters = stutters,
+            Pauses = summary is null ? null : [.. gaps.Where(IsPause).Select(g => new Pause(Math.Round(g.EndsAt - (g.Milliseconds / 1000), 2), Math.Round(g.Milliseconds / 1000, 2)))],
+            Spread = summary is null ? null : FrameSpread.Of(gaps.Where(g => !IsPause(g)).Select(g => g.Milliseconds)),
+            Context = raw.Context,
         };
     }
 
@@ -95,39 +111,90 @@ public static class SessionBuilder
 
             if (stretch < counted.Length && surface[i - 1].At >= counted[stretch].From)
             {
-                yield return new Gap(surface[i].At, (surface[i].At - surface[i - 1].At) * 1000);
+                yield return new Gap(surface[i].At, (surface[i].At - surface[i - 1].At) * 1000, surface[i - 1].CallMilliseconds);
             }
         }
     }
 
-    private static FrameSummary? Summarise(List<Gap> gaps, Frame[][] surfaces, int others)
+    private static bool IsPause(Gap gap) => gap.Milliseconds >= PauseSeconds * 1000;
+
+    private static (FrameSummary? Summary, List<Stutter>? Stutters) Summarise(List<Gap> gaps, Frame[] frames, int others)
     {
-        double[] times = [.. gaps.Where(g => g.Milliseconds < PauseSeconds * 1000).Select(g => g.Milliseconds)];
+        Gap[] counting = [.. gaps.Where(g => !IsPause(g))];
+        double[] times = [.. counting.Select(g => g.Milliseconds)];
         if (times.Length < 2 || times.Sum() <= 0)
+        {
+            return (null, null);
+        }
+
+        double[] pauses = [.. gaps.Where(IsPause).Select(g => g.Milliseconds / 1000)];
+        double[] sorted = [.. times.Order()];
+        (double? averageError, double? slowestError) = Errors(times);
+        double[] sync = [.. frames.Select(f => f.SyncInterval).OfType<byte>().Select(s => s > 0 ? 1d : 0)];
+        List<Stutter> stutters = FindStutters(counting, times);
+        double[] waited = [.. counting.Select(g => g.Waited).OfType<double>()];
+        bool knowsWait = waited.Length >= KnownFate * times.Length;
+        double Within(double share) => sorted[Math.Min(sorted.Length - 1, (int)Math.Ceiling(share * sorted.Length) - 1)];
+        double Slowest(int count) => 1000 / sorted[^count..].Average();
+        double average = times.Average();
+        double wait = knowsWait ? waited.Average() : 0;
+        var summary = new FrameSummary
+        {
+            Count = times.Length,
+            AverageRate = 1000 / average,
+            SlowestRate = times.Length >= FewestForSlowest ? Slowest(SlowestCount(times.Length)) : null,
+            MedianMilliseconds = sorted[sorted.Length / 2],
+            LongestMilliseconds = sorted[^1],
+            Stutters = stutters.Count,
+            StutterSeconds = stutters.Sum(s => s.Milliseconds - s.Usual) / 1000,
+            Pauses = pauses.Length,
+            LongestPauseSeconds = pauses.DefaultIfEmpty().Max(),
+            PauseSeconds = pauses.Sum(),
+            SlowestFiveRate = times.Length >= FewestForFive ? Slowest((int)Math.Ceiling(times.Length / 20.0)) : null,
+            SlowestTenthRate = times.Length >= FewestForTenth ? Slowest((int)Math.Ceiling(times.Length / 1000.0)) : null,
+            Within90 = Within(0.9),
+            Within95 = Within(0.95),
+            Within99 = Within(0.99),
+            Within999 = times.Length >= FewestForSlowest ? Within(0.999) : null,
+            StepMilliseconds = times.Zip(times.Skip(1), (a, b) => Math.Abs(b - a)).Average(),
+            WaitMilliseconds = knowsWait ? Math.Min(wait, average) : null,
+            WorkMilliseconds = knowsWait ? Math.Max(0, average - wait) : null,
+            Screen = OnScreen(frames, 1000 / average),
+            AverageError = averageError,
+            SlowestError = slowestError,
+            Source = frames[0].Source,
+            SyncedShare = sync.Length > 0 ? sync.Average() : null,
+            InPairs = ComeInPairs(times, sorted[sorted.Length / 2]),
+            OtherSurfaces = others,
+        };
+        if (stutters.Count > MostStutters)
+        {
+            stutters = [.. stutters.OrderByDescending(s => s.Milliseconds).Take(MostStutters).OrderBy(s => s.At)];
+        }
+
+        return (summary, stutters);
+    }
+
+    /// <summary>Null unless Windows reported what became of nearly every frame. A part of them could be a special part.</summary>
+    private static ScreenSummary? OnScreen(Frame[] frames, double rate)
+    {
+        Frame[] known = [.. frames.Where(f => f.Fate != FrameFate.Unknown)];
+        if (known.Length == 0 || known.Length < KnownFate * frames.Length)
         {
             return null;
         }
 
-        double[] pauses = [.. gaps.Where(g => g.Milliseconds >= PauseSeconds * 1000).Select(g => g.Milliseconds / 1000)];
-        double[] sorted = [.. times.Order()];
-        (double? averageError, double? slowestError) = Errors(times);
-        double[] sync = [.. surfaces.SelectMany(s => s).Select(f => f.SyncInterval).OfType<byte>().Select(s => s > 0 ? 1d : 0)];
-        return new FrameSummary
+        Frame[] shown = [.. known.Where(f => f.Fate == FrameFate.Shown)];
+        double[] delays = [.. shown.Select(f => f.DelayMilliseconds).OfType<double>().Order()];
+        double Share(Func<Frame, bool> which) => shown.Length == 0 ? 0 : shown.Count(which) / (double)shown.Length;
+        return new ScreenSummary
         {
-            Count = times.Length,
-            AverageRate = 1000 / times.Average(),
-            SlowestRate = times.Length >= FewestForSlowest ? 1000 / sorted[^SlowestCount(times.Length)..].Average() : null,
-            MedianMilliseconds = sorted[sorted.Length / 2],
-            LongestMilliseconds = sorted[^1],
-            Stutters = CountStutters(times),
-            Pauses = pauses.Length,
-            LongestPauseSeconds = pauses.DefaultIfEmpty().Max(),
-            AverageError = averageError,
-            SlowestError = slowestError,
-            Source = surfaces[0][0].Source,
-            SyncedShare = sync.Length > 0 ? sync.Average() : null,
-            InPairs = ComeInPairs(times, sorted[sorted.Length / 2]),
-            OtherSurfaces = others,
+            DroppedShare = 1 - (shown.Length / (double)known.Length),
+            ShownRate = rate * shown.Length / known.Length,
+            DelayMilliseconds = delays.Length > 0 ? delays.Average() : null,
+            SlowDelayMilliseconds = delays.Length >= 20 ? delays[(int)(delays.Length * 0.95)] : null,
+            DirectShare = Share(f => f.Path == ScreenPath.Direct),
+            TearingShare = Share(f => f.MayTear && f.Path == ScreenPath.Direct),
         };
     }
 
@@ -137,9 +204,9 @@ public static class SessionBuilder
     /// Compares each frame with the slower ones among its neighbours. So neither an uneven rate nor frames that come in
     /// pairs count as stutter, but one frame that sticks out does.
     /// </summary>
-    private static int CountStutters(double[] times)
+    private static List<Stutter> FindStutters(Gap[] gaps, double[] times)
     {
-        int stutters = 0;
+        var stutters = new List<Stutter>();
         double[] around = new double[(2 * Neighbours) + 1];
         double typical = times.Average();
         for (int i = 0; i < times.Length; i++)
@@ -156,7 +223,7 @@ public static class SessionBuilder
             double slower = around[(int)((length - 1) * 0.8)];
             if (times[i] >= slower * StutterFactor && times[i] >= slower + StutterMilliseconds)
             {
-                stutters++;
+                stutters.Add(new Stutter(Math.Round(gaps[i].EndsAt - (times[i] / 1000), 2), Math.Round(times[i], 1), Math.Round(slower, 1)));
             }
         }
 
@@ -240,9 +307,10 @@ public static class SessionBuilder
         }
     }
 
-    private static SessionSecond[] Seconds(RawSession raw, Stretch[] counted, List<Gap> gaps)
+    private static SessionSecond[] Seconds(RawSession raw, Stretch[] counted, List<Gap> gaps, Frame[] frames)
     {
-        ILookup<int, double> bySecond = gaps.Where(g => g.Milliseconds < PauseSeconds * 1000).ToLookup(g => (int)g.EndsAt, g => g.Milliseconds);
+        ILookup<int, double> bySecond = gaps.Where(g => !IsPause(g)).ToLookup(g => (int)g.EndsAt, g => g.Milliseconds);
+        ILookup<int, Frame> onScreen = frames.Where(f => f.Fate != FrameFate.Unknown).ToLookup(f => (int)f.At);
 
         // A reading covers the time since the one before, so it belongs to the second in the middle.
         var load = raw.Load.GroupBy(l => (int)Math.Max(0, l.At - 0.5)).ToDictionary(g => g.Key, g => g.Last());
@@ -250,6 +318,7 @@ public static class SessionBuilder
         {
             double[] times = [.. bySecond[second]];
             LoadReading? reading = load.GetValueOrDefault(second);
+            Frame[] known = [.. onScreen[second]];
             return new SessionSecond(second, counted.Any(s => second >= s.From && second + 1 <= s.To), times.Length, times.Length > 0 ? times.Average() : null, times.Length > 0 ? times.Max() : null)
             {
                 Graphics = reading?.GraphicsPercent,
@@ -260,6 +329,9 @@ public static class SessionBuilder
                 PagesRead = reading?.PagesReadPerSecond,
                 VideoMemoryPercent = reading?.VideoMemoryUsedBytes is { } used && raw.VideoMemoryTotalBytes is > 0 and var own && used <= own * 1.05 ? Math.Min(100, 100.0 * used / own) : null,
                 RefreshHertz = reading?.RefreshHertz,
+                Dropped = known.Length > 0 ? known.Count(f => f.Fate == FrameFate.Dropped) : null,
+                ScreenDelay = known.Any(f => f.DelayMilliseconds is not null) ? known.Average(f => f.DelayMilliseconds) : null,
+                Detail = reading?.Detail,
             };
         })];
     }

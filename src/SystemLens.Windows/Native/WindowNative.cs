@@ -61,6 +61,22 @@ internal static unsafe partial class WindowNative
         return User32.EnumDisplaySettings(new string(info.Device), User32.CurrentSettings, ref mode) && mode.DisplayFrequency > 1 ? (int)mode.DisplayFrequency : null;
     }
 
+    /// <summary>The size of a window without its frame, and of its display, in real pixels.</summary>
+    public static WindowPlace? PlaceOf(nint window)
+    {
+        var info = new MonitorInfo { Size = (uint)sizeof(MonitorInfo) };
+        Area inside;
+        Area outside;
+        if (window == 0 || GetClientRect(window, &inside) == 0 || GetWindowRect(window, &outside) == 0 || !GetMonitorInfo(MonitorFromWindow(window, NearestMonitor), &info))
+        {
+            return null;
+        }
+
+        (int left, int top, int right, int bottom) = (info.Areas[0], info.Areas[1], info.Areas[2], info.Areas[3]);
+        return new WindowPlace(inside.Right, inside.Bottom, right - left, bottom - top,
+            outside.Left <= left && outside.Top <= top && outside.Right >= right && outside.Bottom >= bottom && inside.Right >= right - left && inside.Bottom >= bottom - top, new string(info.Device));
+    }
+
     [UnmanagedCallersOnly]
     private static int Visit(nint window, nint parameter)
     {
@@ -96,6 +112,12 @@ internal static unsafe partial class WindowNative
     private static partial nint FindWindowEx(nint parent, nint after, string kind, string? title);
 
     [LibraryImport("user32")]
+    private static partial int GetClientRect(nint window, Area* area);
+
+    [LibraryImport("user32")]
+    private static partial int GetWindowRect(nint window, Area* area);
+
+    [LibraryImport("user32")]
     private static partial nint MonitorFromWindow(nint window, uint otherwise);
 
     [LibraryImport("user32", EntryPoint = "GetMonitorInfoW")]
@@ -104,6 +126,14 @@ internal static unsafe partial class WindowNative
 
     [LibraryImport("dwmapi")]
     private static partial int DwmGetWindowAttribute(nint window, int attribute, void* value, int size);
+
+    private struct Area
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
 
     /// <summary>MONITORINFOEXW</summary>
     [StructLayout(LayoutKind.Sequential)]

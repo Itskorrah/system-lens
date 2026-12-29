@@ -48,6 +48,8 @@ public static class SessionData
             MemoryAvailablePercent = To(s.MemoryAvailablePercent, 1),
             PagesRead = To(s.PagesRead, 0),
             VideoMemoryPercent = To(s.VideoMemoryPercent, 1),
+            ScreenDelay = To(s.ScreenDelay, 1),
+            Detail = s.Detail?.Rounded(),
         };
     }
 }

@@ -295,7 +295,7 @@
       "summary": "A game draws picture after picture, called frames. The frame rate is how many of them it finishes each second.",
       "normal": "Many people find 60 smooth enough, and more feels more direct. Movement is limited by the display too: a 60 Hz screen cannot show more than 60 complete pictures a second.",
       "options": ["Compare the same scene each time. A quiet room and a big battle can differ by half.", "Look at the slowest 1% as well. An average can be high while the game still stutters."],
-      "technical": "The average is the number of frames divided by the time they took, without pauses of a second or more. It is not the average of the rates of each second, which would count fast moments twice. SystemLens counts the moments at which the app hands a finished picture to Windows. Whether each one reached the screen, and when, is not measured.",
+      "technical": "The average is the number of frames divided by the time they took, without pauses of a second or more. It is not the average of the rates of each second, which would count fast moments twice. SystemLens counts the moments at which the app hands a finished picture to Windows. Under “What reached the screen” you see how many of them the display really showed.",
       "sources": [{ "title": "IDXGISwapChain::Present method", "url": "https://learn.microsoft.com/windows/win32/api/dxgi/nf-dxgi-idxgiswapchain-present" }],
       "related": ["slowest-frames", "stutter", "refresh-rate", "performance-limit"]
     },
@@ -320,6 +320,36 @@
       "related": ["frame-rate", "slowest-frames", "memory-pressure"]
     },
     {
+      "id": "frame-pacing",
+      "title": "How evenly frames come",
+      "summary": "Two games can both draw 60 frames a second and feel different. If every frame takes the same time, movement is even. If short and long ones take turns, it looks jerky although the average is the same.",
+      "normal": "In the chart, one narrow hill is good. The closer “95% of the frames” is to “Half of the frames”, the more even the game is.",
+      "options": ["A frame rate limit a little below what the PC can reach often makes a game more even.", "A display with a variable refresh rate hides small differences.", "Look at the stutters. A few long frames matter more than a slightly wider hill."],
+      "technical": "SystemLens sorts all frame times into classes that are each 5% longer than the one before. So a difference counts as much at 5 ms as at 50 ms. The change from frame to frame is the average difference between neighbours. “Time under 60” counts whole seconds in which fewer than 60 frames came, as a frame rate counter would show them.",
+      "sources": [{ "title": "For best performance, use DXGI flip model", "url": "https://learn.microsoft.com/windows/win32/direct3ddxgi/for-best-performance--use-dxgi-flip-model" }],
+      "related": ["frame-rate", "slowest-frames", "stutter"]
+    },
+    {
+      "id": "on-screen",
+      "title": "What reached the screen",
+      "summary": "A game hands its finished frames to Windows, and Windows brings them to the display. Some are never seen, because a newer one replaced them first. Each one that is seen has waited a little.",
+      "normal": "A game that is faster than the display drops frames, and that is no fault. In full screen, frames usually go straight to the display. In a window Windows first puts them together with everything else, which can add one refresh of the display.",
+      "options": ["For less delay, play in full screen or in a borderless window that fills the display.", "Vertical sync stops tearing and adds delay. A variable refresh rate avoids both, if the display has it.", "A frame rate limit just below the refresh rate of the display can lower the delay."],
+      "technical": "Windows gives each frame of a modern swap chain a token and reports when it takes the frame for the next picture and when it lets go of it. Together with the moments at which the display starts a new picture, that shows which frames were seen and when. The delay runs from the call that hands the frame over to the start of the picture that shows it. It leaves out your mouse, the work of the game and the display itself. Older ways of drawing do not report this and are shown as unknown.",
+      "sources": [{ "title": "Variable refresh rate displays", "url": "https://learn.microsoft.com/windows/win32/direct3ddxgi/variable-refresh-rate-displays" }, { "title": "For best performance, use DXGI flip model", "url": "https://learn.microsoft.com/windows/win32/direct3ddxgi/for-best-performance--use-dxgi-flip-model" }],
+      "related": ["frame-rate", "refresh-rate"]
+    },
+    {
+      "id": "graphics-slowdown",
+      "title": "Why a graphics card slows down",
+      "summary": "A graphics card changes its speed all the time. It gets slower when it has little to do, when it reaches the power it may use, and when it gets too hot.",
+      "normal": "Under full load, reaching the power limit is usual and no fault. Reaching the heat limit is not. Up to about 85 °C is common for the chip, and its hottest place is often 10 to 20 degrees above that.",
+      "options": ["If heat holds it back, clean the dust filters and fans and give the PC more room for air.", "A frame rate limit lowers power, heat and noise.", "On a laptop, use the charger. On battery most graphics cards are held back."],
+      "technical": "Load, memory, speed and temperature come from Windows. The library that the driver of an AMD or NVIDIA card installs adds power, fan and the reasons for slowing down. SystemLens loads it only from the system folder of Windows and only reads. A sensor that a card does not offer is shown as unknown.",
+      "sources": [{ "title": "GPUs in the task manager", "url": "https://devblogs.microsoft.com/directx/gpus-in-the-task-manager/" }, { "title": "NVML API reference", "url": "https://docs.nvidia.com/deploy/nvml-api/" }, { "title": "AMD Display Library", "url": "https://github.com/GPUOpen-LibrariesAndSDKs/display-library" }],
+      "related": ["gpu", "performance-limit"]
+    },
+    {
       "id": "performance-limit",
       "title": "What limits a game",
       "summary": "For each frame the processor prepares the scene and the graphics card draws it. The slower of the two sets the frame rate, unless a limit or the display holds it back first.",
@@ -335,7 +365,7 @@
       "summary": "Windows can report each picture that an app draws. It gives these reports only to administrators and to members of the group Performance Log Users.",
       "normal": "Most accounts are not allowed to, also accounts that can agree to administrator questions. SystemLens never asks for more rights by itself. Without them it still records how busy the PC was.",
       "options": ["For one recording: close SystemLens, right-click it and choose \"Run as administrator\". Everything you do in SystemLens then has these rights, so close it afterwards.", "For good: an administrator can add your account to the group Performance Log Users. Sign out and in again afterwards. Every program you run could then record what other programs do, so do this only if you want that.", "Use the frame rate display of the game or its launcher, if it has one."],
-      "technical": "SystemLens starts a real-time event tracing session with the providers Microsoft-Windows-DXGI, Microsoft-Windows-D3D9 and Microsoft-Windows-DxgKrnl, limited to the frame events. The group has the security identifier S-1-5-32-559, and its name differs between languages. The session ends with the recording.",
+      "technical": "SystemLens starts a real-time event tracing session with the providers Microsoft-Windows-DXGI, Microsoft-Windows-D3D9, Microsoft-Windows-DxgKrnl and Microsoft-Windows-Win32k, limited to the events about frames and the display. The group has the security identifier S-1-5-32-559, and its name differs between languages. The session ends with the recording.",
       "sources": [{ "title": "EnableTraceEx2 function", "url": "https://learn.microsoft.com/windows/win32/api/evntrace/nf-evntrace-enabletraceex2" }, { "title": "Performance Log Users", "url": "https://learn.microsoft.com/windows-server/identity/ad-ds/manage/understand-security-groups" }],
       "related": ["frame-rate"]
     },

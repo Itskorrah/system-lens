@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using SystemLens.Core.Gaming;
 using SystemLens.Core.Telemetry;
 using SystemLens.Windows.Native;
 
@@ -14,6 +15,9 @@ public sealed class WindowsTelemetrySource : ITelemetrySource
     private readonly Dictionary<(int Id, long Created), (long Cpu, long Io)> _previousProcesses = [];
     private Dictionary<(long Id, long Created), long> _previousThreads = [];
     private long _previousThreadTimestamp;
+    private readonly Dictionary<(long Id, long Created), long> _threadTotals = [];
+    private double _threadSeconds;
+    private byte[]? _previousCores;
     private (long Idle, long Total)? _previousCpu;
     private Dictionary<ulong, (long Received, long Sent)>? _previousNetwork;
     private long _previousTimestamp;
@@ -46,10 +50,10 @@ public sealed class WindowsTelemetrySource : ITelemetrySource
     }
 
     /// <summary>
-    /// The busiest thread of these processes as a share of one processor thread, taken from the list that the last Read
+    /// The two busiest threads of these processes as a share of one processor thread, taken from the list that the last Read
     /// with processes fetched. Null the first time, or when none of them runs. No process is opened.
     /// </summary>
-    internal unsafe double? BusiestThread(IReadOnlySet<int> processes)
+    internal unsafe (double? Busiest, double? Second) BusiestThreads(IReadOnlySet<int> processes)
     {
         // Offsets follow the 64-bit SYSTEM_PROCESS_INFORMATION, which is followed by one SYSTEM_THREAD_INFORMATION for each thread.
         const int header = 256;
@@ -58,6 +62,7 @@ public sealed class WindowsTelemetrySource : ITelemetrySource
         _previousThreadTimestamp = _previousProcessTimestamp;
         var now = new Dictionary<(long, long), long>();
         long most = -1;
+        long second = -1;
         fixed (byte* start = _processBuffer)
         {
             for (byte* p = start; ; p += *(uint*)p)
@@ -72,7 +77,13 @@ public sealed class WindowsTelemetrySource : ITelemetrySource
                         now[id] = busy;
                         if (_previousThreads.TryGetValue(id, out long before))
                         {
-                            most = Math.Max(most, busy - before);
+                            long done = busy - before;
+                            second = Math.Max(second, Math.Min(most, done));
+                            most = Math.Max(most, done);
+                            if (done > 0)
+                            {
+                                _threadTotals[id] = _threadTotals.GetValueOrDefault(id) + done;
+                            }
                         }
                     }
                 }
@@ -85,16 +96,54 @@ public sealed class WindowsTelemetrySource : ITelemetrySource
         }
 
         _previousThreads = now;
-        return seconds > 0 && most >= 0 ? Math.Clamp(100.0 * most / (seconds * TimeSpan.TicksPerSecond), 0, 100) : null;
+        _threadSeconds += seconds;
+        double? Share(long busy) => seconds > 0 && busy >= 0 ? Math.Clamp(100.0 * busy / (seconds * TimeSpan.TicksPerSecond), 0, 100) : null;
+        return (Share(most), Share(second));
+    }
+
+    /// <summary>The average load of the busiest threads since the first look, busiest first.</summary>
+    internal IReadOnlyList<double> ThreadShares(int most) => _threadSeconds <= 0 ? []
+        : [.. _threadTotals.Values.OrderDescending().Take(most).Select(t => Math.Round(Math.Min(100, 100.0 * t / (_threadSeconds * TimeSpan.TicksPerSecond)), 1))];
+
+    /// <summary>How busy each logical processor was since the last call. Null the first time.</summary>
+    internal unsafe double[]? Cores()
+    {
+        // SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION: idle, kernel with idle in it, user, and more that is not needed.
+        const int size = 48;
+        byte[] now = new byte[Environment.ProcessorCount * size];
+        uint length;
+        fixed (byte* start = now)
+        {
+            if (Ntdll.NtQuerySystemInformation(Ntdll.SystemProcessorPerformanceInformation, start, (uint)now.Length, out length) != 0)
+            {
+                return null;
+            }
+        }
+
+        byte[]? before = _previousCores;
+        _previousCores = now;
+        if (before is null)
+        {
+            return null;
+        }
+
+        long Since(int core, int field) => BitConverter.ToInt64(now, (core * size) + field) - BitConverter.ToInt64(before, (core * size) + field);
+        return [.. Enumerable.Range(0, (int)length / size).Select(core => Since(core, 8) + Since(core, 16) is > 0 and var total ? Math.Clamp(100 - (100.0 * Since(core, 0) / total), 0, 100) : 0)];
     }
 
     /// <summary>Readings that only a recording needs.</summary>
-    internal void AlsoReadMemoryDetails() => _counters.AddMemoryDetails();
+    internal void AlsoReadGameDetails() => _counters.AddGameDetails();
 
     internal double? PagesReadPerSecond() => _counters.PagesRead();
 
     /// <summary>The memory in use on the graphics card that uses most of its own.</summary>
     internal long? VideoMemoryUsed() => _counters.VideoMemory();
+
+    /// <summary>The graphics card that these processes used most at the last Read, by the name it has in the counters.</summary>
+    internal string? CardOf(IReadOnlySet<int> processes) => _counters.CardOf(processes);
+
+    /// <summary>What the counters add to a reading. The caller fills in the rest.</summary>
+    internal LoadDetail Details(IReadOnlySet<int> processes, string? card) => _counters.Details(processes, card);
 
     public void Dispose() => _counters.Dispose();
 
@@ -293,6 +342,13 @@ internal sealed class CounterQuery : IDisposable
     private readonly nint _gpu;
     private nint _pagesRead;
     private nint _videoMemory;
+    private nint _sharedMemory;
+    private nint _appVideoMemory;
+    private nint _appSharedMemory;
+    private nint _processorPace;
+    private nint _processorFrequency;
+    private nint _diskReadTime;
+    private readonly Dictionary<int, (double Percent, string Card)> _cards = [];
     private byte[] _buffer = new byte[128 * 1024];
 
     public CounterQuery()
@@ -321,13 +377,65 @@ internal sealed class CounterQuery : IDisposable
     public double? DiskWrite() => Value(_diskWrite);
     public double? PagesRead() => Value(_pagesRead);
 
-    public void AddMemoryDetails()
+    public void AddGameDetails()
     {
         if (_query != 0)
         {
             _pagesRead = Add(@"\Memory\Pages Input/sec");
             _videoMemory = Add(@"\GPU Adapter Memory(*)\Dedicated Usage");
+            _sharedMemory = Add(@"\GPU Adapter Memory(*)\Shared Usage");
+            _appVideoMemory = Add(@"\GPU Process Memory(*)\Dedicated Usage");
+            _appSharedMemory = Add(@"\GPU Process Memory(*)\Shared Usage");
+            _processorPace = Add(@"\Processor Information(_Total)\% Processor Performance");
+            _processorFrequency = Add(@"\Processor Information(_Total)\Processor Frequency");
+            _diskReadTime = Add(@"\PhysicalDisk(_Total)\Avg. Disk sec/Read");
         }
+    }
+
+    public LoadDetail Details(IReadOnlySet<int> processes, string? card)
+    {
+        static double? Megabytes(double? bytes) => bytes / (1 << 20);
+        double? read = DiskRead();
+        return new LoadDetail
+        {
+            VideoMemoryMegabytes = card is null ? null : Megabytes(Sum(_videoMemory, card, null)),
+            SharedMemoryMegabytes = card is null ? null : Megabytes(Sum(_sharedMemory, card, null)),
+            AppVideoMemoryMegabytes = card is null ? null : Megabytes(Sum(_appVideoMemory, card, processes)),
+            AppSharedMemoryMegabytes = card is null ? null : Megabytes(Sum(_appSharedMemory, card, processes)),
+            ProcessorMegahertz = Value(_processorPace) is > 0 and var pace && Value(_processorFrequency) is > 0 and var usual ? usual * pace / 100 : null,
+            DiskReadMegabytes = Megabytes(read),
+            DiskWriteMegabytes = Megabytes(DiskWrite()),
+            DiskReadMilliseconds = read > 0 ? Value(_diskReadTime) * 1000 : null, // Without a read there is no time for one.
+            DiskActivePercent = DiskIdle() is { } idle ? Math.Clamp(100 - idle, 0, 100) : null,
+        };
+    }
+
+    public string? CardOf(IReadOnlySet<int> processes) => _cards.Where(c => processes.Contains(c.Key)).Select(c => c.Value).OrderByDescending(c => c.Percent).FirstOrDefault().Card;
+
+    /// <summary>Adds up a counter for one graphics card, for all apps or only for some. Null when Windows has no value for them.</summary>
+    private unsafe double? Sum(nint counter, string card, IReadOnlySet<int>? processes)
+    {
+        if (!Fill(counter, out uint count))
+        {
+            return null;
+        }
+
+        double? sum = null;
+        fixed (byte* start = _buffer)
+        {
+            var items = (Pdh.CounterItem*)start;
+            for (uint i = 0; i < count; i++)
+            {
+                ReadOnlySpan<char> name = MemoryMarshal.CreateReadOnlySpanFromNullTerminated(items[i].Name);
+                if (items[i].Value.Status <= 1 && name.Contains(card, StringComparison.OrdinalIgnoreCase)
+                    && (processes is null || (TryParseInstance(name.ToString(), out int process, out _) && processes.Contains(process))))
+                {
+                    sum = (sum ?? 0) + items[i].Value.Value;
+                }
+            }
+        }
+
+        return sum;
     }
 
     public unsafe long? VideoMemory()
@@ -354,6 +462,7 @@ internal sealed class CounterQuery : IDisposable
     public unsafe (double? Busiest, Dictionary<int, double> ByProcess) Gpu()
     {
         var byProcess = new Dictionary<int, double>();
+        _cards.Clear();
         if (!Fill(_gpu, out uint count))
         {
             return (null, byProcess);
@@ -373,6 +482,10 @@ internal sealed class CounterQuery : IDisposable
 
                 byEngine[engine] = byEngine.GetValueOrDefault(engine) + value;
                 byProcess[process] = Math.Max(byProcess.GetValueOrDefault(process), Math.Min(100, value));
+                if (value > _cards.GetValueOrDefault(process).Percent && engine.IndexOf("_phys_", StringComparison.Ordinal) is > 0 and var end)
+                {
+                    _cards[process] = (value, engine[..end]);
+                }
             }
         }
 

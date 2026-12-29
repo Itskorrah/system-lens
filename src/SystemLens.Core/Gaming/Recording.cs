@@ -1,15 +1,37 @@
+using SystemLens.Core.Machine;
 using SystemLens.Core.Telemetry;
 
 namespace SystemLens.Core.Gaming;
 
 /// <summary>Which part of Windows reported a frame.</summary>
-public enum FrameSource { Dxgi, Direct3D9, GraphicsKernel }
+public enum FrameSource : byte { Dxgi, Direct3D9, GraphicsKernel }
 
-/// <summary>One picture that an app handed to Windows. It says nothing about whether that picture reached the screen.</summary>
+/// <summary>What became of a frame after the app handed it over.</summary>
+public enum FrameFate : byte { Unknown, Shown, Dropped }
+
+/// <summary>Direct means that Windows did not have to put it together with other windows.</summary>
+public enum ScreenPath : byte { Unknown, Direct, Composed }
+
+/// <summary>One picture that an app handed to Windows.</summary>
 /// <param name="At">Seconds since the recording began.</param>
 /// <param name="Surface">What the picture was drawn for. An app can have several at once.</param>
 /// <param name="SyncInterval">How many screen refreshes the app asked to wait for. 0 means none, null means not reported.</param>
-public readonly record struct Frame(double At, int ProcessId, ulong Surface, FrameSource Source, byte? SyncInterval);
+public readonly record struct Frame(double At, int ProcessId, ulong Surface, FrameSource Source, byte? SyncInterval)
+{
+    private readonly float _call; // Zero means unknown. Two plain numbers instead of nullable ones keep hours of frames small.
+    private readonly float _delay;
+
+    /// <summary>How long the app was inside the call that hands the frame over. It waits there when it is ahead of the screen or the graphics card.</summary>
+    public double? CallMilliseconds { get => _call > 0 ? _call : null; init => _call = value is { } v ? (float)Math.Max(v, 1e-6) : 0; }
+
+    /// <summary>From handing over until the screen began to show it.</summary>
+    public double? DelayMilliseconds { get => _delay > 0 ? _delay : null; init => _delay = value is { } v ? (float)Math.Max(v, 1e-6) : 0; }
+    public FrameFate Fate { get; init; }
+    public ScreenPath Path { get; init; }
+
+    /// <summary>The app allowed Windows to change the picture while the screen draws it.</summary>
+    public bool MayTear { get; init; }
+}
 
 /// <summary>How busy the PC was at one moment of a recording. A null value could not be read.</summary>
 public sealed record LoadReading
@@ -35,6 +57,7 @@ public sealed record LoadReading
 
     public long? VideoMemoryUsedBytes { get; init; }
     public int? RefreshHertz { get; init; }
+    public LoadDetail? Detail { get; init; }
 }
 
 /// <summary>A stretch of time, in seconds since the recording began, in which the app was in front.</summary>
@@ -57,6 +80,7 @@ public sealed record RawSession
     public IReadOnlyList<Stretch> InFront { get; init; } = [];
     public IReadOnlyList<LoadReading> Load { get; init; } = [];
     public long? VideoMemoryTotalBytes { get; init; }
+    public SessionContext? Context { get; init; }
 }
 
 /// <summary>An app with a window, which may have several processes.</summary>
@@ -99,5 +123,6 @@ public interface IGameRecorder
 
     IReadOnlySet<int> ProcessesWithWindow();
 
-    IRecording Start(RunningApp app, long? videoMemoryTotalBytes);
+    /// <param name="machine">Names the graphics card, its driver and Windows. Null when that is not known yet.</param>
+    IRecording Start(RunningApp app, MachineProfile? machine);
 }

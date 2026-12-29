@@ -18,6 +18,30 @@ public sealed record FrameSummary
     public required int Pauses { get; init; }
     public double LongestPauseSeconds { get; init; }
 
+    /// <summary>The same for the slowest 5% and 0.1%. The smaller the share, the more frames it takes.</summary>
+    public double? SlowestFiveRate { get; init; }
+    public double? SlowestTenthRate { get; init; }
+
+    /// <summary>Nine of ten frames took this long or less, and so on.</summary>
+    public double? Within90 { get; init; }
+    public double? Within95 { get; init; }
+    public double? Within99 { get; init; }
+    public double? Within999 { get; init; }
+
+    /// <summary>How much longer or shorter a frame usually took than the one before it.</summary>
+    public double? StepMilliseconds { get; init; }
+
+    /// <summary>All the time that stutters took beyond a usual frame.</summary>
+    public double? StutterSeconds { get; init; }
+    public double? PauseSeconds { get; init; }
+
+    /// <summary>From one frame to the next, the time the game worked and the time it waited inside Windows to hand the frame over.</summary>
+    public double? WorkMilliseconds { get; init; }
+    public double? WaitMilliseconds { get; init; }
+
+    /// <summary>What became of the frames after that. Null when Windows did not report it.</summary>
+    public ScreenSummary? Screen { get; init; }
+
     /// <summary>How far the average could move by chance within this one session, as a share of it. Null when it is too short to tell.</summary>
     public double? AverageError { get; init; }
     public double? SlowestError { get; init; }
@@ -34,6 +58,34 @@ public sealed record FrameSummary
     public int OtherSurfaces { get; init; }
 }
 
+/// <summary>What reached the screen, from the frames whose way there was reported.</summary>
+public sealed record ScreenSummary
+{
+    /// <summary>Frames that a newer one replaced before the screen could show them, as a share.</summary>
+    public required double DroppedShare { get; init; }
+
+    /// <summary>Frames that the screen really showed, for each second.</summary>
+    public required double ShownRate { get; init; }
+
+    /// <summary>From handing a frame over until the screen began to show it.</summary>
+    public double? DelayMilliseconds { get; init; }
+    public double? SlowDelayMilliseconds { get; init; }
+
+    /// <summary>Frames that went to the screen without Windows putting them together with other windows first.</summary>
+    public required double DirectShare { get; init; }
+
+    /// <summary>Frames that could replace the picture while it was being drawn, which can show as a tear.</summary>
+    public required double TearingShare { get; init; }
+}
+
+/// <summary>One frame that took far longer than those around it.</summary>
+/// <param name="At">Seconds since the recording began.</param>
+/// <param name="Usual">What the slower frames around it took.</param>
+public sealed record Stutter(double At, double Milliseconds, double Usual);
+
+/// <summary>A gap of a second or longer, such as loading.</summary>
+public sealed record Pause(double At, double Seconds);
+
 /// <summary>One second of a session. Null means that there was no reading.</summary>
 /// <param name="Counts">The app was in front for all of it.</param>
 /// <param name="Frames">Frames that ended in this second.</param>
@@ -47,6 +99,11 @@ public sealed record SessionSecond(int Second, bool Counts, int Frames, double? 
     public double? PagesRead { get; init; }
     public double? VideoMemoryPercent { get; init; }
     public int? RefreshHertz { get; init; }
+
+    /// <summary>Frames of this second that never reached the screen. Null when that was not reported.</summary>
+    public int? Dropped { get; init; }
+    public double? ScreenDelay { get; init; }
+    public LoadDetail? Detail { get; init; }
 
     public double? Rate => AverageMilliseconds is > 0 and var ms ? 1000 / ms : null;
 }
@@ -73,10 +130,24 @@ public sealed record GameSession
     public long LostRecords { get; init; }
     public required IReadOnlyList<SessionSecond> Timeline { get; init; }
 
+    /// <summary>In order. Only the longest are kept when there are very many. Null in sessions from before version 1.1.</summary>
+    public IReadOnlyList<Stutter>? Stutters { get; init; }
+    public IReadOnlyList<Pause>? Pauses { get; init; }
+
+    /// <summary>How many frames took how long. See FrameSpread.</summary>
+    public IReadOnlyList<int>? Spread { get; init; }
+    public SessionContext? Context { get; init; }
+
     public double? StuttersPerMinute => Frames is { } frames && CountedSeconds > 0 ? frames.Stutters * 60 / CountedSeconds : null;
 
     /// <summary>The refresh rate of the display during most of the time that counts.</summary>
     public int? RefreshHertz => Timeline.Where(s => s.Counts && s.RefreshHertz is not null).GroupBy(s => s.RefreshHertz).MaxBy(g => g.Count())?.Key;
+
+    /// <summary>
+    /// The share of the time in which the frame rate was below a number, second by second, as a frame rate counter shows it.
+    /// A rate that is held at the number moves a little around it, so just below does not count.
+    /// </summary>
+    public double? TimeUnder(double rate) => Share(s => s.Rate, r => r < rate * 0.985);
 
     /// <summary>The average of one reading over the time that counts. Null when there was none.</summary>
     public double? Average(Func<SessionSecond, double?> reading) => Timeline.Where(s => s.Counts).Average(reading);
