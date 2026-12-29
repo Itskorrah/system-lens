@@ -18,6 +18,9 @@ public sealed class WindowsTelemetrySource : ITelemetrySource
     private readonly Dictionary<(long Id, long Created), long> _threadTotals = [];
     private double _threadSeconds;
     private readonly CoreLoad _cores = new();
+    private NetworkTrace? _network;
+    private bool _hasAskedForNetwork;
+    private Dictionary<int, long>? _previousTraffic;
     private (long Idle, long Total)? _previousCpu;
     private Dictionary<ulong, (long Received, long Sent)>? _previousNetwork;
     private long _previousTimestamp;
@@ -119,7 +122,26 @@ public sealed class WindowsTelemetrySource : ITelemetrySource
     /// <summary>What the counters add to a reading. The caller fills in the rest.</summary>
     internal LoadDetail Details(IReadOnlySet<int> processes, string? card) => _counters.Details(processes, card);
 
-    public void Dispose() => _counters.Dispose();
+    /// <summary>Starts only when it is wanted, because Windows then writes a line for every packet. Refused once, it does not ask again.</summary>
+    public void MeasureNetwork(bool isWanted)
+    {
+        if (isWanted && !_hasAskedForNetwork)
+        {
+            _hasAskedForNetwork = true;
+            _network = NetworkTrace.TryStart();
+        }
+        else if (!isWanted && _network is not null)
+        {
+            _network.Dispose();
+            (_network, _previousTraffic, _hasAskedForNetwork) = (null, null, false);
+        }
+    }
+
+    public void Dispose()
+    {
+        _network?.Dispose();
+        _counters.Dispose();
+    }
 
     private double? ReadCpu()
     {
@@ -170,6 +192,8 @@ public sealed class WindowsTelemetrySource : ITelemetrySource
 
         var processes = new List<ProcessReading>(400);
         var current = new Dictionary<(int, long), (long Cpu, long Io)>(400);
+        Dictionary<int, long>? traffic = _network?.Totals();
+        double? Network(int id) => traffic is null || _previousTraffic is not { } earlier || seconds <= 0 ? null : (traffic.GetValueOrDefault(id) - earlier.GetValueOrDefault(id)) / seconds;
         double cpuCapacity = seconds * TimeSpan.TicksPerSecond * Environment.ProcessorCount;
         fixed (byte* start = _processBuffer)
         {
@@ -200,7 +224,8 @@ public sealed class WindowsTelemetrySource : ITelemetrySource
                     ioRate,
                     gpuByProcess.GetValueOrDefault(id),
                     (int)*(uint*)(p + 4),
-                    (int)*(uint*)(p + 96)));
+                    (int)*(uint*)(p + 96))
+                { NetworkBytesPerSecond = Network(id) });
 
                 if (*(uint*)p == 0)
                 {
@@ -209,6 +234,7 @@ public sealed class WindowsTelemetrySource : ITelemetrySource
             }
         }
 
+        _previousTraffic = traffic;
         _previousProcesses.Clear();
         foreach (((int, long) key, (long, long) value) in current)
         {

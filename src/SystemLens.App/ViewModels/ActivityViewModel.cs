@@ -17,10 +17,14 @@ public sealed partial class ProcessRow(string key, string name, string program, 
     /// <summary>What a screen reader calls the row.</summary>
     public override string ToString() => Name;
 
+    public const string NotMeasured = "–";
     public string Program { get; } = program;
 
     /// <summary>Set for a single process of an app.</summary>
     public int? Id { get; init; }
+
+    /// <summary>Of an app with only one process.</summary>
+    public int? ProcessId { get; set; }
     public DateTimeOffset? StartedAt { get; init; }
 
     /// <summary>Shows the taskbar and the desktop, so it is restarted instead of ended.</summary>
@@ -65,6 +69,10 @@ public sealed partial class ProcessRow(string key, string name, string program, 
     [ObservableProperty]
     public partial string Disk { get; set; } = "";
 
+    /// <summary>A line when it is not measured, and never zero then.</summary>
+    [ObservableProperty]
+    public partial string Network { get; set; } = NotMeasured;
+
     [ObservableProperty]
     public partial string Gpu { get; set; } = "";
 
@@ -76,11 +84,11 @@ public sealed partial class ProcessRow(string key, string name, string program, 
     public partial double MemoryShare { get; set; }
 }
 
-public enum ProcessSort { Name, Cpu, Memory, Disk, Gpu }
+public enum ProcessSort { Name, Cpu, Memory, Disk, Network, Gpu }
 
 public enum ProcessKind { All, Apps, Background, Windows }
 
-public enum ActivityTab { Processes, Performance, Day }
+public enum ActivityTab { Processes, Performance, Services, Day }
 
 public sealed partial class ActivityViewModel : PageViewModel
 {
@@ -88,6 +96,7 @@ public sealed partial class ActivityViewModel : PageViewModel
     private readonly ShellViewModel _shell;
     private readonly HashSet<string> _expanded = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyDictionary<int, ProcessFacts> _facts = new Dictionary<int, ProcessFacts>();
+    private readonly bool _seesNetwork;
     private bool _isDescribing;
 
     public ActivityViewModel(AppServices services, SystemState state, ShellViewModel shell)
@@ -95,7 +104,9 @@ public sealed partial class ActivityViewModel : PageViewModel
     {
         _services = services;
         _shell = shell;
+        _seesNetwork = services.IsDemo || services.Rights.Has;
         Performance = new PerformanceViewModel(services, state);
+        Services = new ServicesViewModel(services, shell, Find);
         services.Monitor.Sampled += (_, _) => Update();
     }
 
@@ -125,13 +136,15 @@ public sealed partial class ActivityViewModel : PageViewModel
     public partial string? MonitorFailure { get; private set; }
 
     public PerformanceViewModel Performance { get; }
+    public ServicesViewModel Services { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsPerformance), nameof(ShowsProcesses), nameof(ShowsDay), nameof(ShowsNow))]
+    [NotifyPropertyChangedFor(nameof(ShowsPerformance), nameof(ShowsServices), nameof(ShowsProcesses), nameof(ShowsDay), nameof(ShowsNow))]
     public partial ActivityTab Tab { get; set; }
 
     public bool ShowsPerformance => Tab == ActivityTab.Performance;
-    public bool ShowsProcesses => !ShowsPerformance;
+    public bool ShowsServices => Tab == ActivityTab.Services;
+    public bool ShowsProcesses => !ShowsPerformance && !ShowsServices;
     public bool ShowsNow => Tab == ActivityTab.Processes;
     public bool ShowsDay => Tab == ActivityTab.Day;
 
@@ -155,9 +168,11 @@ public sealed partial class ActivityViewModel : PageViewModel
         Performance.Open(kind);
     }
 
-    public void SortBy(ProcessSort column)
+    public void SortBy(ProcessSort column) => SortBy(column, column == Sort ? !Descending : column != ProcessSort.Name);
+
+    public void SortBy(ProcessSort column, bool descending)
     {
-        Descending = column == Sort ? !Descending : column != ProcessSort.Name;
+        Descending = descending;
         Sort = column;
         Refresh(reorder: true);
     }
@@ -179,6 +194,8 @@ public sealed partial class ActivityViewModel : PageViewModel
         LoadDay();
     }
 
+    protected override void OnHidden() => _services.Monitor.WantsNetwork = false;
+
     partial void OnFilterChanged(string value) => Refresh(reorder: true);
 
     partial void OnKindChanged(ProcessKind value) => Refresh(reorder: true);
@@ -196,7 +213,14 @@ public sealed partial class ActivityViewModel : PageViewModel
             return;
         }
 
+        _services.Monitor.WantsNetwork = ShowsProcesses;
         MonitorFailure = _services.Monitor.Failure;
+        if (ShowsServices)
+        {
+            _ = Services.ReadAsync();
+            return;
+        }
+
         if (ShowsPerformance)
         {
             _ = Performance.ReadAsync();
@@ -290,6 +314,7 @@ public sealed partial class ActivityViewModel : PageViewModel
             ProcessSort.Cpu => groups.OrderBy(g => g.CpuPercent).ThenBy(g => g.MemoryBytes),
             ProcessSort.Memory => groups.OrderBy(g => g.MemoryBytes),
             ProcessSort.Disk => groups.OrderBy(g => g.IoBytesPerSecond).ThenBy(g => g.MemoryBytes),
+            ProcessSort.Network => groups.OrderBy(g => g.NetworkBytesPerSecond ?? -1).ThenBy(g => g.MemoryBytes),
             _ => groups.OrderBy(g => g.GpuPercent).ThenBy(g => g.MemoryBytes),
         };
         if (Descending)
@@ -308,8 +333,9 @@ public sealed partial class ActivityViewModel : PageViewModel
             row.Icon = facts?.Path is { } path && !_services.IsDemo ? ProgramIcons.Of(path) : null;
             row.CanExpand = group.Members.Count > 1;
             row.IsExpanded = row.CanExpand && _expanded.Contains(group.Name);
-            row.Detail = group.Members.Count > 1 ? Format.Count(group.Members.Count) + " processes" : "ID " + group.Members[0].Id;
-            Fill(row, group.CpuPercent, group.MemoryBytes, group.IoBytesPerSecond, group.GpuPercent, totalMemory);
+            row.Detail = group.Members.Count > 1 ? "(" + Format.Count(group.Members.Count) + ")" : "";
+            row.ProcessId = group.Members.Count > 1 ? null : group.Members[0].Id;
+            Fill(row, group.CpuPercent, group.MemoryBytes, group.IoBytesPerSecond, group.NetworkBytesPerSecond, group.GpuPercent, totalMemory);
             wanted.Add(row);
             if (!row.IsExpanded)
             {
@@ -322,7 +348,7 @@ public sealed partial class ActivityViewModel : PageViewModel
                 ProcessRow child = existing.GetValueOrDefault(key) ?? new ProcessRow(key, "ID " + member.Id, group.Name, true) { Id = member.Id, StartedAt = member.StartedAt };
                 (child.Path, child.Maker) = (_facts.GetValueOrDefault(member.Id)?.Path, _facts.GetValueOrDefault(member.Id)?.Maker);
                 child.Detail = member.StartedAt is { } started ? "Started " + Format.Ago(started, DateTimeOffset.Now) : "";
-                Fill(child, member.CpuPercent, member.PrivateWorkingSetBytes, member.IoBytesPerSecond, member.GpuPercent, totalMemory);
+                Fill(child, member.CpuPercent, member.PrivateWorkingSetBytes, member.IoBytesPerSecond, member.NetworkBytesPerSecond, member.GpuPercent, totalMemory);
                 wanted.Add(child);
             }
         }
@@ -335,7 +361,7 @@ public sealed partial class ActivityViewModel : PageViewModel
 
         OnPropertyChanged(nameof(SelectionTitle));
         OnPropertyChanged(nameof(SelectionText));
-        Summary = $"{Format.Plural(groups.Count, "app", "apps")} with {Format.Plural(groups.Sum(g => g.Members.Count), "process", "processes")}";
+        Summary = $"{Format.Plural(groups.Count, "app", "apps")} with {Format.Plural(groups.Sum(g => g.Members.Count), "process", "processes")}" + (_seesNetwork ? "" : ". Windows shows what each app does on the network only to administrators.");
     }
 
     private static bool IsSame(ProcessReading process, RunningProcess other) => process.Id == other.Id && (process.StartedAt?.ToFileTime() ?? 0) == other.StartedAt;
@@ -353,11 +379,12 @@ public sealed partial class ActivityViewModel : PageViewModel
         _ => ProcessKind.Background,
     };
 
-    private static void Fill(ProcessRow row, double cpu, long memory, double disk, double gpu, long totalMemory)
+    private static void Fill(ProcessRow row, double cpu, long memory, double disk, double? network, double gpu, long totalMemory)
     {
         row.Cpu = cpu < 0.05 ? "0%" : cpu < 10 ? cpu.ToString("0.0") + "%" : Format.Percent(cpu);
         row.Memory = Format.Bytes(memory);
         row.Disk = disk < 1024 ? "0" : Format.Rate(disk);
+        row.Network = network is not { } moved ? ProcessRow.NotMeasured : moved < 100 ? "0" : Format.Rate(moved);
         row.Gpu = gpu < 0.5 ? "0%" : Format.Percent(gpu);
         row.CpuShare = cpu / 100;
         row.MemoryShare = (double)memory / totalMemory;

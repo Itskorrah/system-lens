@@ -12,7 +12,10 @@ What each word means:
 | Feature | State | Notes |
 |---|---|---|
 | Processor, memory, disk, graphics and network readings | Verified | Compared with Windows on one desktop PC. Graphics shows the busiest engine. |
-| Processes grouped by app | Verified | Network use per app is not available without administrator rights. |
+| Processes grouped by app | Verified | |
+| Network use of each app | Verified in CI | A test moves a known amount inside a temporary machine and finds every byte. Needs administrator rights. Not compared with Task Manager on a personal PC. |
+| Services: list and explanation | Verified | Read on one real PC and in CI. |
+| Start, stop and restart a service | Verified in CI | A real service on a temporary machine. Refusals and services that need each other are tested with made-up ones. No person has tried it yet. |
 | Each processor thread, drive, network adapter and graphics card | Verified | Read on one real PC and in CI. Task Manager was not compared side by side. What a driver does not report is left out. |
 | Details of a process | Verified | A test reads its own process. Programs of Windows and of other users tell less without administrator rights. |
 | End tasks, restart Windows Explorer | Verified in CI | Ending, asking to close, refusing what Windows needs and a window that stays open run with small test programs, Explorer on a temporary machine. No person has tried it yet. |

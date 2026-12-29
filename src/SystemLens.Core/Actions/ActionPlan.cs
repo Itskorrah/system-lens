@@ -21,6 +21,7 @@ namespace SystemLens.Core.Actions;
 [JsonDerivedType(typeof(AutoStartStep), "auto-start")]
 [JsonDerivedType(typeof(EndTaskStep), "end-task")]
 [JsonDerivedType(typeof(RestartExplorerStep), "restart-explorer")]
+[JsonDerivedType(typeof(Services.ServiceStep), "service")]
 public abstract record PlanStep
 {
     /// <summary>State seen when the plan was made. If it differs at run time, the step is skipped.</summary>
@@ -42,6 +43,9 @@ public abstract record PlanStep
 
     [JsonIgnore]
     public virtual string RestoredText => "Put back as it was.";
+
+    /// <summary>True when a later step of the same plan takes this one back. Until that has worked, this one can still be undone.</summary>
+    public virtual bool IsTakenBackBy(PlanStep later) => false;
 }
 
 /// <param name="Token">Compared for equality to detect change.</param>

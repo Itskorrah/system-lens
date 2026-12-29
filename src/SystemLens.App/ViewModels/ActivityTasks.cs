@@ -64,7 +64,7 @@ public sealed partial class ActivityViewModel
     public bool ShowsSummary => Selected is null && Outcome is null;
     public bool ShowsPath => Selected is not null && Outcome is null;
     public string SelectionTitle => Selected is not { } row ? "" : row.IsChild ? $"{row.Program}, {row.Name}" : row.Name;
-    public string SelectionText => Selected is not { } row ? "" : string.Join(". ", new[] { row.Maker is { } maker ? "By " + maker : null, row.Path }.OfType<string>());
+    public string SelectionText => Selected is not { } row ? "" : string.Join(". ", new[] { row.ProcessId is { } id ? "ID " + id : null, row.Maker is { } maker ? "By " + maker : null, row.Path }.OfType<string>());
     public string EndLabel => Selected is { IsShell: true } ? "Restart" : Selected is { } row && _stillOpen == row.Key ? "End it now" : "End task";
     public bool CanEndTree => Selected is { IsShell: false };
     public bool IsKnownPlace => Selected?.Path is not null;

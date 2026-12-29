@@ -34,10 +34,19 @@ public sealed record ProcessReading(
     double IoBytesPerSecond,
     double GpuPercent,
     int ThreadCount,
-    int HandleCount);
+    int HandleCount)
+{
+    /// <summary>Received and sent over the network, without what stays inside this PC. Null when it is not measured.</summary>
+    public double? NetworkBytesPerSecond { get; init; }
+}
 
 public interface ITelemetrySource : IDisposable
 {
     /// <summary>Reads the machine. Rates cover the time since the previous call, so the first call has none.</summary>
     SystemSample Read(bool includeProcesses);
+
+    /// <summary>Whether the next readings should also say what each process does on the network. Windows may refuse, and then nothing is said.</summary>
+    void MeasureNetwork(bool isWanted)
+    {
+    }
 }

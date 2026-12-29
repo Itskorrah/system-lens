@@ -25,6 +25,9 @@ internal static class WindowsLinks
 
     public static bool OpenRecycleBin() => Start(new ProcessStartInfo(Explorer, "shell:RecycleBinFolder"));
 
+    /// <summary>The list of services that Windows itself has.</summary>
+    public static bool OpenServices() => Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "services.msc")) { UseShellExecute = true });
+
     private static string Explorer => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
 
     private static bool Start(ProcessStartInfo info)

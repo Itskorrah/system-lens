@@ -221,6 +221,12 @@ public sealed partial class SearchViewModel : ObservableObject
         Place(activity, "End a task", "kill stop force close quit terminate frozen hung not responding app program process task manager", () => activity.Tab = ActivityTab.Processes);
         Place(activity, "Restart Windows Explorer", "taskbar desktop frozen hangs folder window task manager", () => activity.Find("explorer.exe"));
         Place(activity, "Run new task", "start open program command run dialog task manager", activity.RunNew);
+        Place(activity, "Services", "service start stop restart background windows services.msc what does it do depends svchost print spooler task manager", () => activity.Tab = ActivityTab.Services);
+        Place(activity, "Network use of each app", "which app program downloads uploads bandwidth internet traffic data wifi task manager", () =>
+        {
+            activity.Tab = ActivityTab.Processes;
+            activity.SortBy(ProcessSort.Network, descending: true);
+        });
         Place(activity, "Activity in the last 24 hours", "day yesterday earlier graph chart past", () => activity.Tab = ActivityTab.Day);
 
         StorageViewModel storage = shell.Storage;

@@ -1,0 +1,101 @@
+<UserControl x:Class="SystemLens.App.Views.ServicesView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Grid Margin="0,14,0,0">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="64*" /><ColumnDefinition Width="36*" MinWidth="236" MaxWidth="340" /></Grid.ColumnDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+    <TextBlock Grid.ColumnSpan="2" Text="{Binding Failure}" Foreground="{DynamicResource Attention}" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="{Binding Failure, Converter={StaticResource NotEmpty}}" />
+    <DockPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,0,0,6">
+      <TextBox DockPanel.Dock="Right" Width="220" Tag="Filter by name" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=120}" AutomationProperties.Name="Filter services by name" />
+      <StackPanel Orientation="Horizontal" Margin="-9,0,0,0" VerticalAlignment="Center">
+        <RadioButton Content="All" Style="{StaticResource ViewChoice}" GroupName="ServiceKind" IsChecked="{Binding Kind, Converter={StaticResource Matches}, ConverterParameter=All}" />
+        <RadioButton Content="Running" Style="{StaticResource ViewChoice}" GroupName="ServiceKind" IsChecked="{Binding Kind, Converter={StaticResource Matches}, ConverterParameter=Running}" />
+        <RadioButton Content="Stopped" Style="{StaticResource ViewChoice}" GroupName="ServiceKind" IsChecked="{Binding Kind, Converter={StaticResource Matches}, ConverterParameter=Stopped}" />
+      </StackPanel>
+    </DockPanel>
+    <DataGrid x:Name="Table" Grid.Row="2" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" PreviewMouseRightButtonDown="OnRightClick" ContextMenuOpening="OnMenu" AutomationProperties.Name="Services">
+      <DataGrid.ContextMenu>
+        <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+          <MenuItem Header="Start" Command="{Binding StartCommand}" />
+          <MenuItem Header="Stop" Command="{Binding StopCommand}" />
+          <MenuItem Header="Restart" Command="{Binding RestartCommand}" />
+          <Separator Style="{StaticResource MenuLine}" />
+          <MenuItem Header="Show its process" Command="{Binding ShowProcessCommand}" />
+          <MenuItem Header="Search online" Command="{Binding SearchOnlineCommand}" ToolTip="Opens your browser and sends the name of the service to DuckDuckGo" />
+          <MenuItem Header="Open Windows’ Services window" Command="{Binding OpenWindowCommand}" />
+        </ContextMenu>
+      </DataGrid.ContextMenu>
+      <DataGrid.Columns>
+        <DataGridTemplateColumn Header="Name" SortMemberPath="Name" Width="*" MinWidth="110">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding ShortName}" /></DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+        <DataGridTemplateColumn Header="State" SortMemberPath="State" Width="82" MinWidth="82">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding State}" VerticalAlignment="Center">
+                <TextBlock.Style>
+                  <Style TargetType="TextBlock">
+                    <Setter Property="Foreground" Value="{DynamicResource InkMuted}" />
+                    <Style.Triggers><DataTrigger Binding="{Binding IsRunning}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Ink}" /></DataTrigger></Style.Triggers>
+                  </Style>
+                </TextBlock.Style>
+              </TextBlock>
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+        <DataGridTemplateColumn Header="Starts" SortMemberPath="Starts" Width="112" MinWidth="112">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate><TextBlock Text="{Binding Starts}" Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center" /></DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+      </DataGrid.Columns>
+    </DataGrid>
+    <DockPanel Grid.Row="2" Grid.RowSpan="2" Grid.Column="1" Margin="22,4,0,0">
+      <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,12" Visibility="{Binding HasSelection, Converter={StaticResource Visible}}">
+        <TextBlock Text="{Binding WhyNot}" Style="{StaticResource Small}" Margin="0,0,0,8" Visibility="{Binding WhyNot, Converter={StaticResource NotEmpty}}" />
+        <TextBlock Text="Windows lets only administrators start and stop services." Style="{StaticResource Small}" Margin="0,0,0,8" Visibility="{Binding NeedsRights, Converter={StaticResource Visible}}" />
+        <WrapPanel>
+          <Button Content="Start" Command="{Binding StartCommand}" MinWidth="80" Margin="0,0,8,0" Visibility="{Binding ShowsStart, Converter={StaticResource Visible}}" />
+          <Button Content="Stop" Command="{Binding StopCommand}" MinWidth="80" Margin="0,0,8,0" Visibility="{Binding ShowsStop, Converter={StaticResource Visible}}" />
+          <Button Content="Restart" Command="{Binding RestartCommand}" MinWidth="80" Visibility="{Binding ShowsStop, Converter={StaticResource Visible}}" />
+          <Button Content="Use administrator rights" Command="{Binding Rights.OfferCommand}" Visibility="{Binding ShowsOffer, Converter={StaticResource Visible}}" />
+        </WrapPanel>
+      </StackPanel>
+      <ScrollViewer x:Name="AboutScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
+        <Grid Margin="0,0,14,0">
+          <TextBlock Text="Services are programs without a window that Windows starts and stops, for example to print or to play sound. Choose one to see what it does." Style="{StaticResource Muted}" TextWrapping="Wrap" Visibility="{Binding HasSelection, Converter={StaticResource Hidden}}" />
+          <StackPanel Visibility="{Binding HasSelection, Converter={StaticResource Visible}}">
+            <TextBlock Text="{Binding Selected.Name}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding Selected.ShortName}" Style="{StaticResource Small}" Margin="0,2,0,12" />
+            <TextBlock Text="{Binding WhoSays}" Style="{StaticResource Small}" Visibility="{Binding WhoSays, Converter={StaticResource NotEmpty}}" />
+            <TextBlock Text="{Binding What}" TextWrapping="Wrap" />
+            <StackPanel Margin="0,12,0,0" Visibility="{Binding Without, Converter={StaticResource NotEmpty}}">
+              <TextBlock Text="While it does not run" Style="{StaticResource Small}" /><TextBlock Text="{Binding Without}" TextWrapping="Wrap" Margin="0,2,0,0" />
+            </StackPanel>
+            <StackPanel Margin="0,12,0,0" Visibility="{Binding NeededBy, Converter={StaticResource NotEmpty}}">
+              <TextBlock Text="These need it" Style="{StaticResource Small}" /><TextBlock Text="{Binding NeededBy}" TextWrapping="Wrap" Margin="0,2,0,0" />
+            </StackPanel>
+            <StackPanel Margin="0,12,0,0" Visibility="{Binding Needs, Converter={StaticResource NotEmpty}}">
+              <TextBlock Text="It needs" Style="{StaticResource Small}" /><TextBlock Text="{Binding Needs}" TextWrapping="Wrap" Margin="0,2,0,0" />
+            </StackPanel>
+            <StackPanel Margin="0,12,0,0" Visibility="{Binding Process, Converter={StaticResource NotEmpty}}">
+              <TextBlock Text="Process" Style="{StaticResource Small}" /><TextBlock Text="{Binding Process}" TextWrapping="Wrap" Margin="0,2,0,0" />
+            </StackPanel>
+            <StackPanel Margin="0,12,0,0" Visibility="{Binding Account, Converter={StaticResource NotEmpty}}">
+              <TextBlock Text="Account" Style="{StaticResource Small}" /><TextBlock Text="{Binding Account}" TextWrapping="Wrap" Margin="0,2,0,0" />
+            </StackPanel>
+            <StackPanel Margin="0,12,0,0" Visibility="{Binding File, Converter={StaticResource NotEmpty}}">
+              <TextBlock Text="Program file" Style="{StaticResource Small}" /><TextBlock Text="{Binding File}" TextWrapping="Wrap" Margin="0,2,0,0" />
+            </StackPanel>
+          </StackPanel>
+        </Grid>
+      </ScrollViewer>
+    </DockPanel>
+    <Border Grid.Row="3" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,10" MinHeight="58">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Content="Open Windows’ Services window" Command="{Binding OpenWindowCommand}" VerticalAlignment="Center" Margin="12,0,0,0" />
+        <TextBlock Text="{Binding Summary}" Style="{StaticResource Small}" VerticalAlignment="Center" />
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

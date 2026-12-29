@@ -246,7 +246,7 @@ if (args is ["--frames"])
             Console.WriteLine($"  {source.Key}: {source.Select(f => f.ProcessId).Distinct().Count()} apps, {rates.Length} surfaces, busiest {string.Join(", ", rates.Take(4).Select(r => r.ToString("N1")))} a second");
         }
     }
-    catch (FrameTraceException ex)
+    catch (LiveTraceException ex)
     {
         Console.WriteLine("all apps: " + ex.Message);
     }

@@ -30,6 +30,15 @@ Everything SystemLens cannot do, cannot know or has not been tried with. The [fe
 - Windows does not say who installed an app, so one you installed yourself looks the same as one that came with the PC.
 - What stops working without an app was worked out from Microsoft's documentation and by looking. Another program may use an app without telling Windows, and nothing would show that.
 
+## Services and network use
+
+- Only administrators can start and stop services, and see what each app does on the network. SystemLens says so and offers to start again with the rights.
+- SystemLens does not change how a service starts with Windows. The Services window of Windows does.
+- Which services are never stopped is a list of names. Stopping another one can still make something stop working until it runs again.
+- A service without an explanation from SystemLens shows the words of its maker, and some makers write none.
+- A program can hand its network work to a service of Windows, such as one that downloads updates. That use is then counted for the service.
+- The cost of counting network use has not been measured on a personal PC.
+
 ## Ending tasks
 
 - An ended task cannot be brought back, and work that was not saved in it is lost.
