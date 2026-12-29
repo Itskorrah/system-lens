@@ -59,8 +59,9 @@ internal static class SystemParameters
 
                 break;
             default:
-                // Some take the number in the second place and some in the third. Windows ignores the other one.
-                Check(SettingsNative.SystemParametersInfo(Actions(parameter).Set, (uint)number, number, KeepAndTell));
+                // Newer ones take the number in the third place, and Windows refuses anything but zero in the second.
+                uint set = Actions(parameter).Set;
+                Check(set >= 0x1000 ? SettingsNative.SystemParametersInfo(set, 0, number, KeepAndTell) : SettingsNative.SystemParametersInfo(set, (uint)number, 0, KeepAndTell));
                 break;
         }
     }
