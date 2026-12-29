@@ -17,6 +17,9 @@ public static class DesktopShell
     /// <summary>Null when the desktop took it.</summary>
     internal static string? WhyNot(string target, string arguments, bool isHidden) => Ask(shell => shell.ShellExecute(target, arguments, "", "open", isHidden ? 0 : 1));
 
+    /// <summary>Whether somebody shows a desktop that could open something. Asks for nothing.</summary>
+    internal static bool IsThere() => Ask(_ => { }) is null;
+
     /// <summary>The window of Windows that asks what to run.</summary>
     public static bool AskWhatToRun() => Ask(shell => shell.FileRun()) is null;
 
