@@ -87,7 +87,7 @@ public sealed class RecycleStepHandler(PathGuard guard, Func<IReadOnlyList<AppFo
     {
         var recycle = (RecycleStep)step;
         return guard.Check(recycle.Path)
-            ?? (MoveRules.AppAt(recycle.Path, guard, apps()) is { } app ? $"{app} is installed here and could stop working. Uninstall it in Windows Settings instead." : null)
+            ?? (MoveRules.AppAt(recycle.Path, guard, apps()) is { } app ? $"{app} is installed here and could stop working. Uninstall it on the page Apps instead." : null)
             ?? Links.Find(recycle.Path)
             ?? CheckRealPlace(recycle.Path, guard)
             ?? (recycle.KeptCopyPath is null ? null : Links.Find(recycle.KeptCopyPath) ?? CheckDuplicate(recycle));

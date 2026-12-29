@@ -82,6 +82,18 @@ public sealed partial class AppsViewModel : PageViewModel
     public partial IReadOnlyList<AppRow> Rows { get; private set; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCurrent), nameof(CurrentNote), nameof(CanUninstall))]
+    public partial AppRow? Current { get; set; }
+
+    public bool HasCurrent => Current is not null;
+    public string CurrentNote => Current is null ? "Select an app to uninstall it." : "  " + Current.Publisher;
+    public bool CanUninstall => !IsPreparing && Current is not null;
+
+    /// <summary>Why the last review could not be made.</summary>
+    [ObservableProperty]
+    public partial string UninstallProblem { get; private set; } = "";
+
+    [ObservableProperty]
     public partial string Filter { get; set; } = "";
 
     [ObservableProperty]
@@ -148,6 +160,48 @@ public sealed partial class AppsViewModel : PageViewModel
 
     [RelayCommand]
     public void OpenUninstall() => _shell.Navigate("ms-settings:appsfeatures");
+
+    [RelayCommand]
+    public async Task ReviewUninstallAsync()
+    {
+        if (!CanUninstall || Current is not { App: { } app })
+        {
+            return;
+        }
+
+        UninstallProblem = "";
+        IsPreparing = true;
+        try
+        {
+            ProposedPlan plan = await Task.Run(() => Uninstall(app));
+            _shell.Dialog = new PlanDialogViewModel(_services, plan, "Uninstall", OnUninstallClosed);
+        }
+        catch (Exception ex) when (ex is not (OutOfMemoryException or StackOverflowException))
+        {
+            UninstallProblem = $"{app.Name} could not be looked at. {ex.Message}";
+        }
+        finally
+        {
+            IsPreparing = false;
+        }
+    }
+
+    /// <summary>For an app that Windows can often bring back, the change with an undo is the better one.</summary>
+    private ProposedPlan Uninstall(InstalledApp app) =>
+        app is { Kind: AppKind.Store, Entry: { } family } && _services.Preinstalled.Find(family) is { } known
+            && _services.StorePackages.Find(family) is { } package && PreinstalledCheck.WhyNot(package, _services.Preinstalled) is null
+            ? _services.Plans.RemoveApps([known])
+            : _services.Plans.Uninstall(app);
+
+    private void OnUninstallClosed(ActionRun? run)
+    {
+        _shell.Dialog = null;
+        if (run is not null)
+        {
+            Current = null;
+            _ = ReloadAsync();
+        }
+    }
 
     /// <summary>Uses the internet, so it starts only from its button.</summary>
     [RelayCommand]
@@ -255,7 +309,13 @@ public sealed partial class AppsViewModel : PageViewModel
 
     partial void OnPhaseChanged(UpdatesPhase value) => OnPropertyChanged(nameof(HasNoUpdates));
 
-    partial void OnIsPreparingChanged(bool value) => OnPropertyChanged(nameof(CanReview));
+    partial void OnIsPreparingChanged(bool value)
+    {
+        OnPropertyChanged(nameof(CanReview));
+        OnPropertyChanged(nameof(CanUninstall));
+    }
+
+    partial void OnCurrentChanged(AppRow? value) => UninstallProblem = "";
 
     private void OnReviewClosed(ActionRun? run)
     {

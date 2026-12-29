@@ -39,7 +39,9 @@ internal static class DemoMachine
         var services = new DemoServices(telemetry);
         var tasks = new DemoTasks(telemetry);
         var tuner = new DemoTuner();
-        IStepHandler[] handlers = [new DemoRecycleHandler(disk), new DemoMoveHandler(disk), new DemoDeleteHandler(disk), new Windows.Actions.StartupStepHandler(startup), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()), new SettingStepHandler(settings, SettingsCatalog.Load()), new AutoStartStepHandler(ownStartup), new Core.Services.ServiceStepHandler(services), new TuneStepHandler(tasks, tuner)];
+        var machine = new Data(disk, startup, apps, packages);
+        apps.OnThisPc = machine.ReadApps;
+        IStepHandler[] handlers = [new DemoRecycleHandler(disk), new DemoMoveHandler(disk), new DemoDeleteHandler(disk), new Windows.Actions.StartupStepHandler(startup), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()), new UninstallStepHandler(apps, packages, PreinstalledCatalog.Load()), new SettingStepHandler(settings, SettingsCatalog.Load()), new AutoStartStepHandler(ownStartup), new Core.Services.ServiceStepHandler(services), new TuneStepHandler(tasks, tuner)];
         IStepHandler[] ending = [new EndTaskStepHandler(tasks), new RestartExplorerStepHandler(tasks)];
         var monitor = new MonitorService(telemetry, history, dispatcher, tasks.Describe);
         foreach (SystemSample sample in telemetry.Past(150))
@@ -54,7 +56,7 @@ internal static class DemoMachine
         {
             IsDemo = true,
             DataFolder = folder,
-            Machine = new Data(disk, startup, apps, packages),
+            Machine = machine,
             Directories = disk,
             Content = disk,
             Repositories = new DemoRepositories(),
@@ -181,7 +183,7 @@ internal static class DemoMachine
         {
             DateOnly today = DateOnly.FromDateTime(DateTime.Now);
             InstalledApp App(string name, string publisher, string version, long? megabytes, int days, AppKind kind = AppKind.Desktop, bool system = false) =>
-                new(name, name, publisher, version, megabytes * MB, today.AddDays(-days), kind, null, system);
+                new(name, name, publisher, version, megabytes * MB, today.AddDays(-days), kind, null, system) { Entry = "machine\\" + name };
             InstalledApp[] apps =
             [
                 App("Archive Tool", "Example Software", "24.9", 6, 310),
@@ -196,10 +198,10 @@ internal static class DemoMachine
                 App("Visual C++ 2015-2022 Redistributable (x64)", "Microsoft Corporation", "14.44.35211", 21, 220),
                 App("Web Browser", "Example Web", "143.0", 610, 400),
                 App("Driver Helper Service", "Example Hardware", "4.1", 18, 400, system: true),
-                .. packages.Apps().Select(p => App(p.Name, p.Publisher!, p.Version, null, 412, AppKind.Store) with { Id = p.FamilyName }),
+                .. packages.Apps().Select(p => App(p.Name, p.Publisher!, p.Version, null, 412, AppKind.Store) with { Id = p.FamilyName, Entry = p.FamilyName }),
                 .. added.Added().Select(a => App(a.Name, a.Publisher, a.Version, null, 0)),
             ];
-            return [.. apps.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)];
+            return [.. apps.Where(a => a.Kind == AppKind.Store || !added.IsGone(a.Name)).OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)];
         }
 
         public bool IsRestartPending() => true;
@@ -242,8 +244,26 @@ internal static class DemoMachine
     }
 }
 
-internal sealed class DemoApps(DemoStorePackages packages) : IAppSource
+internal sealed class DemoApps(DemoStorePackages packages) : IAppSource, IDesktopApps
 {
+    /// <summary>The names of what was uninstalled.</summary>
+    private readonly HashSet<string> _gone = [];
+
+    /// <summary>Every app of the demo PC, for looking one up by its entry.</summary>
+    public Func<IReadOnlyList<InstalledApp>> OnThisPc { get; set; } = () => [];
+
+    public bool IsGone(string name) => _gone.Contains(name);
+
+    DesktopApp? IDesktopApps.Find(string entry) => OnThisPc().FirstOrDefault(a => a.Entry == entry) is { } app ? new DesktopApp(app.Name, app.Version, null) : null;
+
+    public string? Uninstall(string entry, IProgress<string> activity, CancellationToken cancellation)
+    {
+        activity.Report("Uninstalling");
+        Thread.Sleep(250);
+        _gone.Add(OnThisPc().Single(a => a.Entry == entry).Name);
+        return null;
+    }
+
     private readonly Dictionary<string, AppUpdate> _available = new AppUpdate[]
     {
         new("ExampleSoftware.ArchiveTool", "Archive Tool", "Example Software", "24.9", "25.1") { License = "LGPL-2.1", ReleaseNotesUrl = "https://example.com/archive/25.1", AsksForAdmin = true },
@@ -275,7 +295,7 @@ internal sealed class DemoApps(DemoStorePackages packages) : IAppSource
 
     private readonly Dictionary<string, string> _installed = [];
 
-    public IEnumerable<AppOffer> Added() => _catalogue.Where(o => _installed.ContainsKey(o.PackageId) && !_available.ContainsKey(o.PackageId));
+    public IEnumerable<AppOffer> Added() => _catalogue.Where(o => _installed.ContainsKey(o.PackageId) && !IsGone(o.Name) && !_available.ContainsKey(o.PackageId));
 
     public AppSearch Find(string words, CancellationToken cancellation)
     {
@@ -295,7 +315,7 @@ internal sealed class DemoApps(DemoStorePackages packages) : IAppSource
     {
         cancellation.WaitHandle.WaitOne(300);
         cancellation.ThrowIfCancellationRequested();
-        return new UpdateCheck([.. _available.Values.Where(u => InstalledVersion(u.PackageId) != u.NewVersion)], 8, 11, DateTimeOffset.Now);
+        return new UpdateCheck([.. _available.Values.Where(u => !IsGone(u.Name) && InstalledVersion(u.PackageId) != u.NewVersion)], 8, 11, DateTimeOffset.Now);
     }
 
     public IReadOnlyList<InstalledPackage> Installed(CancellationToken cancellation)
@@ -304,15 +324,17 @@ internal sealed class DemoApps(DemoStorePackages packages) : IAppSource
         cancellation.ThrowIfCancellationRequested();
         return
         [
-            .. _available.Values.Select(u => new InstalledPackage(u.PackageId, u.Name, InstalledVersion(u.PackageId)!, true)),
-            .. _others,
+            .. _available.Values.Where(u => !IsGone(u.Name)).Select(u => new InstalledPackage(u.PackageId, u.Name, InstalledVersion(u.PackageId)!, true)),
+            .. _others.Where(o => !IsGone(o.Name)),
             .. packages.Apps().Select(p => new InstalledPackage(@"MSIX\" + p.FullName, p.Name, p.Version, false)),
             .. Added().Select(o => new InstalledPackage(o.PackageId, o.Name, o.Version, true)),
         ];
     }
 
-    public string? InstalledVersion(string packageId) =>
+    public string? InstalledVersion(string packageId) => IsGone(NameOf(packageId)) ? null :
         _installed.GetValueOrDefault(packageId) ?? _available.GetValueOrDefault(packageId)?.InstalledVersion ?? _others.FirstOrDefault(o => o.PackageId == packageId)?.Version;
+
+    private string NameOf(string packageId) => _available.GetValueOrDefault(packageId)?.Name ?? _catalogue.FirstOrDefault(o => o.PackageId == packageId)?.Name ?? _others.FirstOrDefault(o => o.PackageId == packageId)?.Name ?? packageId;
 
     public string? Update(string packageId, string version, IProgress<string> activity, CancellationToken cancellation) => Install(packageId, version, activity, cancellation);
 
@@ -328,6 +350,7 @@ internal sealed class DemoApps(DemoStorePackages packages) : IAppSource
         activity.Report("Installing");
         Thread.Sleep(100);
         _installed[packageId] = version;
+        _gone.Remove(NameOf(packageId));
         return null;
     }
 }

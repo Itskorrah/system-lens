@@ -1,9 +1,12 @@
 using System.Diagnostics;
 using Microsoft.Management.Deployment;
+using Microsoft.Win32;
 using SystemLens.Core.Actions;
 using SystemLens.Core.Apps;
 using SystemLens.Core.History;
+using SystemLens.Core.Machine;
 using SystemLens.Windows.Apps;
+using SystemLens.Windows.Machine;
 
 namespace SystemLens.Windows.Tests;
 
@@ -74,7 +77,76 @@ public class WinGetTests
         Assert.Equal(offer.Version, source.InstalledVersion(Wanted));
         Assert.Equal(offer.Version, source.Find("fzf", default).Apps[0].InstalledVersion);
         Assert.Contains("already installed", Assert.Single(factory.Install([offer]).LeftOut).Reason);
+
+        // And away again, from the list on the page Apps.
+        InstalledApp app = Assert.Single(InstalledAppsReader.Read(), a => a.Name.Contains("fzf", StringComparison.OrdinalIgnoreCase));
+        StepResult removed = await Uninstall(app, new DesktopApps());
+        Assert.True(removed.Status == StepStatus.Succeeded, removed.Message);
+        Assert.Null(source.InstalledVersion(Wanted));
         Directory.Delete(folder, true);
+    }
+
+    /// <summary>An uninstaller that starts a second program and ends at once, as many do, and one that leaves the app where it is.</summary>
+    [DisposableMachineTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_uninstaller_of_the_app_runs_and_its_result_is_checked(bool works)
+    {
+        const string Key = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\SystemLensTest";
+        string folder = Directory.CreateTempSubdirectory("systemlens-test-").FullName;
+        string late = Path.Combine(folder, "late.cmd"), first = Path.Combine(folder, "first.cmd");
+        File.WriteAllText(late, $"ping -n 4 127.0.0.1 >nul\r\nreg delete \"HKCU\\{Key}\" /f\r\n");
+        File.WriteAllText(first, works ? $"start \"\" /min cmd /c \"{late}\"\r\nexit /b 0\r\n" : "exit /b 0\r\n");
+        using (RegistryKey key = Registry.CurrentUser.CreateSubKey(Key))
+        {
+            key.SetValue("DisplayName", "SystemLens Test App");
+            key.SetValue("DisplayVersion", "1.2.3");
+            key.SetValue("Publisher", "SystemLens");
+            key.SetValue("UninstallString", $"cmd.exe /c \"{first}\"");
+        }
+
+        try
+        {
+            InstalledApp app = Assert.Single(InstalledAppsReader.Read(), a => a.Name == "SystemLens Test App");
+            StepResult result = await Uninstall(app, new DesktopApps(works ? null : TimeSpan.FromSeconds(2)));
+            Assert.True(result.Status == (works ? StepStatus.Succeeded : StepStatus.Unverified), result.Message);
+            Assert.Equal(works, InstalledAppsReader.FindDesktop(app.Entry!) is null);
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(Key, false);
+        }
+    }
+
+    private static async Task<StepResult> Uninstall(InstalledApp app, DesktopApps desktop)
+    {
+        var handler = new UninstallStepHandler(desktop, new StorePackages(), PreinstalledCatalog.Load());
+        ActionPlan plan = new PlanFactory([handler]).Uninstall(app).Plan;
+        string folder = Directory.CreateTempSubdirectory("systemlens-test-").FullName;
+        using var history = new HistoryStore(Path.Combine(folder, "h.db"));
+        using var executor = new ActionExecutor([handler], history);
+        return (await executor.RunAsync(plan.Approve(plan.Fingerprint), null, default)).Steps[0].Result;
+    }
+
+    [Theory]
+    [InlineData(@"ARP\Machine\X64\Tool", @"machine\tool", true)]
+    [InlineData(@"ARP\Machine\X86\Tool", @"machine32\Tool", true)]
+    [InlineData(@"ARP\User\X64\Tool", @"user\Tool", true)]
+    [InlineData(@"ARP\Machine\X86\Tool", @"machine\Tool", false)]
+    [InlineData(@"ARP\Machine\X64\Tool", @"user\Tool", false)]
+    [InlineData(@"ARP\Machine\X64\Tool 2", @"machine\Tool", false)]
+    [InlineData(@"MSIX\Tool", @"machine\Tool", false)]
+    public void Only_the_very_same_entry_is_uninstalled(string packageId, string entry, bool same) =>
+        Assert.Equal(same, WinGetSource.IsEntry(packageId, entry));
+
+    /// <summary>Read-only: every entry on the list leads back to the same app.</summary>
+    [Fact]
+    public void Every_desktop_app_is_found_again_by_its_entry()
+    {
+        Assert.All(InstalledAppsReader.Read().Where(a => a.Kind == AppKind.Desktop), a => Assert.Equal((a.Name, a.Version), (InstalledAppsReader.FindDesktop(a.Entry!)?.Name, InstalledAppsReader.FindDesktop(a.Entry!)?.Version)));
+        Assert.Null(InstalledAppsReader.FindDesktop(@"machine\"));
+        Assert.Null(InstalledAppsReader.FindDesktop(@"elsewhere\Tool"));
+        Assert.Null(InstalledAppsReader.FindDesktop(@"user\..\Run"));
     }
 
     /// <summary>The whole way between two PCs on one machine: save, compare, install what is missing, and let WinGet read the file as well.</summary>

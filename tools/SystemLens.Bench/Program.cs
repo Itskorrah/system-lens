@@ -4,6 +4,7 @@
 // "--lists" makes an app list of this PC and compares it, together with any list files that follow.
 // "--repositories [folder]" reads the Git repositories and package caches that a scan finds, and prints counts only.
 // "--preinstalled" reads the packages of this account and prints how many would be offered, without names. It removes nothing.
+// "--uninstall" compares the desktop apps on the page Apps with what WinGet could uninstall, and prints counts only. It uninstalls nothing.
 // "--settings" reads the Windows settings of this account and prints how many can be changed, without names or values. It changes nothing.
 // "--profiles" reads how each profile would find this account and prints counts only. It never switches one on.
 // "--changes" reads what Windows recorded about changes and problems, and prints counts only, without names or dates.
@@ -122,6 +123,22 @@ if (args is ["--watch"])
     start = Stopwatch.GetTimestamp();
     double use = watch.GraphicsUse(Environment.ProcessId);
     Console.WriteLine($"graphics use of one program: {(use >= 0 ? "read" : "MISSING")}, {Stopwatch.GetElapsedTime(start).TotalMilliseconds:N0} ms");
+    return;
+}
+
+if (args is ["--uninstall"])
+{
+    var desktop = new DesktopApps();
+    string[] entries = [.. InstalledAppsReader.Read().Where(a => a is { Kind: SystemLens.Core.Machine.AppKind.Desktop, IsSystemComponent: false }).Select(a => a.Entry!)];
+    string[] free = [.. entries.Where(e => desktop.Find(e) is { Obstacle: null })];
+    long start = Stopwatch.GetTimestamp();
+    IReadOnlyList<string> known = WinGetSource.Knows(free);
+    Console.WriteLine($"uninstall: {entries.Length} desktop apps, {entries.Length - free.Length} with an obstacle, {known.Count} of the other {free.Length} found by WinGet, {Stopwatch.GetElapsedTime(start).TotalSeconds:N2} s");
+    foreach (IGrouping<string, string> place in free.Except(known).GroupBy(e => e.Split('\\')[0]))
+    {
+        Console.WriteLine($"  not found: {place.Count()} in {place.Key}");
+    }
+
     return;
 }
 
