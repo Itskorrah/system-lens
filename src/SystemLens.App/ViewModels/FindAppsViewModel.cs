@@ -89,7 +89,15 @@ public sealed partial class FindAppsViewModel : ObservableObject
     }
 
     [RelayCommand]
-    public void Browse() => Words = "";
+    public void Browse()
+    {
+        Words = "";
+        if (Phase == FindPhase.Ready) // The field was already empty, because it was cleared during the search.
+        {
+            Current = null;
+            Phase = FindPhase.Ask;
+        }
+    }
 
     partial void OnWordsChanged(string value)
     {
