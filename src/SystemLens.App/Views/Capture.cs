@@ -149,6 +149,18 @@ internal static class Capture
                 await Shoot(before + "performance-" + new string([.. part.Id.Where(char.IsLetterOrDigit)]) + after, width, height, scale);
             }
 
+            page.Tab = ActivityTab.Services;
+            await page.Services.ReadAsync();
+            await Shoot(before + "services" + after, width, height, scale);
+            await page.Services.FindAsync("Audiosrv");
+            await Shoot(before + "service-selected" + after, width, height, scale);
+            await page.Services.FindAsync("mpssvc");
+            await Shoot(before + "service-kept" + after, width, height, scale);
+            await page.Services.FindAsync("AudioEndpointBuilder");
+            page.Services.Restart();
+            await Shoot(before + "service-review" + after, width, height, scale);
+            shell.Dialog!.Cancel();
+            page.Services.Selected = null;
             page.Tab = ActivityTab.Processes;
         }
 

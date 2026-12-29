@@ -4,6 +4,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.1.0-alpha.9] - 2026-12-29
+
+### Added
+
+- Services, a view on the Activity page: what each service of Windows does, what is missing without it, what it needs and what needs it.
+- Start, stop and restart a service after a review, with administrator rights. Services that Windows needs, or that protect the PC, cannot be stopped.
+- Network use of each app, with administrator rights.
+- The details of a process name the services in it.
+
 ## [1.1.0-alpha.8] - 2026-12-29
 
 ### Added

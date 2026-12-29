@@ -370,6 +370,47 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
         };
     }
 
+    /// <summary>Starts one service.</summary>
+    public ProposedPlan StartService(Services.ServiceEntry service) => Service(service, "Start", Services.ServiceRules.WhyNotStart(service),
+        [Change(service, run: true)], ["It stops again when the PC restarts, unless it starts with Windows."], "Stop it again.");
+
+    /// <param name="without">What is missing while it does not run.</param>
+    public ProposedPlan StopService(Services.ServiceEntry service, IReadOnlyList<Services.ServiceEntry> all, string? without) => Service(service, "Stop", Services.ServiceRules.WhyNotStop(service, all),
+        [.. Services.ServiceRules.RunningOn(service, all).Append(service).Select(s => Change(s, run: false))],
+        [.. With(service, all), .. without is null ? ["Something that relies on it may stop working."] : new[] { without }, "Windows can start it again by itself."], "Start it again.");
+
+    /// <summary>Stops it and what needs it, and starts all of them again.</summary>
+    public ProposedPlan RestartService(Services.ServiceEntry service, IReadOnlyList<Services.ServiceEntry> all)
+    {
+        Services.ServiceEntry[] order = [.. Services.ServiceRules.RunningOn(service, all), service];
+        return Service(service, "Restart", Services.ServiceRules.WhyNotStop(service, all) ?? (service.Start == Services.ServiceStart.Disabled ? "It is switched off, so Windows would not start it again." : null),
+            [.. order.Select(s => Change(s, run: false) with { IsPartOfRestart = true }), .. order.Reverse().Select(s => Change(s, run: true) with { IsPartOfRestart = true, Before = Services.ServiceStepHandler.Stopped })],
+            [.. With(service, all), "What it does is missing for a moment."], "Nothing has to be put back.");
+    }
+
+    private Services.ServiceStep Change(Services.ServiceEntry service, bool run)
+    {
+        var draft = new Services.ServiceStep(service.Name, service.DisplayName, run) { Before = new StepState("", "") };
+        return draft with { Before = _handlers[typeof(Services.ServiceStep)].Observe(draft) };
+    }
+
+    private static IEnumerable<string> With(Services.ServiceEntry service, IReadOnlyList<Services.ServiceEntry> all) =>
+        Services.ServiceRules.RunningOn(service, all) is { Count: > 0 } others ? ["These need it and stop first: " + string.Join(", ", others.Select(o => o.DisplayName)) + "."] : [];
+
+    private static ProposedPlan Service(Services.ServiceEntry service, string what, string? refusal, IReadOnlyList<PlanStep> steps, IReadOnlyList<string> effects, string back) => new(
+        new ActionPlan
+        {
+            Title = $"{what} {service.DisplayName}",
+            Why = "You asked for it on the Activity page.",
+            Steps = refusal is null ? steps : [],
+            ExpectedBenefit = what switch { "Start" => "What it does is available again.", "Stop" => "It no longer runs, and what it used becomes free.", _ => "Often helps when something it does hangs." },
+            SideEffects = effects,
+            RequiresAdmin = true,
+            Reversibility = what == "Restart" ? Reversibility.None : Reversibility.Full,
+            HowToReverse = back,
+        },
+        refusal is null ? [] : [(service.DisplayName, refusal)]);
+
     public ProposedPlan Update(IReadOnlyList<AppUpdate> updates)
     {
         IStepHandler handler = _handlers[typeof(UpdateStep)];

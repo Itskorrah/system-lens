@@ -72,7 +72,7 @@ internal sealed class Recording : IRecording
         {
             _trace = FrameTrace.Start(_processes, _start);
         }
-        catch (FrameTraceException ex)
+        catch (LiveTraceException ex)
         {
             _framesProblem = ex.Message;
         }

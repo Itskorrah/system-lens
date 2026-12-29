@@ -112,7 +112,7 @@ public class EndTaskPageTests
             async Task Idle() => await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
             void Press(Key key) => ((UIElement)Keyboard.FocusedElement).RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!, 0, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
             await Idle();
-            DataGrid table = SearchTests.Within<DataGrid>(window)!;
+            DataGrid table = SearchTests.Within<Views.ActivityPage>(window)!.Table;
             page.Selected = Row(page, "CloudDrive.exe");
             table.CurrentCell = new DataGridCellInfo(page.Selected, table.Columns[0]);
             table.Focus();

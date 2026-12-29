@@ -34,8 +34,9 @@ internal static class DemoMachine
         var settings = new DemoSettings();
         var apps = new DemoApps(packages);
         var ownStartup = new DemoOwnStartup();
-        IStepHandler[] handlers = [new DemoRecycleHandler(disk), new DemoMoveHandler(disk), new DemoDeleteHandler(disk), new Windows.Actions.StartupStepHandler(startup), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()), new SettingStepHandler(settings, SettingsCatalog.Load()), new AutoStartStepHandler(ownStartup)];
         var telemetry = new DemoTelemetry();
+        var services = new DemoServices(telemetry);
+        IStepHandler[] handlers = [new DemoRecycleHandler(disk), new DemoMoveHandler(disk), new DemoDeleteHandler(disk), new Windows.Actions.StartupStepHandler(startup), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()), new SettingStepHandler(settings, SettingsCatalog.Load()), new AutoStartStepHandler(ownStartup), new Core.Services.ServiceStepHandler(services)];
         var tasks = new DemoTasks(telemetry);
         IStepHandler[] ending = [new EndTaskStepHandler(tasks), new RestartExplorerStepHandler(tasks)];
         var monitor = new MonitorService(telemetry, history, dispatcher);
@@ -66,6 +67,7 @@ internal static class DemoMachine
             Quick = new ActionExecutor(ending, history, atOnce: 8),
             Processes = tasks,
             Performance = new Lazy<Core.Telemetry.IPerformanceSource>(() => new DemoPerformance()),
+            ServiceControl = services,
             Rights = new DemoRights(),
             Plans = new PlanFactory([.. handlers, .. ending]),
             Monitor = monitor,
@@ -464,7 +466,7 @@ internal sealed class DemoTelemetry : ITelemetrySource
     {
         var list = new List<ProcessReading>();
         int id = 1200;
-        void Add(string name, int count, double cpuShare, double megabytes, double diskShare = 0, double gpu = 0)
+        void Add(string name, int count, double cpuShare, double megabytes, double diskShare = 0, double gpu = 0, double network = 0)
         {
             for (int i = 0; i < count; i++)
             {
@@ -475,17 +477,17 @@ internal sealed class DemoTelemetry : ITelemetrySource
                 }
 
                 double part = count == 1 ? 1 : i == 0 ? 0.4 : 0.6 / (count - 1);
-                list.Add(new ProcessReading(id, 1000, name, name == "explorer.exe" ? ExplorerStarted : _started.AddHours(-3).AddMinutes(-i), cpu * cpuShare * part, (long)(megabytes * part * MB), (long)(megabytes * part * 1.3 * MB), disk * diskShare * 1.8 * MB * part, gpu * part, 24, 610));
+                list.Add(new ProcessReading(id, 1000, name, name == "explorer.exe" ? ExplorerStarted : _started.AddHours(-3).AddMinutes(-i), cpu * cpuShare * part, (long)(megabytes * part * MB), (long)(megabytes * part * 1.3 * MB), disk * diskShare * 1.8 * MB * part, gpu * part, 24, 610) { NetworkBytesPerSecond = network * (0.8 + (cpu / 100)) * MB * part });
             }
         }
 
-        Add("WebBrowser.exe", 14, 0.31, 3420, 0.12, 5);
+        Add("WebBrowser.exe", 14, 0.31, 3420, 0.12, 5, 0.9);
         Add("CodeEditor.exe", 9, 0.17, 2210, 0.2, 1);
         Add("PhotoStudio.exe", 1, 0.11, 1870, 0.35, 3);
-        Add("Chat.exe", 6, 0.05, 780, 0.02, 1);
-        Add("svchost.exe", 78, 0.09, 940, 0.1);
+        Add("Chat.exe", 6, 0.05, 780, 0.02, 1, 0.03);
+        Add("svchost.exe", 78, 0.09, 940, 0.1, 0, 0.02);
         Add("Memory Compression", 1, 0, 612);
-        Add("CloudDrive.exe", 2, 0.04, 312, 0.18);
+        Add("CloudDrive.exe", 2, 0.04, 312, 0.18, 0, 2.6);
         Add("dwm.exe", 1, 0.05, 188, 0, 4);
         Add("explorer.exe", 1, 0.03, 264, 0.01);
         Add("MsMpEng.exe", 1, 0.06, 296, 0.02);

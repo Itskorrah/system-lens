@@ -22,6 +22,7 @@ public sealed partial class ProcessDetailsViewModel : ObservableObject
     private readonly ShellViewModel _shell;
     private readonly ProcessFacts? _facts;
     private ProcessDetails? _details;
+    private string? _hosted;
     private bool _isGone;
 
     public ProcessDetailsViewModel(AppServices services, ShellViewModel shell, string title, IReadOnlyList<ProcessReading> processes, ProcessFacts? facts)
@@ -62,7 +63,7 @@ public sealed partial class ProcessDetailsViewModel : ObservableObject
     {
         if (value is not null)
         {
-            (_details, _isGone) = (null, false);
+            (_details, _isGone, _hosted) = (null, false, null);
             Loading = LoadAsync(value);
         }
     }
@@ -72,10 +73,11 @@ public sealed partial class ProcessDetailsViewModel : ObservableObject
     private async Task LoadAsync(ProcessChoice choice)
     {
         ProcessReading process = choice.Process;
-        ProcessDetails? details = await Task.Run(() => _services.Processes.Read(new RunningProcess(process.Id, process.StartedAt?.ToFileTime() ?? 0, process.Name)));
+        (ProcessDetails? details, string hosted) = await Task.Run(() => (_services.Processes.Read(new RunningProcess(process.Id, process.StartedAt?.ToFileTime() ?? 0, process.Name)),
+            string.Join(", ", _services.ServiceControl.Read()?.Where(s => s.ProcessId == process.Id).Select(s => s.DisplayName) ?? [])));
         if (choice == Selected)
         {
-            (_details, _isGone) = (details, details is null);
+            (_details, _isGone, _hosted) = (details, details is null, hosted);
             Show();
         }
     }
@@ -92,6 +94,7 @@ public sealed partial class ProcessDetailsViewModel : ObservableObject
         LiveFact.Fill(Facts,
         [
             ("Program file", _facts?.Path),
+            ("Services in it", _hosted),
             ("Started with", _details?.CommandLine),
             ("Account", _details?.User),
             ("Administrator rights", _details?.IsElevated switch { true => "Yes", false => "No", null => null }),
@@ -103,6 +106,7 @@ public sealed partial class ProcessDetailsViewModel : ObservableObject
             ("Processor", last.CpuPercent.ToString("0.0", CultureInfo.CurrentCulture) + "%" + (_details?.ProcessorTime is { } time ? $", {Format.Duration(time)} of work so far" : "")),
             ("Memory", $"{Format.Bytes(last.PrivateWorkingSetBytes)}, {Format.Bytes(last.CommitBytes)} promised"),
             ("Read and written", _details is { ReadBytes: { } read, WrittenBytes: { } written } ? $"{Format.Bytes(read)} and {Format.Bytes(written)} so far" : null),
+            ("Network", last.NetworkBytesPerSecond is { } moved ? Format.Rate(moved) : null),
             ("Threads", Format.Count(last.ThreadCount)),
             ("Handles", Format.Count(last.HandleCount)),
         ]);

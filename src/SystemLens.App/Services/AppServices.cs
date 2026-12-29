@@ -13,6 +13,7 @@ using SystemLens.Core.Knowledge;
 using SystemLens.Core.Machine;
 using SystemLens.Core.Profiles;
 using SystemLens.Core.Repositories;
+using SystemLens.Core.Services;
 using SystemLens.Core.Settings;
 using SystemLens.Core.Storage;
 using SystemLens.Core.Telemetry;
@@ -113,6 +114,7 @@ public sealed class AppServices : IDisposable
     public required IProcessReader Processes { get; init; }
     /// <summary>Opened when somebody looks at the performance of one part.</summary>
     public required Lazy<IPerformanceSource> Performance { get; init; }
+    public required IServiceControl ServiceControl { get; init; }
     public required IAdminRights Rights { get; init; }
     public required PlanFactory Plans { get; init; }
     public required MonitorService Monitor { get; init; }
@@ -126,6 +128,7 @@ public sealed class AppServices : IDisposable
     public KnowledgeBase Knowledge { get; } = KnowledgeBase.Load();
     public CleanupCatalog Cleanup { get; } = CleanupCatalog.Load();
     public PreinstalledCatalog Preinstalled { get; } = PreinstalledCatalog.Load();
+    public ServiceCatalog ServiceList { get; } = ServiceCatalog.Load();
     public SettingsCatalog Settings { get; } = SettingsCatalog.Load();
     public ProfileCatalog ProfileList { get; } = ProfileCatalog.Load();
     public DiagnosticEngine Diagnostics { get; } = DiagnosticEngine.CreateDefault();
@@ -158,6 +161,7 @@ public sealed class AppServices : IDisposable
         Quick = Quick,
         Processes = Processes,
         Performance = Performance,
+        ServiceControl = ServiceControl,
         Rights = Rights,
         Plans = Plans,
         Monitor = Monitor,
@@ -179,7 +183,8 @@ public sealed class AppServices : IDisposable
         var ownStartup = new OwnStartup(Environment.ProcessPath!);
         var libraries = new GameLibraries(Core.Gaming.Automatic.GameCatalog.Load());
         var rights = new AdminRights();
-        IStepHandler[] handlers = [new RecycleStepHandler(RecycleStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new MoveStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new DeleteStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders, RecycleStepHandler.AsksForBin), new StartupStepHandler(approvals, isAdministrator: rights.Has), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()), new SettingStepHandler(settings, SettingsCatalog.Load()), new AutoStartStepHandler(ownStartup)];
+        var windowsServices = new WindowsServices();
+        IStepHandler[] handlers = [new RecycleStepHandler(RecycleStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new MoveStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new DeleteStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders, RecycleStepHandler.AsksForBin), new StartupStepHandler(approvals, isAdministrator: rights.Has), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()), new SettingStepHandler(settings, SettingsCatalog.Load()), new AutoStartStepHandler(ownStartup), new ServiceStepHandler(windowsServices)];
         var tasks = new WindowsTasks();
         IStepHandler[] ending = [new EndTaskStepHandler(tasks), new RestartExplorerStepHandler(tasks)];
         return new AppServices
@@ -202,6 +207,7 @@ public sealed class AppServices : IDisposable
             Quick = new ActionExecutor(ending, history, atOnce: 8),
             Processes = tasks,
             Performance = new Lazy<IPerformanceSource>(() => new WindowsPerformanceSource()),
+            ServiceControl = windowsServices,
             Rights = rights,
             Plans = new PlanFactory([.. handlers, .. ending]),
             Monitor = new MonitorService(new WindowsTelemetrySource(), history, dispatcher),
@@ -235,6 +241,7 @@ public sealed class MonitorService(ITelemetrySource source, HistoryStore history
     private readonly SemaphoreSlim _wake = new(0, 1);
     private Task? _loop;
     private volatile bool _inView = true;
+    private volatile bool _wantsNetwork;
     private volatile string? _readFailure;
     private volatile string? _saveFailure;
 
@@ -263,6 +270,9 @@ public sealed class MonitorService(ITelemetrySource source, HistoryStore history
             }
         }
     }
+
+    /// <summary>Somebody looks at the list of apps. Only then does Windows write down what each of them does on the network.</summary>
+    public bool WantsNetwork { get => _wantsNetwork; set => _wantsNetwork = value; }
 
     public void Start() => _loop ??= Task.Run(RunAsync);
 
@@ -301,6 +311,7 @@ public sealed class MonitorService(ITelemetrySource source, HistoryStore history
         {
             try
             {
+                source.MeasureNetwork(_inView && _wantsNetwork);
                 SystemSample sample = source.Read(includeProcesses: _inView && tick % 2 == 0);
                 Samples.Add(sample);
                 _readFailure = null;

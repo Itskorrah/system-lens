@@ -39,6 +39,8 @@ An app list is saved only where you choose. It holds package names and the date,
 
 The details of a running process include its command line and account. SystemLens reads them when you open the details, shows them and does not save them.
 
+With administrator rights, SystemLens adds up how much each app sends and receives while you look at the list of apps. It looks at sizes, not at contents, keeps no addresses and saves nothing of it.
+
 SystemLens does not read serial numbers, the name of your Wi-Fi, window titles or web history. The [safety model](SAFETY_MODEL.md#privacy) says in detail what it reads and when it opens a file.
 
 ## Questions

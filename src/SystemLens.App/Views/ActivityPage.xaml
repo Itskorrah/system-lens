@@ -5,11 +5,13 @@
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
         <RadioButton Content="Processes" Style="{StaticResource ViewTab}" GroupName="ActivityTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Processes}" />
         <RadioButton Content="Performance" Style="{StaticResource ViewTab}" GroupName="ActivityTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Performance}" />
+        <RadioButton Content="Services" Style="{StaticResource ViewTab}" GroupName="ActivityTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Services}" />
         <RadioButton Content="Last 24 hours" Style="{StaticResource ViewTab}" GroupName="ActivityTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Day}" Margin="0" />
       </StackPanel>
       <TextBlock Text="Activity" Style="{StaticResource PageTitle}" />
     </DockPanel>
     <v:PerformanceView Grid.Row="1" Grid.RowSpan="4" DataContext="{Binding Performance}" Visibility="{Binding DataContext.ShowsPerformance, RelativeSource={RelativeSource AncestorType=v:ActivityPage}, Converter={StaticResource Visible}}" />
+    <v:ServicesView x:Name="Services" Grid.Row="1" Grid.RowSpan="4" DataContext="{Binding Services}" Visibility="{Binding DataContext.ShowsServices, RelativeSource={RelativeSource AncestorType=v:ActivityPage}, Converter={StaticResource Visible}}" />
     <Grid Grid.Row="1" Margin="0,14,0,0" Visibility="{Binding ShowsProcesses, Converter={StaticResource Visible}}">
       <ItemsControl ItemsSource="{Binding Measures}" Focusable="False" Visibility="{Binding ShowsNow, Converter={StaticResource Visible}}">
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -66,7 +68,7 @@
         </ContextMenu>
       </DataGrid.ContextMenu>
       <DataGrid.Columns>
-        <DataGridTemplateColumn Header="Name" SortMemberPath="Name" Width="*" MinWidth="200">
+        <DataGridTemplateColumn Header="Name" SortMemberPath="Name" Width="*" MinWidth="150">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
               <DockPanel>
@@ -95,10 +97,11 @@
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTextColumn Header="Processor" SortMemberPath="Cpu" Binding="{Binding Cpu}" Width="96" ElementStyle="{StaticResource CellNumber}" HeaderStyle="{StaticResource NumberHeader}" />
-        <DataGridTextColumn Header="Memory" SortMemberPath="Memory" Binding="{Binding Memory}" Width="96" ElementStyle="{StaticResource CellNumber}" HeaderStyle="{StaticResource NumberHeader}" />
-        <DataGridTextColumn Header="Disk" SortMemberPath="Disk" Binding="{Binding Disk}" Width="96" ElementStyle="{StaticResource CellNumber}" HeaderStyle="{StaticResource NumberHeader}" />
-        <DataGridTextColumn Header="Graphics" SortMemberPath="Gpu" Binding="{Binding Gpu}" Width="96" ElementStyle="{StaticResource CellNumber}" HeaderStyle="{StaticResource NumberHeader}" />
+        <DataGridTextColumn Header="Processor" SortMemberPath="Cpu" Binding="{Binding Cpu}" Width="96" MinWidth="80" ElementStyle="{StaticResource CellNumber}" HeaderStyle="{StaticResource NumberHeader}" />
+        <DataGridTextColumn Header="Memory" SortMemberPath="Memory" Binding="{Binding Memory}" Width="96" MinWidth="80" ElementStyle="{StaticResource CellNumber}" HeaderStyle="{StaticResource NumberHeader}" />
+        <DataGridTextColumn Header="Disk" SortMemberPath="Disk" Binding="{Binding Disk}" Width="96" MinWidth="80" ElementStyle="{StaticResource CellNumber}" HeaderStyle="{StaticResource NumberHeader}" />
+        <DataGridTextColumn Header="Graphics" SortMemberPath="Gpu" Binding="{Binding Gpu}" Width="96" MinWidth="80" ElementStyle="{StaticResource CellNumber}" HeaderStyle="{StaticResource NumberHeader}" />
+        <DataGridTextColumn Header="Network" SortMemberPath="Network" Binding="{Binding Network}" Width="96" MinWidth="80" ElementStyle="{StaticResource CellNumber}" HeaderStyle="{StaticResource NumberHeader}" />
       </DataGrid.Columns>
     </DataGrid>
     <Border Grid.Row="4" Visibility="{Binding ShowsProcesses, Converter={StaticResource Visible}}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,10" MinHeight="58">

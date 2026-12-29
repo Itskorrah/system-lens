@@ -4,6 +4,7 @@ using System.Security.Principal;
 using Microsoft.Win32.SafeHandles;
 using SystemLens.Core.Gaming;
 using SystemLens.Windows.Gaming;
+using SystemLens.Windows.Telemetry;
 
 namespace SystemLens.Windows.Tests;
 
@@ -19,7 +20,7 @@ public partial class FrameTraceTests
         WindowsIdentity.RunImpersonated(normal, () =>
         {
             Assert.False(FrameTrace.HasRight());
-            FrameTraceException refused = Assert.Throws<FrameTraceException>(() => FrameTrace.Start([Environment.ProcessId], Stopwatch.GetTimestamp()));
+            LiveTraceException refused = Assert.Throws<LiveTraceException>(() => FrameTrace.Start([Environment.ProcessId], Stopwatch.GetTimestamp()));
             Assert.Equal((5, FrameTrace.NeedsRight), (refused.Code, refused.Message));
         });
     }
@@ -66,7 +67,7 @@ public partial class FrameTraceTests
     {
         if (!FrameTrace.HasRight())
         {
-            Assert.Equal(FrameTrace.NeedsRight, Assert.Throws<FrameTraceException>(() => FrameTrace.Start([Environment.ProcessId], Stopwatch.GetTimestamp())).Message);
+            Assert.Equal(FrameTrace.NeedsRight, Assert.Throws<LiveTraceException>(() => FrameTrace.Start([Environment.ProcessId], Stopwatch.GetTimestamp())).Message);
             return;
         }
 
