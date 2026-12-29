@@ -18,8 +18,8 @@ Taking over the useful parts of WinUtil, in one run, each part merged by itself.
 
 - [x] A1. Browse apps, starter sets, install, update and uninstall several
 - [x] A2. One click, and accepting agreements
-- [ ] B3. Preferences
-- [ ] B4. Tweaks, recommended and advanced
+- [x] B3. Preferences
+- [x] B4. Tweaks, recommended and advanced
 - [ ] C5. Windows features
 - [ ] C6. Fixes on the page Maintenance
 - [ ] C7. DNS on the page Connection
@@ -63,7 +63,7 @@ Scheduled tasks have no place in this order yet.
 - Windows clears the copy of a removed app by itself at a moment of its own choosing. A test that takes the copy away must expect to be refused, or to find it gone.
 - The task that `AsTask` or `await` makes from a Windows operation does not hold on to the operation. If .NET clears its memory while Windows works, the answer never arrives, although Windows finishes. Keep the operation with `GC.KeepAlive` until after the answer. Only optimised code shows this, so the Windows tests run without tiered compilation and `EagerMemoryCleanup` clears memory all the time.
 - Asking every package what it depends on takes about 0.3 seconds for 130 packages. `IStorePackages.Installed` avoids it, so use that where only the version matters.
-- `windows-settings.json` decides which settings may be changed. [ADR 8](adr/0008-change-listed-settings-for-one-user.md) gives the rule for adding one, and a test lists every registry value that can be written. `SystemLens.Bench -- --settings` reads the real settings of a PC and prints counts only.
+- `windows-settings.json` decides which settings may be changed. [ADR 8](adr/0008-change-listed-settings-for-one-user.md) and [ADR 26](adr/0026-more-settings-and-tweaks.md) give the rules for adding one, and a test lists every registry value that can be written. `SystemLens.Bench -- --settings` reads the real settings of a PC and prints counts only.
 - Most settings are not stored at all until someone chooses. "Not set" is a state of its own that undo must bring back, not a missing reading.
 - Taskbar labels and open File Explorer windows follow a change only after a `WM_SETTINGCHANGE` with the text `TraySettings` or `ShellState`. Without a text nothing happens. Explorer never needs a restart.
 - To learn whether Windows follows a value, open the page in Windows Settings on a `windows-11-arm` machine, read its switches through UI Automation, write the value, and read them again. A first-run page covers the desktop there until its `WWAHost` process ends.

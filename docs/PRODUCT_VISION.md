@@ -29,7 +29,7 @@ Everyday users, gamers, developers and power users. A beginner should be able to
 
 ## What it refuses to be
 
-It is not a registry cleaner, a memory "booster", a pack of unexplained tweaks or a script that removes parts of Windows. It never weakens security to look faster, and it never calls an irreversible change safe.
+It is not a registry cleaner, a memory "booster", a pack of unexplained tweaks (the ones it has state their downside and whether a gain in speed is proven) or a script that removes parts of Windows. It never weakens security to look faster, and it never calls an irreversible change safe.
 
 ## Questions it should answer over time
 

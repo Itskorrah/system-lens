@@ -72,6 +72,8 @@ public sealed record ProfileItemState(ProfileItem Item, SettingState State, Sett
 
         public int Build => now.Build;
 
+        public bool HasAdminRights => now.HasAdminRights;
+
         public StoredValue Read(WindowsSetting setting) => _back.TryGetValue(setting.Id, out StoredValue value) ? value : now.Read(setting);
 
         public IReadOnlyList<StoredValue> ReadPolicy(SettingPolicy policy) => now.ReadPolicy(policy);

@@ -43,14 +43,17 @@ public sealed class SettingsTests : IDisposable
         Assert.All(Catalog.Settings, s =>
         {
             Assert.Matches("^[a-z]+(-[a-z]+)+$", s.Id);
-            Assert.Matches("^https://(learn\\.microsoft\\.com|support\\.microsoft\\.com|github\\.com/microsoft)/", s.Source);
+            Assert.Matches(s.Undocumented ? "^https://" : "^https://(learn\\.microsoft\\.com|support\\.microsoft\\.com|github\\.com/microsoft)/", s.Source);
             Assert.True(s.Page is null || s.Page.StartsWith("ms-settings:", StringComparison.Ordinal), s.Id);
             Assert.True(s.Group != SettingGroup.Privacy || s.Limits is not null, s.Id + " must say what it does not stop.");
-            bool changeable = s.Key is not null;
+            bool changeable = s.IsKept;
+            Assert.True(new object?[] { s.Key, s.Parameter, s.Service }.Count(k => k is not null) <= 1, s.Id);
+            Assert.True(s.IsTweak == (s.Downside is not null && s.Speed is not null), s.Id + " must say what it costs and what is known about speed.");
+            Assert.All(s.Choices, c => Assert.True(!c.IsUnset || (c.Data == s.Default && s.Key is not null), s.Id));
             Assert.True(changeable ^ (s.OnlyInWindows is not null), s.Id);
             if (changeable)
             {
-                Assert.True(s.Value is not null && s.Choices.Count >= 2 && s.Choice(s.Default) is not null, s.Id);
+                Assert.True((s.Key is null) == (s.Value is null) && s.Choices.Count >= 2 && s.Choice(s.Default) is not null, s.Id);
                 Assert.Equal(s.Choices.Count, s.Choices.DistinctBy(c => c.Data).Count());
                 Assert.Contains(s.Choices, c => c.OnlyInWindows is null);
             }
@@ -60,7 +63,7 @@ public sealed class SettingsTests : IDisposable
             }
 
             Assert.All(s.Policies, p => Assert.True(p is { Key: not null, Value: not null, Mdm: null } || (p is { Key: null, Value: null } && p.Mdm!.Split('/').Length == 2), s.Id));
-            foreach (string text in new[] { s.What, s.Limits, s.UndoNote, s.OnlyInWindows }.Concat(s.Choices.SelectMany(c => new[] { c.Effect, c.OnlyInWindows })).OfType<string>())
+            foreach (string text in new[] { s.What, s.Limits, s.UndoNote, s.OnlyInWindows, s.Downside, s.Speed }.Concat(s.Choices.SelectMany(c => new[] { c.Effect, c.OnlyInWindows })).OfType<string>())
             {
                 Assert.EndsWith(".", text);
                 Assert.DoesNotMatch("(?i)recommended (setting|choice)|you should|registry|spyware|—", text);
@@ -70,33 +73,86 @@ public sealed class SettingsTests : IDisposable
 
     /// <summary>Everything that can ever be written, spelled out. A new line here needs a source and a look at what it does to security.</summary>
     [Fact]
-    public void Only_these_values_of_the_current_user_can_be_written()
+    public void Only_these_values_can_be_written()
     {
-        const string Advanced = "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\";
         Assert.Equal(
             [
+                "Control Panel\\Accessibility\\DynamicScrollbars",
                 "Control Panel\\International\\User Profile\\HttpAcceptLanguageOptOut",
+                "Control Panel\\Keyboard\\InitialKeyboardIndicators",
+                "PC SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer\\SettingsPageVisibility",
+                "PC SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System\\VerboseStatus",
+                "PC SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\TextInput\\AllowLinguisticDataCollection",
+                "PC SOFTWARE\\Microsoft\\Windows\\Dwm\\OverlayTestMode",
+                "PC SOFTWARE\\Policies\\Microsoft\\Edge\\BackgroundModeEnabled",
+                "PC SOFTWARE\\Policies\\Microsoft\\Edge\\EdgeShoppingAssistantEnabled",
+                "PC SOFTWARE\\Policies\\Microsoft\\Edge\\PersonalizationReportingEnabled",
+                "PC SOFTWARE\\Policies\\Microsoft\\Edge\\ShowRecommendationsEnabled",
+                "PC SOFTWARE\\Policies\\Microsoft\\Edge\\StartupBoostEnabled",
+                "PC SOFTWARE\\Policies\\Microsoft\\Power\\PowerSettings\\f15576e8-98b7-4186-b944-eafa664402d9\\DCSettingIndex",
+                "PC SOFTWARE\\Policies\\Microsoft\\Windows\\AdvertisingInfo\\DisabledByGroupPolicy",
+                "PC SOFTWARE\\Policies\\Microsoft\\Windows\\AppPrivacy\\LetAppsRunInBackground",
+                "PC SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection\\AllowTelemetry",
+                "PC SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection\\DoNotShowFeedbackNotifications",
+                "PC SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization\\DODownloadMode",
+                "PC SOFTWARE\\Policies\\Microsoft\\Windows\\Device Metadata\\PreventDeviceMetadataFromNetwork",
+                "PC SOFTWARE\\Policies\\Microsoft\\Windows\\Explorer\\HideRecommendedSection",
+                "PC SOFTWARE\\Policies\\Microsoft\\Windows\\LocationAndSensors\\DisableLocation",
+                "PC SOFTWARE\\Policies\\Microsoft\\Windows\\System\\DisableAcrylicBackgroundOnLogon",
+                "PC SOFTWARE\\Policies\\Microsoft\\Windows\\System\\PublishUserActivities",
+                "PC SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI\\DisableAIDataAnalysis",
+                "PC SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI\\DisableClickToDo",
+                "PC SOFTWARE\\Policies\\WindowsNotepad\\DisableAIFeatures",
+                "PC SYSTEM\\CurrentControlSet\\Control\\CrashControl\\DisplayParameters",
+                "PC SYSTEM\\CurrentControlSet\\Control\\FileSystem\\LongPathsEnabled",
+                "PC SYSTEM\\CurrentControlSet\\Control\\Session Manager\\DisableWpbtExecution",
+                "PC SYSTEM\\CurrentControlSet\\Control\\TimeZoneInformation\\RealTimeIsUniversal",
+                "PC SYSTEM\\CurrentControlSet\\Services\\Tcpip6\\Parameters\\DisabledComponents",
+                "Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32\\",
+                "Software\\Classes\\CLSID\\{e88865ea-0e1c-4e20-9aa6-edcd0212c87c}\\System.IsPinnedToNameSpaceTree",
+                "Software\\Classes\\CLSID\\{f874310e-b6b7-47dc-bc84-b9e6b38f5903}\\System.IsPinnedToNameSpaceTree",
+                "Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\\AllFolders\\Shell\\FolderType",
                 "Software\\Microsoft\\GameBar\\AutoGameModeEnabled",
                 "Software\\Microsoft\\Shell\\USB\\NotifyOnUsbErrors",
                 "Software\\Microsoft\\Shell\\USB\\NotifyOnWeakCharger",
                 "Software\\Microsoft\\Speech_OneCore\\Settings\\OnlineSpeechPrivacy\\HasAccepted",
-                Advanced + "Hidden",
-                Advanced + "HideFileExt",
-                Advanced + "ShowCompColor",
-                Advanced + "ShowTaskViewButton",
-                Advanced + "Start_IrisRecommendations",
-                Advanced + "Start_TrackDocs",
-                Advanced + "Start_TrackProgs",
-                Advanced + "TaskbarAl",
-                Advanced + "TaskbarBadges",
-                Advanced + "TaskbarFlashing",
-                Advanced + "TaskbarGlomLevel",
+                "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\Hidden",
+                "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\HideFileExt",
+                "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\IsBatteryPercentageEnabled",
+                "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\LaunchTo",
+                "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\ShowCompColor",
+                "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\ShowSecondsInSystemClock",
+                "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\ShowTaskViewButton",
+                "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\Start_IrisRecommendations",
+                "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\Start_Layout",
+                "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\Start_TrackDocs",
+                "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\Start_TrackProgs",
+                "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarAl",
+                "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarBadges",
+                "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarDeveloperSettings\\TaskbarEndTask",
+                "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarFlashing",
+                "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarGlomLevel",
+                "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarSd",
+                "Software\\Microsoft\\Windows\\CurrentVersion\\SearchSettings\\IsDynamicSearchBoxEnabled",
+                "Software\\Microsoft\\Windows\\CurrentVersion\\Search\\BingSearchEnabled",
                 "Software\\Microsoft\\Windows\\CurrentVersion\\Search\\SearchboxTaskbarMode",
+                "Software\\Microsoft\\Windows\\CurrentVersion\\Start\\ShowRecentList",
+                "Software\\Microsoft\\Windows\\CurrentVersion\\StorageSense\\Parameters\\StoragePolicy\\01",
                 "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize\\AppsUseLightTheme",
                 "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize\\EnableTransparency",
                 "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize\\SystemUsesLightTheme",
+                "[DiagTrack]",
+                "[MapsBroker]",
+                "[WSearch]",
+                "{animations}",
+                "{hibernation}",
+                "{menuDelay}",
+                "{pointer}",
+                "{snap}",
+                "{stickyKeys}",
+                "{windowContents}",
             ],
-            Catalog.Settings.Where(s => s.Key is not null).Select(s => s.Key + "\\" + s.Value).Order(StringComparer.Ordinal));
+            Catalog.Settings.Where(s => s.IsKept).Select(s => s.Parameter is { } p ? "{" + JsonNamingPolicy.CamelCase.ConvertName(p.ToString()) + "}" : s.Service is { } service ? "[" + service + "]" : (s.Scope == SettingScope.Pc ? "PC " : "") + s.Key + "\\" + s.Value).Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -217,6 +273,72 @@ public sealed class SettingsTests : IDisposable
         Assert.False(_store.Recent(5)[0].CanRestore);
     }
 
+    /// <summary>A policy, text, a service and a parameter go the same way as an ordinary number.</summary>
+    [Theory]
+    [InlineData("tweak-diagnostics", null, 1)]
+    [InlineData("tweak-diagnostics", 1, -1)]
+    [InlineData("explorer-full-menu", null, 1)]
+    [InlineData("explorer-full-menu", 1, -1)]
+    [InlineData("input-num-lock", -2, 2)]
+    [InlineData("tweak-service-search", 12, 4)]
+    [InlineData("tweak-hibernation", 1, 0)]
+    public async Task Every_kind_of_setting_is_changed_and_undone_exactly(string id, int? before, int wanted)
+    {
+        StoredValue stored = before is { } number ? new StoredValue(StoredKind.Number, number) : StoredValue.NotSet;
+        _windows.Values[id] = stored;
+        ActionPlan plan = Plan((id, wanted)).Plan;
+        Assert.Equal(Get(id).Scope == SettingScope.Pc, plan.RequiresAdmin);
+        ActionRun run = await Run(plan);
+        Assert.Equal((RunStatus.Completed, Get(id).Choice(wanted)!.IsUnset ? StoredKind.NotSet : StoredKind.Number), (run.Status, _windows.Values[id].Kind));
+        Assert.Equal(StepStatus.Restored, (await _executor.RestoreAsync(_store.Recent(1)[0], null, default)).Steps[0].Result.Status);
+        Assert.Equal(stored, _windows.Values[id]);
+    }
+
+    [Fact]
+    public async Task A_setting_of_the_whole_pc_needs_the_rights_when_reviewed_when_run_and_when_undone()
+    {
+        ActionPlan plan = Plan(("tweak-location", 1)).Plan;
+        _windows.HasAdminRights = false;
+        SettingState state = SettingsCheck.Of(Get("tweak-location"), _windows);
+        Assert.True(state is { LacksRights: true, CanChange: false, Current.IsUnset: true } && !state.Offered.Any());
+        Assert.Equal(SettingsCheck.NeedsRights, Assert.Single(Plan(("tweak-location", 1)).LeftOut).Reason);
+        Assert.Equal(StepStatus.SkippedChanged, (await Run(plan)).Steps[0].Result.Status);
+        Assert.Equal(0, _windows.Writes);
+
+        _windows.HasAdminRights = true;
+        ActionRun run = await Run(plan with { Id = Guid.NewGuid() });
+        _windows.HasAdminRights = false;
+        ActionRun tried = await _executor.RestoreAsync(run, null, default);
+        Assert.EndsWith(SettingsCheck.NeedsRights, tried.Steps[0].Result.Message);
+        Assert.True(tried.CanRestore);
+    }
+
+    [Fact]
+    public void What_a_pc_lacks_and_a_number_that_only_stands_for_nothing_are_not_offered()
+    {
+        _windows.Values["tweak-hibernation"] = new StoredValue(StoredKind.NotHere);
+        _windows.Values["tweak-location"] = new StoredValue(StoredKind.Number, -1);
+        SettingState missing = SettingsCheck.Of(Get("tweak-hibernation"), _windows), odd = SettingsCheck.Of(Get("tweak-location"), _windows);
+        Assert.Equal(("Not on this PC", SettingsCheck.NotOnThisPc), (missing.Now, missing.Reason));
+        Assert.Equal(("Unknown value -1", false), (odd.Now, odd.CanChange));
+    }
+
+    [Fact]
+    public void The_review_of_a_tweak_says_what_it_costs_and_who_it_affects()
+    {
+        ActionPlan plan = Plan(("tweak-animations", 0), ("tweak-location", 1), ("explorer-gallery", 0), ("tweak-overlays", 5)).Plan;
+        string effects = string.Join("\n", plan.SideEffects);
+        Assert.True(plan is { RequiresAdmin: true, RequiresRestart: true });
+        Assert.Contains("Location: Find my device", effects);
+        Assert.Contains("after the next restart: Multiplane overlay.", effects);
+        Assert.Contains("restart Windows Explorer on the page Activity: Gallery in File Explorer.", effects);
+        Assert.Contains("your organisation manages some settings: Location.", effects);
+        Assert.Contains("change or ignore it: Gallery in File Explorer, Multiplane overlay.", effects);
+        Assert.Contains("everyone who uses this PC: Location, Multiplane overlay.", effects);
+        _windows.Values["tweak-animations"] = new StoredValue(StoredKind.Number, 0);
+        Assert.DoesNotContain("abruptly", string.Join("\n", Plan(("tweak-animations", 1)).Plan.SideEffects)); // Going back to normal costs nothing.
+    }
+
     [Fact]
     public async Task A_change_that_windows_ignores_is_not_a_success()
     {
@@ -293,6 +415,7 @@ public sealed class SettingsTests : IDisposable
     internal sealed class FakeSettings : IWindowsSettings
     {
         public int Build { get; set; } = 26200;
+        public bool HasAdminRights { get; set; } = true;
         public Dictionary<string, StoredValue> Values { get; } = [];
         public Dictionary<string, StoredValue[]> PolicyValues { get; } = [];
         public HashSet<string> Unreadable { get; } = [];

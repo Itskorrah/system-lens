@@ -8,6 +8,7 @@ internal static unsafe partial class ServiceNative
     public const uint Connect = 0x0001;
     public const uint Enumerate = 0x0004;
     public const uint QueryConfig = 0x0001;
+    public const uint ChangeConfig = 0x0002;
     public const uint QueryStatus = 0x0004;
     public const uint MayStart = 0x0010;
     public const uint MayStop = 0x0020;
@@ -44,6 +45,12 @@ internal static unsafe partial class ServiceNative
 
     [LibraryImport("advapi32", EntryPoint = "QueryServiceConfig2W", SetLastError = true)]
     public static partial int MoreConfig(nint service, uint what, byte* into, uint size, out uint needed);
+
+    [LibraryImport("advapi32", EntryPoint = "ChangeServiceConfigW", SetLastError = true)]
+    public static partial int Change(nint service, uint type, uint start, uint onError, nint path, nint group, nint tag, nint needs, nint account, nint password, nint name);
+
+    [LibraryImport("advapi32", EntryPoint = "ChangeServiceConfig2W", SetLastError = true)]
+    public static partial int ChangeMore(nint service, uint what, void* value);
 
     [LibraryImport("advapi32", EntryPoint = "StartServiceW", SetLastError = true)]
     public static partial int Start(nint service, uint count, nint arguments);

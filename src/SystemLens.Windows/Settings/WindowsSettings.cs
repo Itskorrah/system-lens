@@ -18,7 +18,35 @@ public sealed class WindowsSettings : IWindowsSettings
 
     public int Build => Environment.OSVersion.Version.Build;
 
-    public StoredValue Read(WindowsSetting setting) => Read(Registry.CurrentUser, setting.Key!, setting.Value!);
+    public bool HasAdminRights { get; } = Environment.IsPrivilegedProcess;
+
+    public StoredValue Read(WindowsSetting setting)
+    {
+        if (setting.Parameter is { } parameter)
+        {
+            return SystemParameters.Read(parameter);
+        }
+
+        if (setting.Service is { } service)
+        {
+            return ServiceStarts.Read(service);
+        }
+
+        if (!setting.IsText)
+        {
+            return Read(Hive(setting), setting.Key!, setting.Value!);
+        }
+
+        using RegistryKey? key = Hive(setting).OpenSubKey(setting.Key!);
+        return key?.GetValue(setting.Value) switch
+        {
+            null => key is null || !setting.KeyCounts ? StoredValue.NotSet : new StoredValue(StoredKind.Other),
+            string text when key.GetValueKind(setting.Value) == RegistryValueKind.String && setting.Choices.FirstOrDefault(c => !c.IsUnset && setting.TextOf(c.Data) == text) is { } choice => new StoredValue(StoredKind.Number, choice.Data),
+            _ => new StoredValue(StoredKind.Other),
+        };
+    }
+
+    private static RegistryKey Hive(WindowsSetting setting) => setting.Scope == SettingScope.Pc ? Registry.LocalMachine : Registry.CurrentUser;
 
     public IReadOnlyList<StoredValue> ReadPolicy(SettingPolicy policy)
     {
@@ -36,14 +64,33 @@ public sealed class WindowsSettings : IWindowsSettings
         ];
     }
 
-    public IReadOnlyList<string> MissingKeys(WindowsSetting setting) => [.. Ancestors(setting.Key!).Where(k => !Exists(k))];
+    public IReadOnlyList<string> MissingKeys(WindowsSetting setting) => setting.Key is null ? [] : [.. Ancestors(setting.Key).Where(k => !Exists(Hive(setting), k))];
 
     public IReadOnlyList<string> Write(WindowsSetting setting, int number)
     {
-        IReadOnlyList<string> made = MissingKeys(setting);
-        using (RegistryKey key = Registry.CurrentUser.CreateSubKey(setting.Key!, writable: true))
+        if (setting.Parameter is { } parameter)
         {
-            key.SetValue(setting.Value!, number, RegistryValueKind.DWord);
+            SystemParameters.Write(parameter, number);
+            return [];
+        }
+
+        if (setting.Service is { } service)
+        {
+            ServiceStarts.Write(service, number);
+            return [];
+        }
+
+        IReadOnlyList<string> made = MissingKeys(setting);
+        using (RegistryKey key = Hive(setting).CreateSubKey(setting.Key!, writable: true))
+        {
+            if (setting.IsText)
+            {
+                key.SetValue(setting.Value, setting.TextOf(number), RegistryValueKind.String);
+            }
+            else
+            {
+                key.SetValue(setting.Value, number, RegistryValueKind.DWord);
+            }
         }
 
         Tell(setting.Tells);
@@ -52,14 +99,22 @@ public sealed class WindowsSettings : IWindowsSettings
 
     public void Clear(WindowsSetting setting, IReadOnlyList<string> madeKeys)
     {
-        using (RegistryKey? key = Registry.CurrentUser.OpenSubKey(setting.Key!, writable: true))
+        if (setting.Key is null)
+        {
+            throw new InvalidOperationException("This setting always has a value.");
+        }
+
+        RegistryKey hive = Hive(setting);
+        using (RegistryKey? key = hive.OpenSubKey(setting.Key, writable: true))
         {
             key?.DeleteValue(setting.Value!, throwOnMissingValue: false);
         }
 
-        foreach (string made in madeKeys.OrderByDescending(k => k.Length))
+        // A key that counts by itself would keep its effect, so it goes with the value. It holds nothing else then.
+        string[] own = setting.KeyCounts ? [setting.Key, Path.GetDirectoryName(setting.Key)!] : [];
+        foreach (string made in madeKeys.Union(own).OrderByDescending(k => k.Length))
         {
-            using (RegistryKey? key = Registry.CurrentUser.OpenSubKey(made))
+            using (RegistryKey? key = hive.OpenSubKey(made))
             {
                 if (key is null || key.ValueCount > 0 || key.SubKeyCount > 0)
                 {
@@ -67,7 +122,7 @@ public sealed class WindowsSettings : IWindowsSettings
                 }
             }
 
-            Registry.CurrentUser.DeleteSubKey(made, throwOnMissingSubKey: false);
+            hive.DeleteSubKey(made, throwOnMissingSubKey: false);
         }
 
         Tell(setting.Tells);
@@ -118,9 +173,9 @@ public sealed class WindowsSettings : IWindowsSettings
         };
     }
 
-    private static bool Exists(string path)
+    private static bool Exists(RegistryKey hive, string path)
     {
-        using RegistryKey? key = Registry.CurrentUser.OpenSubKey(path);
+        using RegistryKey? key = hive.OpenSubKey(path);
         return key is not null;
     }
 

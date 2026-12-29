@@ -58,7 +58,18 @@ public class AdminRightsTests
         }
         finally
         {
-            File.Delete(file);
+            for (int i = 0; ; i++)
+            {
+                try
+                {
+                    File.Delete(file);
+                    break;
+                }
+                catch (IOException) when (i < 100)
+                {
+                    Thread.Sleep(50); // The file can be seen a moment before the program that made it lets go.
+                }
+            }
         }
     }
 }

@@ -666,9 +666,11 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
                 Why = "You chose " + (steps.Count == 1 ? "this" : "these") + ". Which choice is better depends on you, so SystemLens does not recommend one.",
                 Steps = steps,
                 ExpectedBenefit = "Windows works the way you chose. Do not expect the PC to become faster.",
-                SideEffects = SettingSideEffects(changed),
+                SideEffects = [.. steps.Cast<SettingStep>().Zip(changed).Where(p => p.Second.Downside is not null && p.First.Value != p.Second.Default).Select(p => p.Second.Name + ": " + p.Second.Downside), .. SettingSideEffects(changed)],
                 Reversibility = notes.Length == 0 ? Reversibility.Full : Reversibility.Conditional,
                 HowToReverse = "Undo it here or in History. That puts back exactly what was stored before, or nothing if it was not set." + string.Concat(notes.Select(n => " " + n)),
+                RequiresAdmin = changed.Any(s => s.Scope == SettingScope.Pc),
+                RequiresRestart = changed.Any(s => s.Takes == SettingTakes.Restart),
             },
             leftOut);
     }
@@ -697,15 +699,42 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
 
     private static string[] SettingSideEffects(List<WindowsSetting> changed)
     {
-        string[] later = [.. changed.Where(s => !s.ShowsAtOnce).Select(s => s.Name)];
-        return
-        [
-            later.Length == 0 ? "You see the change straight away."
+        string Names(Func<WindowsSetting, bool> which) => string.Join(", ", changed.Where(which).Select(s => s.Name));
+        string[] later = [.. changed.Where(s => !s.ShowsAtOnce && s.Takes == SettingTakes.Nothing).Select(s => s.Name)];
+        var effects = new List<string>();
+        foreach ((SettingTakes takes, string text) in new[] { (SettingTakes.Restart, "You see this after the next restart"), (SettingTakes.SignOut, "You see this after you sign out and in again"), (SettingTakes.Explorer, "You see this after you sign out and in again, or restart Windows Explorer on the page Activity"), (SettingTakes.App, "You see this the next time the app starts") })
+        {
+            if (Names(s => s.Takes == takes) is { Length: > 0 } names)
+            {
+                effects.Add(text + ": " + names + ".");
+            }
+        }
+
+        if (later.Length > 0 || changed.Any(s => s.ShowsAtOnce) || changed.Count == 0)
+        {
+            effects.Add(later.Length == 0 && changed.Any(s => !s.ShowsAtOnce) ? "You see the others straight away." : later.Length == 0 ? "You see the change straight away."
                 : later.Length == changed.Count ? "Windows uses the change the next time it looks at the setting. If nothing seems to happen, sign out and in again."
-                : "Windows uses some of the changes only the next time it looks at the setting: " + string.Join(", ", later) + ". If nothing seems to happen, sign out and in again. You see the others straight away.",
-            "Only your account on this PC changes.",
-            "If Windows Backup remembers your preferences, Windows may bring the change to other PCs where you use the same account.",
-        ];
+                : "Windows uses some of the changes only the next time it looks at the setting: " + string.Join(", ", later) + ". If nothing seems to happen, sign out and in again." + (changed.Any(s => s.ShowsAtOnce) ? " You see the others straight away." : ""));
+        }
+
+        if (Names(s => s.IsPolicy) is { Length: > 0 } rules)
+        {
+            effects.Add("Windows takes this as a rule for the PC, so it may say that your organisation manages some settings: " + rules + ".");
+        }
+
+        if (Names(s => s.Undocumented) is { Length: > 0 } unwritten)
+        {
+            effects.Add("Microsoft does not describe this, so an update of Windows can change or ignore it: " + unwritten + ".");
+        }
+
+        string wide = Names(s => s.Scope == SettingScope.Pc);
+        effects.Add(wide.Length == 0 ? "Only your account on this PC changes." : "This applies to everyone who uses this PC: " + wide + ".");
+        if (changed.Any(s => s.Scope == SettingScope.User))
+        {
+            effects.Add("If Windows Backup remembers your preferences, Windows may bring the change to other PCs where you use the same account.");
+        }
+
+        return [.. effects];
     }
 
     /// <param name="expected">How some settings will be when the plan runs, because something is put back before.</param>

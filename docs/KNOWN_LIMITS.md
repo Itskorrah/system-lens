@@ -19,6 +19,13 @@ Everything SystemLens cannot do, cannot know or has not been tried with. The [fe
 - An app that does not tell Windows where it is installed cannot be recognised, so moving or recycling its folder is not refused.
 - Between the last check and a move there is a very short time in which another program could swap the target. The move uses the reviewed path, not a locked file.
 
+## Windows settings and tweaks
+
+- Some settings are marked as not described by Microsoft. Windows may ignore them today or after an update.
+- SystemLens reads back what it stored. That does not prove that Windows follows it.
+- Settings for the whole PC need administrator rights. Many of them are policies, and Windows then says that an organisation manages the PC.
+- No tweak here is known to make programs or games run faster. [What is left out](TWEAKS.md) has a list with the reasons.
+
 ## Apps
 
 - Uninstalling an app cannot be undone, except for the preinstalled apps that Windows can bring back. It needs WinGet, and what the uninstaller leaves behind is up to its publisher.

@@ -13,7 +13,7 @@ public sealed class SettingStepHandler(IWindowsSettings windows, SettingsCatalog
 
     public StepState Observe(PlanStep step)
     {
-        if (Find(step) is not { Key: not null } setting)
+        if (Find(step) is not { IsKept: true } setting)
         {
             return new StepState("unlisted", "Not known");
         }
@@ -45,20 +45,27 @@ public sealed class SettingStepHandler(IWindowsSettings windows, SettingsCatalog
     }
 
     public string? Prepare(PlanStep step) =>
-        Find(step) is { Key: not null } setting ? string.Join('|', windows.MissingKeys(setting).Prepend(step.Before.Token)) : null;
+        Find(step) is { IsKept: true } setting ? string.Join('|', windows.MissingKeys(setting).Prepend(step.Before.Token)) : null;
 
     public StepOutcome Execute(PlanStep step, IProgress<string> activity, CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
         WindowsSetting setting = Find(step) ?? throw new InvalidOperationException(Unlisted);
-        IReadOnlyList<string> made = windows.Write(setting, ((SettingStep)step).Value);
+        int wanted = ((SettingStep)step).Value;
+        if (setting.Choice(wanted) is { IsUnset: true })
+        {
+            windows.Clear(setting, []);
+            return new StepOutcome(step.Before.Token);
+        }
+
+        IReadOnlyList<string> made = windows.Write(setting, wanted);
         return new StepOutcome(string.Join('|', made.Prepend(step.Before.Token)));
     }
 
     public void Restore(PlanStep step, string restoreData, IProgress<string> activity, CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
-        WindowsSetting setting = Find(step) is { Key: not null } found ? found : throw new InvalidOperationException(Unlisted);
+        WindowsSetting setting = Find(step) is { IsKept: true } found ? found : throw new InvalidOperationException(Unlisted);
         (StoredValue earlier, string[] made) = Parse(setting, restoreData);
         StepState now = Observe(step);
         if (now.Token == Token(earlier))
@@ -67,7 +74,8 @@ public sealed class SettingStepHandler(IWindowsSettings windows, SettingsCatalog
         }
 
         // Only exactly what SystemLens stored is its own. Someone who cleared the value made a newer choice, even if Windows works the same.
-        if (now.Token != Token(((SettingStep)step).Value))
+        int ours = ((SettingStep)step).Value;
+        if (now.Token != (setting.Choice(ours) is { IsUnset: true } ? NotSet : Token(ours)))
         {
             throw new ChangedSinceException("The setting was changed after SystemLens changed it. It is now: " + now.Description + ".");
         }
@@ -104,7 +112,7 @@ public sealed class SettingStepHandler(IWindowsSettings windows, SettingsCatalog
                 return (StoredValue.NotSet, made);
             }
 
-            if (made.Length == 0 && int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out int number) && setting.Choice(number) is not null)
+            if (made.Length == 0 && int.TryParse(parts[0], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int number) && setting.Stored(number) is not null)
             {
                 return (new StoredValue(StoredKind.Number, number), made);
             }
