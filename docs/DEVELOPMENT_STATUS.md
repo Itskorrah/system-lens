@@ -2,7 +2,7 @@
 
 For whoever picks this up next. Update it when you stop.
 
-**Version:** 1.0.0 is prepared on `main`. **Its tag `v1.0.0` is not pushed: ask the owner first.** Pushing it publishes a normal release.
+**Version:** 1.0.0 is [published](https://github.com/Itskorrah/system-lens/releases/tag/v1.0.0) as a normal release, unsigned.
 
 The owner tried the main changes and their undo by hand with alpha.15, and all worked. [Before 1.0](BEFORE_1.0.md) says what is still untried.
 
@@ -14,9 +14,8 @@ The app, action pipeline, storage tools, findings, explanations, history, demo, 
 
 Do these one at a time and in this order. A feature is finished when it is merged with green checks, this file is up to date, and a small alpha release is out. The [roadmap](ROADMAP.md) says more about each.
 
-1. Publish 1.0.0, once the owner says so.
-2. Fix what testers find.
-3. Signing, once the project is better known and SignPath Foundation accepts it, and then the WinGet catalogue. The [code signing policy](CODE_SIGNING_POLICY.md) says how. They declined on 29 December 2026.
+1. Fix what testers find.
+2. Signing, once the project is better known and SignPath Foundation accepts it, and then the WinGet catalogue. The [code signing policy](CODE_SIGNING_POLICY.md) says how. They declined on 29 December 2026.
 
 Services and scheduled tasks have no place in this order yet.
 
