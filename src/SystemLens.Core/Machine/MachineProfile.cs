@@ -23,7 +23,14 @@ public sealed record MachineProfile
 
 public sealed record OperatingSystemInfo(string Name, string DisplayVersion, int Build, int Revision, string Architecture, DateTimeOffset? InstalledAt, DateTimeOffset BootedAt);
 
-public sealed record ProcessorInfo(string Name, int Cores, int LogicalProcessors, int? BaseMegahertz);
+public sealed record ProcessorInfo(string Name, int Cores, int LogicalProcessors, int? BaseMegahertz)
+{
+    public long? SecondCacheBytes { get; init; }
+    public long? ThirdCacheBytes { get; init; }
+
+    /// <summary>It can run virtual machines and is allowed to.</summary>
+    public bool? IsVirtualizationOn { get; init; }
+}
 
 public sealed record MemoryModule(string Slot, long CapacityBytes, int? RatedMegatransfers, int? ConfiguredMegatransfers, string? Manufacturer);
 
@@ -35,7 +42,11 @@ public enum DriveMedia { Unknown, HardDisk, SolidState }
 
 public enum DriveHealth { Unknown, Healthy, Warning, Unhealthy }
 
-public sealed record PhysicalDrive(string Model, DriveMedia Media, string Bus, long SizeBytes, DriveHealth Health, string Id = "");
+public sealed record PhysicalDrive(string Model, DriveMedia Media, string Bus, long SizeBytes, DriveHealth Health, string Id = "")
+{
+    /// <summary>As Windows counts the drives, from 0.</summary>
+    public int? Number { get; init; }
+}
 
 public sealed record VolumeInfo(string Root, string Label, string FileSystem, long TotalBytes, long FreeBytes, bool IsSystem)
 {

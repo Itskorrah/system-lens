@@ -1,8 +1,6 @@
 using System.ComponentModel;
-using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
 using System.Windows.Input;
 using SystemLens.App.ViewModels;
 
@@ -58,6 +56,29 @@ public partial class ActivityPage : UserControl
         }
     }
 
+    /// <summary>Quick clicks on the arrow beside a name open and close it, and nothing more.</summary>
+    private void OnDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        var source = (DependencyObject)e.OriginalSource;
+        if (e.ChangedButton == MouseButton.Left && ItemsControl.ContainerFromElement(Table, source) is DataGridRow { Item: ProcessRow } row && !IsInButton(source, row))
+        {
+            Model?.ShowDetails();
+        }
+    }
+
+    private static bool IsInButton(DependencyObject? part, DependencyObject until)
+    {
+        for (; part is not null && part != until; part = part is System.Windows.Media.Visual ? System.Windows.Media.VisualTreeHelper.GetParent(part) : LogicalTreeHelper.GetParent(part))
+        {
+            if (part is System.Windows.Controls.Primitives.ButtonBase)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private void OnMenu(object sender, ContextMenuEventArgs e) => e.Handled = Model?.HasSelection != true;
 
     private void OnMore(object sender, RoutedEventArgs e)
@@ -75,7 +96,12 @@ public partial class ActivityPage : UserControl
             return;
         }
 
-        if (e.Key == Key.F1 && Table.SelectedItem is ProcessRow { TopicId: { } topic })
+        if (e.Key == Key.System && e.SystemKey == Key.Enter)
+        {
+            Model?.ShowDetails();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.F1 && Table.SelectedItem is ProcessRow { TopicId: { } topic })
         {
             ((App)Application.Current).ExplainCommand.Execute(topic);
             e.Handled = true;
@@ -86,13 +112,4 @@ public partial class ActivityPage : UserControl
             e.Handled = true;
         }
     }
-}
-
-public sealed class Invert : IValueConverter
-{
-    public static Invert Instance { get; } = new();
-
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is false;
-
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => value is true ? false : DependencyProperty.UnsetValue;
 }

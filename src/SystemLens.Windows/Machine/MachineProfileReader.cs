@@ -108,12 +108,20 @@ public static class MachineProfileReader
 
     private static ProcessorInfo? ReadProcessor()
     {
-        ProcessorInfo[] processors = [.. Query(@"root\cimv2", "SELECT Name, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed FROM Win32_Processor",
-            o => new ProcessorInfo(Text(o, "Name") ?? "Processor", Number(o, "NumberOfCores") ?? 0, Number(o, "NumberOfLogicalProcessors") ?? 0, Number(o, "MaxClockSpeed")))];
+        ProcessorInfo[] processors = [.. Query(@"root\cimv2", "SELECT Name, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed, L2CacheSize, L3CacheSize, VirtualizationFirmwareEnabled FROM Win32_Processor",
+            o => new ProcessorInfo(Text(o, "Name") ?? "Processor", Number(o, "NumberOfCores") ?? 0, Number(o, "NumberOfLogicalProcessors") ?? 0, Number(o, "MaxClockSpeed"))
+            {
+                SecondCacheBytes = Kilobytes(o, "L2CacheSize"),
+                ThirdCacheBytes = Kilobytes(o, "L3CacheSize"),
+                IsVirtualizationOn = o["VirtualizationFirmwareEnabled"] as bool?,
+            })];
         return processors.Length == 0 ? null : processors[0] with
         {
             Cores = processors.Sum(p => p.Cores),
             LogicalProcessors = processors.Sum(p => p.LogicalProcessors),
+
+            // Under Windows' own virtual machines the processor itself no longer says that it can run them.
+            IsVirtualizationOn = processors[0].IsVirtualizationOn == false && Query(@"root\cimv2", "SELECT HypervisorPresent FROM Win32_ComputerSystem", o => o["HypervisorPresent"] is true).Any(h => h) ? true : processors[0].IsVirtualizationOn,
         };
     }
 
@@ -192,7 +200,10 @@ public static class MachineProfileReader
             Number(o, "BusType") switch { 7 => "USB", 8 => "RAID", 11 => "SATA", 12 => "SD", 17 => "NVMe", _ => "" },
             Convert.ToInt64(o["Size"] ?? 0L, CultureInfo.InvariantCulture),
             Number(o, "HealthStatus") switch { 0 => DriveHealth.Healthy, 1 => DriveHealth.Warning, 2 => DriveHealth.Unhealthy, _ => DriveHealth.Unknown },
-            Text(o, "UniqueId") ?? Text(o, "DeviceId") ?? ""));
+            Text(o, "UniqueId") ?? Text(o, "DeviceId") ?? "")
+        {
+            Number = int.TryParse(Text(o, "DeviceId"), NumberStyles.None, CultureInfo.InvariantCulture, out int number) ? number : null,
+        });
 
     private static BatteryInfo? ReadBattery()
     {
@@ -249,4 +260,6 @@ public static class MachineProfileReader
 
     private static int? Number(ManagementBaseObject item, string property) =>
         item[property] is { } value ? Convert.ToInt32(value, CultureInfo.InvariantCulture) : null;
+
+    private static long? Kilobytes(ManagementBaseObject item, string property) => Number(item, property) is > 0 and var size ? size * 1024L : null;
 }

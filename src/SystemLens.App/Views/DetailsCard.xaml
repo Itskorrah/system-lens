@@ -1,0 +1,31 @@
+<UserControl x:Class="SystemLens.App.Views.DetailsCard" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="clr-namespace:SystemLens.App.Controls">
+  <Border Width="600" MaxHeight="640" Margin="24" VerticalAlignment="Center" HorizontalAlignment="Center" Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="12" Padding="24,20,24,18">
+    <DockPanel>
+      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+        <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected}" MinWidth="170" MaxWidth="230" VerticalAlignment="Center" Margin="16,0,0,0" Visibility="{Binding HasChoices, Converter={StaticResource Visible}}" AutomationProperties.Name="Process" />
+        <StackPanel>
+          <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}" FontSize="18" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding Maker}" Style="{StaticResource Muted}" Margin="0,2,0,0" Visibility="{Binding Maker, Converter={StaticResource NotEmpty}}" />
+        </StackPanel>
+      </DockPanel>
+      <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0" LastChildFill="True">
+        <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="Close" Command="{Binding CloseCommand}" IsDefault="True" MinWidth="84" Margin="8,0,0,0" />
+        <Button x:Name="CopyButton" DockPanel.Dock="Right" Content="Copy" Click="OnCopy" MinWidth="84" Margin="16,0,0,0" />
+        <c:LiveText Text="{Binding Note}" Style="{StaticResource Small}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+      </DockPanel>
+      <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <ItemsControl ItemsSource="{Binding Facts}" Focusable="False">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Grid Margin="0,3,12,3">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="30*" /><ColumnDefinition Width="70*" /></Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Label}" Style="{StaticResource Muted}" />
+                <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" Margin="12,0,0,0" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+</UserControl>

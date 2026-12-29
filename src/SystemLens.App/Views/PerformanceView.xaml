@@ -1,0 +1,75 @@
+<UserControl x:Class="SystemLens.App.Views.PerformanceView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="clr-namespace:SystemLens.App.Controls">
+  <Grid Margin="0,14,0,0">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="28*" MinWidth="208" MaxWidth="250" /><ColumnDefinition Width="72*" /></Grid.ColumnDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+    <TextBlock Grid.ColumnSpan="2" Text="{Binding Failure}" Foreground="{DynamicResource Attention}" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="{Binding Failure, Converter={StaticResource NotEmpty}}" />
+    <ListBox x:Name="PartList" Grid.Row="1" ItemsSource="{Binding Parts}" SelectedItem="{Binding Selected}" ItemContainerStyle="{StaticResource RowItem}" Background="Transparent" BorderThickness="0" Margin="-8,0,16,16" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Parts of this PC">
+      <ListBox.ItemTemplate>
+        <DataTemplate>
+          <DockPanel Margin="0,3">
+            <c:LineChart DockPanel.Dock="Left" Data="{Binding Main.Chart}" ShowScale="False" IsHitTestVisible="False" Width="48" Height="34" Margin="0,0,10,0" />
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Text="{Binding Value}" Style="{StaticResource Small}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
+            </StackPanel>
+          </DockPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <ScrollViewer x:Name="PartScroll" Grid.Row="1" Grid.Column="1" VerticalScrollBarVisibility="Auto" Focusable="False" DataContext="{Binding Selected}">
+      <StackPanel Margin="0,4,18,24">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Right" Text="{Binding Device}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis" VerticalAlignment="Bottom" Margin="16,0,0,1" />
+          <Button Content="{Binding Title}" Style="{StaticResource Term}" Foreground="{DynamicResource Ink}" FontSize="16" FontWeight="SemiBold" CommandParameter="{Binding TopicId}" />
+        </DockPanel>
+        <DockPanel Margin="0,12,0,0">
+          <TextBlock DockPanel.Dock="Right" Text="{Binding Main.Value}" Style="{StaticResource Reading}" FontSize="18" />
+          <TextBlock Text="{Binding Main.Label}" Style="{StaticResource Muted}" VerticalAlignment="Bottom" />
+        </DockPanel>
+        <c:LineChart Data="{Binding Main.Chart}" Height="150" Margin="0,6,0,0" AutomationProperties.Name="{Binding Main.Label}" />
+        <ItemsControl ItemsSource="{Binding More}" Focusable="False" Margin="0,4,-18,0">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Margin="0,14,18,0">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Right" Text="{Binding Value}" />
+                  <TextBlock Text="{Binding Label}" Style="{StaticResource Muted}" />
+                </DockPanel>
+                <c:LineChart Data="{Binding Chart}" Height="76" Margin="0,4,0,0" AutomationProperties.Name="{Binding Label}" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel Visibility="{Binding Cores.Count, Converter={StaticResource NotEmpty}}">
+          <TextBlock Text="Each processor thread" Style="{StaticResource Muted}" Margin="0,18,0,0" />
+          <ItemsControl ItemsSource="{Binding Cores}" Focusable="False" Margin="0,0,-8,0">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Margin="0,8,8,0" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="4" ToolTip="{Binding Label}" AutomationProperties.Name="{Binding Label}">
+                  <Grid Height="44">
+                    <c:LineChart Data="{Binding Chart}" ShowScale="False" IsHitTestVisible="False" />
+                    <TextBlock Text="{Binding Value}" FontSize="11" Foreground="{DynamicResource InkMuted}" Margin="5,2,0,0" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+        <ItemsControl ItemsSource="{Binding Facts}" Focusable="False" Margin="0,18,-18,0">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Margin="0,0,18,14">
+                <TextBlock Text="{Binding Label}" Style="{StaticResource Small}" />
+                <TextBlock Text="{Binding Value}" TextWrapping="Wrap" Margin="0,2,0,0" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Text="Drives, adapters and graphics cards are read only while this view is open." Style="{StaticResource Small}" />
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

@@ -63,7 +63,7 @@ public sealed partial class ShellViewModel : ObservableObject
         Pages =
         [
             new OverviewViewModel(services, State, this),
-            new ActivityViewModel(services, this),
+            new ActivityViewModel(services, State, this),
             Storage,
             new StartupViewModel(services, State, this),
             new AppsViewModel(this, services),
@@ -143,7 +143,6 @@ public sealed partial class ShellViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasLayer))]
     public partial PlacePromptViewModel? Prompt { get; set; }
 
-    /// <summary>True while the page behind must wait for an answer.</summary>
     /// <summary>Says so when a change is running, because closing now would cut it off.</summary>
     public bool MayCloseNow()
     {
@@ -156,7 +155,13 @@ public sealed partial class ShellViewModel : ObservableObject
         return false;
     }
 
-    public bool HasLayer => Dialog is not null || Prompt is not null || Confirm is not null;
+    /// <summary>True while the page behind must wait for an answer.</summary>
+    public bool HasLayer => Dialog is not null || Prompt is not null || Confirm is not null || Details is not null;
+
+    /// <summary>What one process is and was started with.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLayer))]
+    public partial ProcessDetailsViewModel? Details { get; set; }
 
     /// <summary>A short question without a review, such as before ending a task.</summary>
     [ObservableProperty]

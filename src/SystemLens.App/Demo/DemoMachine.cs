@@ -65,6 +65,7 @@ internal static class DemoMachine
             Executor = new ActionExecutor(handlers, history),
             Quick = new ActionExecutor(ending, history, atOnce: 8),
             Processes = tasks,
+            Performance = new Lazy<Core.Telemetry.IPerformanceSource>(() => new DemoPerformance()),
             Rights = new DemoRights(),
             Plans = new PlanFactory([.. handlers, .. ending]),
             Monitor = monitor,
@@ -129,13 +130,13 @@ internal static class DemoMachine
         public MachineProfile ReadProfile() => new()
         {
             OperatingSystem = new OperatingSystemInfo("Windows 11 Home", "25H2", 26200, 7462, "x64", DateTimeOffset.Now.AddDays(-412), DateTimeOffset.Now.AddDays(-3).AddHours(-5)),
-            Processor = new ProcessorInfo("Example 8-Core Processor", 8, 16, 3800),
+            Processor = new ProcessorInfo("Example 8-Core Processor", 8, 16, 3800) { SecondCacheBytes = 8L << 20, ThirdCacheBytes = 32L << 20, IsVirtualizationOn = true },
             MemoryModules = [new MemoryModule("DIMM A2", 16 * GB, 6000, 6000, null), new MemoryModule("DIMM B2", 16 * GB, 6000, 6000, null)],
             MemorySlots = 4,
             TotalMemoryBytes = 32 * GB,
             Graphics = [new GraphicsAdapter("Example Graphics 12 GB", 12 * GB, "32.0.15.9144", DateTimeOffset.Now.AddDays(-38))],
             Displays = [new DisplayInfo("Main display", 2560, 1440, 60, 165, true), new DisplayInfo("Display 2", 1920, 1080, 60, 60, false)],
-            Drives = [new PhysicalDrive("Example NVMe 1TB", DriveMedia.SolidState, "NVMe", 1000204886016, DriveHealth.Healthy), new PhysicalDrive("Example HDD 2TB", DriveMedia.HardDisk, "SATA", 2000398934016, DriveHealth.Healthy)],
+            Drives = [new PhysicalDrive("Example NVMe 1TB", DriveMedia.SolidState, "NVMe", 1000204886016, DriveHealth.Healthy) { Number = 0 }, new PhysicalDrive("Example HDD 2TB", DriveMedia.HardDisk, "SATA", 2000398934016, DriveHealth.Healthy) { Number = 1 }],
             Volumes = ReadVolumes(),
             Motherboard = "Example B650 Board",
             Firmware = "Example 2.10",

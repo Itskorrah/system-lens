@@ -99,11 +99,15 @@ internal static class Capture
         async Task ShootTasks(string before, string after, double width, double height, double scale)
         {
             ActivityViewModel page = shell.Pages.OfType<ActivityViewModel>().Single();
-            (page.ShowDay, page.Kind, page.Filter) = (false, ProcessKind.All, "");
+            (page.Tab, page.Kind, page.Filter) = (ActivityTab.Processes, ProcessKind.All, "");
             shell.SelectedPage = page;
             await Until(() => page.Rows.Any(r => r.Name == "Photo Studio"));
             page.Selected = page.Rows.Single(r => r.Name == "Photo Studio");
             await Shoot(before + "task-selected" + after, width, height, scale);
+            page.ShowDetails();
+            await shell.Details!.Loading;
+            await Shoot(before + "task-details" + after, width, height, scale);
+            shell.Details.Close();
             shell.Settings.AsksBeforeEnding = true;
             await page.EndAsync();
             await Shoot(before + "task-question" + after, width, height, scale);
@@ -137,6 +141,15 @@ internal static class Capture
             }
 
             page.Selected = null;
+            page.Tab = ActivityTab.Performance;
+            await Until(() => page.Performance.Parts.Count > 0);
+            foreach (PerformancePart part in page.Performance.Parts.Where(p => scale == 1 || p.Id is "processor" or "drive0").ToList())
+            {
+                page.Performance.Selected = part;
+                await Shoot(before + "performance-" + new string([.. part.Id.Where(char.IsLetterOrDigit)]) + after, width, height, scale);
+            }
+
+            page.Tab = ActivityTab.Processes;
         }
 
         async Task ShootAccount(string before, string after, double width, double height, double scale)

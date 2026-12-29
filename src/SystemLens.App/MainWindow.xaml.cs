@@ -107,6 +107,10 @@ public partial class MainWindow : Window
             {
                 confirm.Cancel();
             }
+            else if (shell.Details is { } details)
+            {
+                details.Close();
+            }
             else if (!shell.HasLayer && shell.Explain.IsOpen)
             {
                 shell.Explain.Close();

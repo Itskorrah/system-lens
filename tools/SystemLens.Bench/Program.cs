@@ -33,6 +33,28 @@ using SystemLens.Windows.Settings;
 using SystemLens.Windows.Storage;
 using SystemLens.Windows.Telemetry;
 
+if (args is ["--performance"])
+{
+    // What the Performance view costs each second while it is open.
+    long opened = Stopwatch.GetTimestamp();
+    using var parts = new WindowsPerformanceSource();
+    parts.Read();
+    Console.WriteLine($"opening it: {Stopwatch.GetElapsedTime(opened).TotalMilliseconds:N0} ms");
+    var spent = new List<double>();
+    for (int i = 0; i < 12; i++)
+    {
+        Thread.Sleep(500);
+        long start = Stopwatch.GetTimestamp();
+        parts.Read();
+        spent.Add(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+    }
+
+    spent.Sort();
+    SystemLens.Core.Telemetry.PerformanceReading last = parts.Read();
+    Console.WriteLine($"one reading: median {spent[6]:N1} ms, slowest {spent[^1]:N1} ms, {last.Cores.Count} threads, {last.Drives.Count} drives, {last.Adapters.Count} adapters, {last.Cards.Count} graphics cards, speed {(last.Megahertz is null ? "unknown" : "known")}, card temperature {(last.Cards.Any(c => c.Temperature is not null) ? "known" : "unknown")}");
+    return;
+}
+
 if (args is ["--updates"])
 {
     var source = new WinGetSource();

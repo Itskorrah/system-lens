@@ -17,7 +17,7 @@ public sealed class WindowsTelemetrySource : ITelemetrySource
     private long _previousThreadTimestamp;
     private readonly Dictionary<(long Id, long Created), long> _threadTotals = [];
     private double _threadSeconds;
-    private byte[]? _previousCores;
+    private readonly CoreLoad _cores = new();
     private (long Idle, long Total)? _previousCpu;
     private Dictionary<ulong, (long Received, long Sent)>? _previousNetwork;
     private long _previousTimestamp;
@@ -106,30 +106,7 @@ public sealed class WindowsTelemetrySource : ITelemetrySource
         : [.. _threadTotals.Values.OrderDescending().Take(most).Select(t => Math.Round(Math.Min(100, 100.0 * t / (_threadSeconds * TimeSpan.TicksPerSecond)), 1))];
 
     /// <summary>How busy each logical processor was since the last call. Null the first time.</summary>
-    internal unsafe double[]? Cores()
-    {
-        // SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION: idle, kernel with idle in it, user, and more that is not needed.
-        const int size = 48;
-        byte[] now = new byte[Environment.ProcessorCount * size];
-        uint length;
-        fixed (byte* start = now)
-        {
-            if (Ntdll.NtQuerySystemInformation(Ntdll.SystemProcessorPerformanceInformation, start, (uint)now.Length, out length) != 0)
-            {
-                return null;
-            }
-        }
-
-        byte[]? before = _previousCores;
-        _previousCores = now;
-        if (before is null)
-        {
-            return null;
-        }
-
-        long Since(int core, int field) => BitConverter.ToInt64(now, (core * size) + field) - BitConverter.ToInt64(before, (core * size) + field);
-        return [.. Enumerable.Range(0, (int)length / size).Select(core => Since(core, 8) + Since(core, 16) is > 0 and var total ? Math.Clamp(100 - (100.0 * Since(core, 0) / total), 0, 100) : 0)];
-    }
+    internal double[]? Cores() => _cores.Read();
 
     /// <summary>Readings that only a recording needs.</summary>
     internal void AlsoReadGameDetails() => _counters.AddGameDetails();
@@ -327,12 +304,165 @@ internal static class NetworkCounters
             IpHelper.FreeMibTable(table);
         }
     }
+
+    /// <param name="Id">Permanent, so that one adapter can be followed.</param>
+    internal sealed record Adapter(string Id, string Name, string Device, AdapterKind Kind, long? BitsPerSecond, long Received, long Sent);
+
+    /// <summary>Each connected physical adapter by itself.</summary>
+    public static unsafe IReadOnlyList<Adapter> Adapters()
+    {
+        if (IpHelper.GetIfTable2(out byte* table) != 0)
+        {
+            return [];
+        }
+
+        try
+        {
+            uint count = *(uint*)table;
+            var adapters = new List<Adapter>();
+            for (uint i = 0; i < count; i++)
+            {
+                byte* row = table + 8 + (i * RowSize);
+                if (*(uint*)(row + 1156) != 1 || (row[1152] & HardwareInterface) == 0)
+                {
+                    continue;
+                }
+
+                AdapterKind kind = *(uint*)(row + 1128) switch { 6 => AdapterKind.Ethernet, 71 => AdapterKind.WiFi, 243 or 244 => AdapterKind.Mobile, _ => AdapterKind.Other };
+                ulong speed = *(ulong*)(row + 1200);
+                adapters.Add(new Adapter((*(ulong*)row).ToString("X", CultureInfo.InvariantCulture), new string((char*)(row + 28)), new string((char*)(row + 542)), kind,
+                    speed is > 0 and < long.MaxValue ? (long)speed : null, *(long*)(row + 1208), *(long*)(row + 1280))); // Windows fills in ones when it does not know the speed.
+            }
+
+            return adapters;
+        }
+        finally
+        {
+            IpHelper.FreeMibTable(table);
+        }
+    }
+}
+
+/// <summary>How busy each logical processor is.</summary>
+internal sealed class CoreLoad
+{
+    private byte[]? _previous;
+
+    /// <summary>Since the last call. Null the first time.</summary>
+    public unsafe double[]? Read()
+    {
+        // SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION: idle, kernel with idle in it, user, and more that is not needed.
+        const int size = 48;
+        byte[] now = new byte[Environment.ProcessorCount * size];
+        uint length;
+        fixed (byte* start = now)
+        {
+            if (Ntdll.NtQuerySystemInformation(Ntdll.SystemProcessorPerformanceInformation, start, (uint)now.Length, out length) != 0)
+            {
+                return null;
+            }
+        }
+
+        byte[]? before = _previous;
+        _previous = now;
+        if (before is null)
+        {
+            return null;
+        }
+
+        long Since(int core, int field) => BitConverter.ToInt64(now, (core * size) + field) - BitConverter.ToInt64(before, (core * size) + field);
+        return [.. Enumerable.Range(0, (int)length / size).Select(core => Since(core, 8) + Since(core, 16) is > 0 and var total ? Math.Clamp(100 - (100.0 * Since(core, 0) / total), 0, 100) : 0)];
+    }
 }
 
 /// <summary>Windows performance counters, added by their English names so they work in every display language.</summary>
-internal sealed class CounterQuery : IDisposable
+internal class CounterSet : IDisposable
 {
     private readonly nint _query;
+
+    public CounterSet() => _ = Pdh.OpenQuery(0, 0, out _query);
+
+    protected byte[] Buffer { get; private set; } = new byte[128 * 1024];
+
+    public void Collect()
+    {
+        if (_query != 0)
+        {
+            _ = Pdh.Collect(_query);
+        }
+    }
+
+    /// <summary>What Windows has a value for, by the name of the instance.</summary>
+    public unsafe Dictionary<string, double> ByName(nint counter)
+    {
+        var values = new Dictionary<string, double>();
+        if (Fill(counter, out uint count))
+        {
+            fixed (byte* start = Buffer)
+            {
+                var items = (Pdh.CounterItem*)start;
+                for (uint i = 0; i < count; i++)
+                {
+                    if (items[i].Value.Status <= 1)
+                    {
+                        string name = new(items[i].Name);
+                        values[name] = values.GetValueOrDefault(name) + items[i].Value.Value;
+                    }
+                }
+            }
+        }
+
+        return values;
+    }
+
+    public void Dispose()
+    {
+        if (_query != 0)
+        {
+            _ = Pdh.CloseQuery(_query);
+        }
+
+        GC.SuppressFinalize(this);
+    }
+
+    /// <summary>Fetches the values of a counter that has one for each engine or adapter.</summary>
+    protected unsafe bool Fill(nint counter, out uint count)
+    {
+        count = 0;
+        if (counter == 0)
+        {
+            return false;
+        }
+
+        uint bytes = (uint)Buffer.Length;
+        uint status;
+        fixed (byte* start = Buffer)
+        {
+            status = Pdh.GetArray(counter, Pdh.FormatDouble | Pdh.NoCap100, ref bytes, out count, start);
+        }
+
+        if (status == Pdh.MoreData)
+        {
+            Buffer = new byte[bytes + (32 * 1024)];
+            bytes = (uint)Buffer.Length;
+            fixed (byte* start = Buffer)
+            {
+                status = Pdh.GetArray(counter, Pdh.FormatDouble | Pdh.NoCap100, ref bytes, out count, start);
+            }
+        }
+
+        return status == 0;
+    }
+
+    public nint Add(string path) => _query != 0 && Pdh.AddEnglishCounter(_query, path, 0, out nint counter) == 0 ? counter : 0;
+
+    public static double? Value(nint counter) =>
+        counter != 0 && Pdh.GetValue(counter, Pdh.FormatDouble, 0, out Pdh.CounterValue value) == 0 && value.Status <= 1 ? value.Value : null;
+}
+
+/// <summary>The counters behind the overall readings and behind a game recording.</summary>
+internal sealed class CounterQuery : CounterSet
+{
     private readonly nint _diskIdle;
     private readonly nint _diskRead;
     private readonly nint _diskWrite;
@@ -346,27 +476,13 @@ internal sealed class CounterQuery : IDisposable
     private nint _processorFrequency;
     private nint _diskReadTime;
     private readonly Dictionary<int, (double Percent, string Card)> _cards = [];
-    private byte[] _buffer = new byte[128 * 1024];
 
     public CounterQuery()
     {
-        if (Pdh.OpenQuery(0, 0, out _query) != 0)
-        {
-            return;
-        }
-
         _diskIdle = Add(@"\PhysicalDisk(_Total)\% Idle Time");
         _diskRead = Add(@"\PhysicalDisk(_Total)\Disk Read Bytes/sec");
         _diskWrite = Add(@"\PhysicalDisk(_Total)\Disk Write Bytes/sec");
         _gpu = Add(@"\GPU Engine(*)\Utilization Percentage");
-    }
-
-    public void Collect()
-    {
-        if (_query != 0)
-        {
-            _ = Pdh.Collect(_query);
-        }
     }
 
     public double? DiskIdle() => Value(_diskIdle);
@@ -376,17 +492,14 @@ internal sealed class CounterQuery : IDisposable
 
     public void AddGameDetails()
     {
-        if (_query != 0)
-        {
-            _pagesRead = Add(@"\Memory\Pages Input/sec");
-            _videoMemory = Add(@"\GPU Adapter Memory(*)\Dedicated Usage");
-            _sharedMemory = Add(@"\GPU Adapter Memory(*)\Shared Usage");
-            _appVideoMemory = Add(@"\GPU Process Memory(*)\Dedicated Usage");
-            _appSharedMemory = Add(@"\GPU Process Memory(*)\Shared Usage");
-            _processorPace = Add(@"\Processor Information(_Total)\% Processor Performance");
-            _processorFrequency = Add(@"\Processor Information(_Total)\Processor Frequency");
-            _diskReadTime = Add(@"\PhysicalDisk(_Total)\Avg. Disk sec/Read");
-        }
+        _pagesRead = Add(@"\Memory\Pages Input/sec");
+        _videoMemory = Add(@"\GPU Adapter Memory(*)\Dedicated Usage");
+        _sharedMemory = Add(@"\GPU Adapter Memory(*)\Shared Usage");
+        _appVideoMemory = Add(@"\GPU Process Memory(*)\Dedicated Usage");
+        _appSharedMemory = Add(@"\GPU Process Memory(*)\Shared Usage");
+        _processorPace = Add(@"\Processor Information(_Total)\% Processor Performance");
+        _processorFrequency = Add(@"\Processor Information(_Total)\Processor Frequency");
+        _diskReadTime = Add(@"\PhysicalDisk(_Total)\Avg. Disk sec/Read");
     }
 
     public LoadDetail Details(IReadOnlySet<int> processes, string? card)
@@ -418,7 +531,7 @@ internal sealed class CounterQuery : IDisposable
         }
 
         double? sum = null;
-        fixed (byte* start = _buffer)
+        fixed (byte* start = Buffer)
         {
             var items = (Pdh.CounterItem*)start;
             for (uint i = 0; i < count; i++)
@@ -446,7 +559,7 @@ internal sealed class CounterQuery : IDisposable
         }
 
         var byEngine = new Dictionary<string, double>();
-        fixed (byte* start = _buffer)
+        fixed (byte* start = Buffer)
         {
             var items = (Pdh.CounterItem*)start;
             for (uint i = 0; i < count; i++)
@@ -488,46 +601,4 @@ internal sealed class CounterQuery : IDisposable
         engine = name[(end + 1)..];
         return true;
     }
-
-    public void Dispose()
-    {
-        if (_query != 0)
-        {
-            _ = Pdh.CloseQuery(_query);
-        }
-    }
-
-    /// <summary>Fetches the values of a counter that has one for each engine or adapter.</summary>
-    private unsafe bool Fill(nint counter, out uint count)
-    {
-        count = 0;
-        if (counter == 0)
-        {
-            return false;
-        }
-
-        uint bytes = (uint)_buffer.Length;
-        uint status;
-        fixed (byte* start = _buffer)
-        {
-            status = Pdh.GetArray(counter, Pdh.FormatDouble | Pdh.NoCap100, ref bytes, out count, start);
-        }
-
-        if (status == Pdh.MoreData)
-        {
-            _buffer = new byte[bytes + (32 * 1024)];
-            bytes = (uint)_buffer.Length;
-            fixed (byte* start = _buffer)
-            {
-                status = Pdh.GetArray(counter, Pdh.FormatDouble | Pdh.NoCap100, ref bytes, out count, start);
-            }
-        }
-
-        return status == 0;
-    }
-
-    private nint Add(string path) => Pdh.AddEnglishCounter(_query, path, 0, out nint counter) == 0 ? counter : 0;
-
-    private static double? Value(nint counter) =>
-        counter != 0 && Pdh.GetValue(counter, Pdh.FormatDouble, 0, out Pdh.CounterValue value) == 0 && value.Status <= 1 ? value.Value : null;
 }

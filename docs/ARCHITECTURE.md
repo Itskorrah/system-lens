@@ -24,6 +24,8 @@ References only point downward. Core defines interfaces such as `IDirectoryReade
 
 **Changes.** See the [safety model](SAFETY_MODEL.md). `PlanFactory` observes the current state and builds an `ActionPlan`. The user approves that exact plan. `ActionExecutor` runs it through the `IStepHandler` for each step type.
 
+**Performance.** `WindowsPerformanceSource` reads each processor thread, drive, adapter and graphics card by itself. It is opened the first time somebody looks at the Performance view, and read once a second only while that view is on screen. The overall readings stay in `WindowsTelemetrySource`, which is always on.
+
 **Running tasks.** `WindowsTasks` says what each process is and ends it. The Activity page runs its two kinds of steps through a second `ActionExecutor`, so that ending never waits. See [ADR 21](adr/0021-end-a-task-without-a-review.md).
 
 **What changed.** `ChangeReader` reads the event logs, installer records and driver dates side by side. `ChangeMemory` compares apps, startup entries and settings with the last look, because Windows does not record when those change. `TimelineBuilder` turns both into one `Timeline` of changes and problems and joins entries that describe the same thing. `SlowPeriods` judges the recorded minutes against earlier days, and `HappenedBefore` finds what came shortly before a problem and how well it fits. Each source reports whether it was read, how far back it reaches and what it cannot show. `ChangeState` does this in the background, at most once an hour or when the page opens. See [ADR 9](adr/0009-what-changed-from-what-windows-records.md).

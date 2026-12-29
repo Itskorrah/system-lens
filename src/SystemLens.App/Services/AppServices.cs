@@ -111,6 +111,8 @@ public sealed class AppServices : IDisposable
     /// <summary>Only for ending tasks, so that this never waits for a long update. Everything else goes through <see cref="Executor"/>, one after the other.</summary>
     public required ActionExecutor Quick { get; init; }
     public required IProcessReader Processes { get; init; }
+    /// <summary>Opened when somebody looks at the performance of one part.</summary>
+    public required Lazy<IPerformanceSource> Performance { get; init; }
     public required IAdminRights Rights { get; init; }
     public required PlanFactory Plans { get; init; }
     public required MonitorService Monitor { get; init; }
@@ -155,6 +157,7 @@ public sealed class AppServices : IDisposable
         Executor = Executor,
         Quick = Quick,
         Processes = Processes,
+        Performance = Performance,
         Rights = Rights,
         Plans = Plans,
         Monitor = Monitor,
@@ -198,6 +201,7 @@ public sealed class AppServices : IDisposable
             Executor = new ActionExecutor(handlers, history),
             Quick = new ActionExecutor(ending, history, atOnce: 8),
             Processes = tasks,
+            Performance = new Lazy<IPerformanceSource>(() => new WindowsPerformanceSource()),
             Rights = rights,
             Plans = new PlanFactory([.. handlers, .. ending]),
             Monitor = new MonitorService(new WindowsTelemetrySource(), history, dispatcher),
@@ -209,6 +213,11 @@ public sealed class AppServices : IDisposable
     public void Dispose()
     {
         Monitor.Dispose();
+        if (Performance.IsValueCreated)
+        {
+            Performance.Value.Dispose();
+        }
+
         Executor.Dispose();
         Quick.Dispose();
         History.Dispose();

@@ -85,6 +85,8 @@ public sealed class WindowsTasks : ITaskControl, IProcessReader
         return facts;
     }
 
+    public ProcessDetails? Read(RunningProcess process) => ProcessNative.Read(process.Id, process.StartedAt);
+
     private static bool IsInWindows(string path) => path.StartsWith(Folder + "\\", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>One that hangs cannot ask about unsaved work, and must not keep the others from being asked.</summary>
