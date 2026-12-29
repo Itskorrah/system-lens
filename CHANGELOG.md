@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-29
+
+The same program as 1.1.0-alpha.10. The sections from alpha.1 to alpha.10 list everything that is new since 1.0.0.
+
 ## [1.1.0-alpha.10] - 2026-12-29
 
 ### Added

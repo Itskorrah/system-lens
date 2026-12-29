@@ -4,11 +4,11 @@ This is an order of work, not a set of dates. What testers report can change it.
 
 ## In the app now
 
-Overview, activity, storage, clean-up, moving and renaming files, developer folders, Git repositories, package caches, startup apps, installed apps, preinstalled apps, app updates, new apps, app lists, Windows settings, hardware, history, what changed before a problem, gaming sessions with frame rates and what limited them, profiles that switch settings together and back, connection troubleshooting, the state of drivers, and a guide to checking system files.
+Overview, activity, storage, clean-up, moving and renaming files, developer folders, Git repositories, package caches, startup apps, installed apps, preinstalled apps, app updates, new apps, app lists, Windows settings, hardware, history, what changed before a problem, gaming sessions with frame rates and what limited them, profiles that switch settings together and back, connection troubleshooting, the state of drivers, a guide to checking system files, ending tasks, services, app priority, who is signed in, app history, and a search over all of it.
 
-## Next, in this order
+## Version 1.1, done
 
-Version 1.1 is about games. Each part comes out as an alpha.
+Version 1.1 is about games. Each part came out as an alpha.
 
 1. More to measure: frames on the screen, the graphics card, and what the PC did meanwhile. Done in alpha.1.
 2. Record games automatically, off as delivered. Done in alpha.2.
@@ -24,7 +24,7 @@ Then everything that people open Task Manager for, on the Activity page. The own
 9. Services with an explanation, and network use for each app. Done in alpha.9.
 10. Who is signed in, app history, priority, processor choice and efficiency mode. Done in alpha.10.
 
-Then 1.1.0 comes out, once the owner agrees.
+1.1.0 came out on 29 December 2026, after the owner agreed.
 
 ## Without a place yet
 
