@@ -210,11 +210,18 @@ public sealed partial class SearchViewModel : ObservableObject
         }
 
         ActivityViewModel activity = Page<ActivityViewModel>();
-        Place(activity, "Activity in the last 2 minutes", "live now graph chart current", () => activity.ShowDay = false);
-        Place(activity, "End a task", "kill stop force close quit terminate frozen hung not responding app program process task manager", () => activity.ShowDay = false);
+        Place(activity, "Activity in the last 2 minutes", "live now graph chart current", () => activity.Tab = ActivityTab.Processes);
+        void Part(string start, string title, string words) => Place(activity, title, "performance task manager " + words, () => activity.OpenPart(start));
+        Part("processor", "Processor performance", "cpu cores each core threads speed ghz clock usage cache virtualization uptime handles");
+        Part("memory", "Memory performance", "ram usage committed cached speed slots pool compressed");
+        Part("drive", "Disk performance", "drive ssd hard disk active time read write speed response busy");
+        Part("adapter", "Network performance", "wifi ethernet adapter ip address download upload send receive link speed");
+        Part("card", "Graphics card performance", "gpu video memory vram temperature engine 3d decode encode clock driver");
+        Place(activity, "Details of a process", "command line path user account pid process id threads handles priority architecture elevated parent task manager", () => activity.Tab = ActivityTab.Processes);
+        Place(activity, "End a task", "kill stop force close quit terminate frozen hung not responding app program process task manager", () => activity.Tab = ActivityTab.Processes);
         Place(activity, "Restart Windows Explorer", "taskbar desktop frozen hangs folder window task manager", () => activity.Find("explorer.exe"));
         Place(activity, "Run new task", "start open program command run dialog task manager", activity.RunNew);
-        Place(activity, "Activity in the last 24 hours", "day yesterday earlier graph chart past", () => activity.ShowDay = true);
+        Place(activity, "Activity in the last 24 hours", "day yesterday earlier graph chart past", () => activity.Tab = ActivityTab.Day);
 
         StorageViewModel storage = shell.Storage;
         Place(storage, "Folder sizes", "what uses takes up space map scan biggest folders full disk drive", () => storage.Tab = StorageTab.Map);

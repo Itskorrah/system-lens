@@ -44,7 +44,7 @@ public sealed partial class ActivityViewModel
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelection), nameof(SelectionTitle), nameof(SelectionText), nameof(EndLabel), nameof(CanEndTree), nameof(IsKnownPlace), nameof(IsKnownTopic), nameof(ShowsSummary), nameof(ShowsPath), nameof(ShowsEnd))]
-    [NotifyCanExecuteChangedFor(nameof(EndCommand), nameof(EndTreeCommand), nameof(OpenPlaceCommand), nameof(PropertiesCommand), nameof(SearchOnlineCommand), nameof(ExplainCommand))]
+    [NotifyCanExecuteChangedFor(nameof(EndCommand), nameof(EndTreeCommand), nameof(OpenPlaceCommand), nameof(PropertiesCommand), nameof(SearchOnlineCommand), nameof(ExplainCommand), nameof(ShowDetailsCommand))]
     public partial ProcessRow? Selected { get; set; }
 
     /// <summary>How the last end went. Null when nothing was ended since something else was selected.</summary>
@@ -126,6 +126,19 @@ public sealed partial class ActivityViewModel
             _shell.Explain.Open(topic);
         }
     }
+
+    /// <summary>Everything about the processes of the selected app, one at a time.</summary>
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    public void ShowDetails()
+    {
+        if (Selected is { } row && !_shell.HasLayer && MembersOf(row) is { Count: > 0 } processes)
+        {
+            _shell.Details = new ProcessDetailsViewModel(_services, _shell, SelectionTitle, processes, FactsOf(new ProcessGroup(row.Program, processes)));
+        }
+    }
+
+    [RelayCommand]
+    public void OpenStartup() => _shell.Navigate("startup");
 
     /// <summary>Opens the window of Windows that starts a program by its name.</summary>
     [RelayCommand]

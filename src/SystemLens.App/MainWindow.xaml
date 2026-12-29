@@ -78,6 +78,7 @@
       <Grid Visibility="{Binding Dialog, Converter={StaticResource NotEmpty}}"><v:PlanDialog DataContext="{Binding Dialog}" /></Grid>
       <Grid Visibility="{Binding Prompt, Converter={StaticResource NotEmpty}}"><v:PlacePrompt DataContext="{Binding Prompt}" /></Grid>
       <Grid Visibility="{Binding Confirm, Converter={StaticResource NotEmpty}}"><v:ConfirmCard DataContext="{Binding Confirm}" /></Grid>
+      <Grid Visibility="{Binding Details, Converter={StaticResource NotEmpty}}"><v:DetailsCard DataContext="{Binding Details}" /></Grid>
     </Grid>
 
     <Grid x:Name="SearchLayer" Visibility="{Binding Search.IsOpen, Converter={StaticResource Visible}}" Background="{DynamicResource Scrim}" KeyboardNavigation.TabNavigation="Cycle">

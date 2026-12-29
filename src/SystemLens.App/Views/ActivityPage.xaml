@@ -3,13 +3,15 @@
     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
     <DockPanel>
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-        <RadioButton Content="Last 2 minutes" Style="{StaticResource ViewTab}" GroupName="Range" IsChecked="{Binding ShowDay, Converter={x:Static v:Invert.Instance}}" />
-        <RadioButton Content="Last 24 hours" Style="{StaticResource ViewTab}" GroupName="Range" IsChecked="{Binding ShowDay}" Margin="0" />
+        <RadioButton Content="Processes" Style="{StaticResource ViewTab}" GroupName="ActivityTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Processes}" />
+        <RadioButton Content="Performance" Style="{StaticResource ViewTab}" GroupName="ActivityTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Performance}" />
+        <RadioButton Content="Last 24 hours" Style="{StaticResource ViewTab}" GroupName="ActivityTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Day}" Margin="0" />
       </StackPanel>
       <TextBlock Text="Activity" Style="{StaticResource PageTitle}" />
     </DockPanel>
-    <Grid Grid.Row="1" Margin="0,14,0,0">
-      <ItemsControl ItemsSource="{Binding Measures}" Focusable="False" Visibility="{Binding ShowDay, Converter={StaticResource Hidden}}">
+    <v:PerformanceView Grid.Row="1" Grid.RowSpan="4" DataContext="{Binding Performance}" Visibility="{Binding DataContext.ShowsPerformance, RelativeSource={RelativeSource AncestorType=v:ActivityPage}, Converter={StaticResource Visible}}" />
+    <Grid Grid.Row="1" Margin="0,14,0,0" Visibility="{Binding ShowsProcesses, Converter={StaticResource Visible}}">
+      <ItemsControl ItemsSource="{Binding Measures}" Focusable="False" Visibility="{Binding ShowsNow, Converter={StaticResource Visible}}">
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate>
@@ -22,7 +24,7 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
-      <StackPanel Visibility="{Binding ShowDay, Converter={StaticResource Visible}}">
+      <StackPanel Visibility="{Binding ShowsDay, Converter={StaticResource Visible}}">
         <ItemsControl ItemsSource="{Binding DayCharts}" Focusable="False">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
@@ -37,7 +39,7 @@
         <TextBlock Text="{Binding DayNote}" Style="{StaticResource Small}" />
       </StackPanel>
     </Grid>
-    <DockPanel Grid.Row="2" Margin="0,20,0,6">
+    <DockPanel Grid.Row="2" Margin="0,20,0,6" Visibility="{Binding ShowsProcesses, Converter={StaticResource Visible}}">
       <TextBlock DockPanel.Dock="Top" Text="{Binding MonitorFailure}" Foreground="{DynamicResource Attention}" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="{Binding MonitorFailure, Converter={StaticResource NotEmpty}}" />
       <TextBox DockPanel.Dock="Right" Width="220" Tag="Filter by name" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=120}" AutomationProperties.Name="Filter apps by name" />
       <StackPanel Orientation="Horizontal" Margin="-9,0,0,0" VerticalAlignment="Center">
@@ -47,18 +49,20 @@
         <RadioButton Content="Windows" Style="{StaticResource ViewChoice}" GroupName="ProcessKind" IsChecked="{Binding Kind, Converter={StaticResource Matches}, ConverterParameter=Windows}" ToolTip="Lies in the folder of Windows" />
       </StackPanel>
     </DockPanel>
-    <DataGrid x:Name="Table" Grid.Row="3" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" PreviewMouseRightButtonDown="OnRightClick" ContextMenuOpening="OnMenu" Sorting="OnSorting" MouseEnter="OnEnter" MouseLeave="OnLeave" PreviewKeyDown="OnKey" AutomationProperties.Name="Running apps">
+    <DataGrid x:Name="Table" Grid.Row="3" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" Visibility="{Binding ShowsProcesses, Converter={StaticResource Visible}}" MouseDoubleClick="OnDoubleClick" PreviewMouseRightButtonDown="OnRightClick" ContextMenuOpening="OnMenu" Sorting="OnSorting" MouseEnter="OnEnter" MouseLeave="OnLeave" PreviewKeyDown="OnKey" AutomationProperties.Name="Running apps">
       <DataGrid.ContextMenu>
         <ContextMenu x:Name="Menu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
           <MenuItem Header="{Binding EndLabel}" Command="{Binding EndCommand}" InputGestureText="Delete" />
           <MenuItem Header="End with everything it started" Command="{Binding EndTreeCommand}" Visibility="{Binding CanEndTree, Converter={StaticResource Visible}}" />
           <Separator Style="{StaticResource MenuLine}" />
+          <MenuItem Header="Details" Command="{Binding ShowDetailsCommand}" InputGestureText="Alt+Enter" />
           <MenuItem Header="What is this?" Command="{Binding ExplainCommand}" InputGestureText="F1" Visibility="{Binding IsKnownTopic, Converter={StaticResource Visible}}" />
           <MenuItem Header="Open file location" Command="{Binding OpenPlaceCommand}" />
           <MenuItem Header="Properties" Command="{Binding PropertiesCommand}" />
           <MenuItem Header="Search online" Command="{Binding SearchOnlineCommand}" ToolTip="Opens your browser and sends the name of the program to DuckDuckGo" />
           <Separator Style="{StaticResource MenuLine}" />
           <MenuItem Header="Run new task" Command="{Binding RunNewCommand}" />
+          <MenuItem Header="Startup apps" Command="{Binding OpenStartupCommand}" />
         </ContextMenu>
       </DataGrid.ContextMenu>
       <DataGrid.Columns>
@@ -97,7 +101,7 @@
         <DataGridTextColumn Header="Graphics" SortMemberPath="Gpu" Binding="{Binding Gpu}" Width="96" ElementStyle="{StaticResource CellNumber}" HeaderStyle="{StaticResource NumberHeader}" />
       </DataGrid.Columns>
     </DataGrid>
-    <Border Grid.Row="4" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,10" MinHeight="58">
+    <Border Grid.Row="4" Visibility="{Binding ShowsProcesses, Converter={StaticResource Visible}}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,10" MinHeight="58">
       <DockPanel>
         <Button x:Name="MoreButton" DockPanel.Dock="Right" Content="More" Click="OnMore" VerticalAlignment="Center" MinWidth="72" Margin="8,0,0,0" AutomationProperties.Name="More for the selected app" />
         <Button DockPanel.Dock="Right" Content="{Binding EndLabel}" ToolTip="Delete" Command="{Binding EndCommand}" VerticalAlignment="Center" MinWidth="92" Margin="16,0,0,0" Visibility="{Binding ShowsEnd, Converter={StaticResource Visible}}" />

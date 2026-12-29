@@ -4,6 +4,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.1.0-alpha.8] - 2026-12-29
+
+### Added
+
+- Performance, a view on the Activity page with every part of the PC by itself: each processor thread, memory, each drive, each network adapter and each graphics card, with charts and facts.
+- Details of a running process: its program, command line, account, rights, what started it, priority, and what it has used. Double-click it or press Alt+Enter.
+- Search finds each of these views.
+
 ## [1.1.0-alpha.7] - 2026-12-29
 
 ### Added

@@ -80,6 +80,8 @@ public enum ProcessSort { Name, Cpu, Memory, Disk, Gpu }
 
 public enum ProcessKind { All, Apps, Background, Windows }
 
+public enum ActivityTab { Processes, Performance, Day }
+
 public sealed partial class ActivityViewModel : PageViewModel
 {
     private readonly AppServices _services;
@@ -88,11 +90,12 @@ public sealed partial class ActivityViewModel : PageViewModel
     private IReadOnlyDictionary<int, ProcessFacts> _facts = new Dictionary<int, ProcessFacts>();
     private bool _isDescribing;
 
-    public ActivityViewModel(AppServices services, ShellViewModel shell)
+    public ActivityViewModel(AppServices services, SystemState state, ShellViewModel shell)
         : base("activity", "Activity", "\uE9D9")
     {
         _services = services;
         _shell = shell;
+        Performance = new PerformanceViewModel(services, state);
         services.Monitor.Sampled += (_, _) => Update();
     }
 
@@ -121,8 +124,16 @@ public sealed partial class ActivityViewModel : PageViewModel
     [ObservableProperty]
     public partial string? MonitorFailure { get; private set; }
 
+    public PerformanceViewModel Performance { get; }
+
     [ObservableProperty]
-    public partial bool ShowDay { get; set; }
+    [NotifyPropertyChangedFor(nameof(ShowsPerformance), nameof(ShowsProcesses), nameof(ShowsDay), nameof(ShowsNow))]
+    public partial ActivityTab Tab { get; set; }
+
+    public bool ShowsPerformance => Tab == ActivityTab.Performance;
+    public bool ShowsProcesses => !ShowsPerformance;
+    public bool ShowsNow => Tab == ActivityTab.Processes;
+    public bool ShowsDay => Tab == ActivityTab.Day;
 
     [ObservableProperty]
     public partial IReadOnlyList<DayChart> DayCharts { get; private set; } = [];
@@ -133,8 +144,15 @@ public sealed partial class ActivityViewModel : PageViewModel
     /// <summary>Shows one program and selects it, for example from search.</summary>
     public void Find(string program)
     {
-        (ShowDay, Kind, Filter) = (false, ProcessKind.All, program);
+        (Tab, Kind, Filter) = (ActivityTab.Processes, ProcessKind.All, program);
         Selected = Rows.FirstOrDefault(r => r.Key.Equals(program, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Shows the first part of one kind, such as "drive".</summary>
+    public void OpenPart(string kind)
+    {
+        Tab = ActivityTab.Performance;
+        Performance.Open(kind);
     }
 
     public void SortBy(ProcessSort column)
@@ -165,7 +183,11 @@ public sealed partial class ActivityViewModel : PageViewModel
 
     partial void OnKindChanged(ProcessKind value) => Refresh(reorder: true);
 
-    partial void OnShowDayChanged(bool value) => LoadDay();
+    partial void OnTabChanged(ActivityTab value)
+    {
+        LoadDay();
+        Update();
+    }
 
     private void Update()
     {
@@ -175,6 +197,12 @@ public sealed partial class ActivityViewModel : PageViewModel
         }
 
         MonitorFailure = _services.Monitor.Failure;
+        if (ShowsPerformance)
+        {
+            _ = Performance.ReadAsync();
+            return;
+        }
+
         IReadOnlyList<SystemSample> samples = _services.Monitor.Samples.Snapshot();
         foreach (MeasureViewModel measure in Measures)
         {
@@ -219,7 +247,7 @@ public sealed partial class ActivityViewModel : PageViewModel
 
     private void LoadDay()
     {
-        if (!ShowDay)
+        if (!ShowsDay)
         {
             return;
         }

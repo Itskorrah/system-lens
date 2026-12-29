@@ -37,6 +37,8 @@ You can turn off and erase the record of changes on the PC, and erase recordings
 
 An app list is saved only where you choose. It holds package names and the date, so it shows which apps you use.
 
+The details of a running process include its command line and account. SystemLens reads them when you open the details, shows them and does not save them.
+
 SystemLens does not read serial numbers, the name of your Wi-Fi, window titles or web history. The [safety model](SAFETY_MODEL.md#privacy) says in detail what it reads and when it opens a file.
 
 ## Questions

@@ -13,6 +13,8 @@ What each word means:
 |---|---|---|
 | Processor, memory, disk, graphics and network readings | Verified | Compared with Windows on one desktop PC. Graphics shows the busiest engine. |
 | Processes grouped by app | Verified | Network use per app is not available without administrator rights. |
+| Each processor thread, drive, network adapter and graphics card | Verified | Read on one real PC and in CI. Task Manager was not compared side by side. What a driver does not report is left out. |
+| Details of a process | Verified | A test reads its own process. Programs of Windows and of other users tell less without administrator rights. |
 | End tasks, restart Windows Explorer | Verified in CI | Ending, asking to close, refusing what Windows needs and a window that stays open run with small test programs, Explorer on a temporary machine. No person has tried it yet. |
 | Administrator rights | Partly verified | The offer, waiting for the earlier copy and opening links without the rights are tested. Nobody has agreed to the question of Windows yet. |
 | Activity for the last 24 hours | Verified | Only covers time when SystemLens was open. |

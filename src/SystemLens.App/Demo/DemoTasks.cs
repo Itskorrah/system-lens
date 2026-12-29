@@ -78,6 +78,18 @@ internal sealed class DemoTasks(DemoTelemetry telemetry) : ITaskControl, IProces
     {
     }
 
+    public ProcessDetails? Read(RunningProcess process)
+    {
+        if (Running([process]).Count == 0)
+        {
+            return null;
+        }
+
+        bool isOfWindows = !Programs.TryGetValue(process.Name, out var program) || program.Path.StartsWith(@"C:\Windows\System32\", StringComparison.Ordinal) || process.Name == "MsMpEng.exe";
+        return isOfWindows ? new ProcessDetails(null, null, null, null, null, null, null, null)
+            : new ProcessDetails($"\"{program.Path}\"", @"EXAMPLE-PC\Alex", false, "x64", ProcessPriority.Normal, TimeSpan.FromMinutes(7.4), 1_840_000_000, 212_000_000);
+    }
+
     public IReadOnlyDictionary<int, ProcessFacts> Describe(IEnumerable<ProcessReading> processes) => processes.ToDictionary(p => p.Id, p =>
         Programs.TryGetValue(p.Name, out var program) ? new ProcessFacts(program.Path, program.Title, program.Maker, program.HasWindow, program.Path.StartsWith(@"C:\Windows\", StringComparison.Ordinal)) : new ProcessFacts(null, null, null, false, true));
 }
