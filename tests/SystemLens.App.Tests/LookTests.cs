@@ -177,7 +177,8 @@ public class LookTests
     {
         var app = (App)Application.Current;
         app.ApplyTheme(ThemeChoice.Light, null);
-        var window = new MainWindow { DataContext = shell, Left = -4000, Width = 1280, Height = 820, WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false, ShowInTaskbar = false };
+        var window = new MainWindow { DataContext = shell, Left = -4000, Width = 900, Height = 600, WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false, ShowInTaskbar = false };
+        window.Root.Width = 1280; // Windows makes no window wider than the screen, and the one of the build server is narrow.
         window.Show();
         try
         {
