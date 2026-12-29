@@ -5,8 +5,11 @@ using CommunityToolkit.Mvvm.Input;
 using SystemLens.App.Services;
 using SystemLens.Core.Actions;
 using SystemLens.Core.Apps;
+using SystemLens.Core.Connection;
+using SystemLens.Core.Features;
 using SystemLens.Core.Formatting;
 using SystemLens.Core.Profiles;
+using SystemLens.Core.Repair;
 
 namespace SystemLens.App.ViewModels;
 
@@ -37,6 +40,9 @@ public sealed partial class PlanStepViewModel(int index, PlanStep step, string b
         UninstallStep uninstall => uninstall.Publisher.Length > 0 ? "By " + uninstall.Publisher : null,
         RemoveAppStep remove => isUndo ? "Without the settings and data it had" : "By " + remove.Maker + ". " + remove.Consequence,
         SettingStep setting => isUndo ? note : setting.Effect,
+        FeatureStep feature => isUndo ? null : feature.Effect,
+        RepairStep repair => isUndo ? null : repair.Effect,
+        NameServerStep names => isUndo ? null : names.Effect,
         InstallStep install => $"By {install.Publisher}, from the WinGet catalogue. Licence: {install.License ?? "not stated"}" + Accepts(install.Agreements),
         _ => null,
     };
@@ -205,13 +211,14 @@ public sealed partial class PlanDialogViewModel : ObservableObject
     public string CancelLabel => CanConfirm ? "Cancel" : "Close";
     private bool RemovesApps => Plan.Steps.Any(s => s is RemoveAppStep);
     public string StepCount => IsRestore && _profileName is not null ? Format.Plural(Steps.Count, "setting", "settings") : Format.Plural(Steps.Count, "change", "changes");
+    private bool InstallsApps => Plan.UsesInternet && !Plan.Steps.Any(s => s is FeatureStep or RepairStep);
     private bool RunsUninstaller => Plan.Steps.Any(s => s is UninstallStep { Kind: Core.Machine.AppKind.Desktop });
     public string Privileges => RunsUninstaller ? "Windows may ask you to approve the uninstaller as administrator. SystemLens itself does not get those rights."
-        : Plan.UsesInternet
+        : InstallsApps
         ? "Uses the internet. " + (Plan.RequiresAdmin ? "Windows may ask you to approve an installer as administrator. SystemLens itself does not get those rights." : "Does not need administrator rights.")
-        : Plan.RequiresAdmin ? "Needs administrator rights." : "Does not need administrator rights.";
-    public string Restart => Plan.RequiresRestart ? "Takes effect after a restart." : RunsUninstaller ? "The uninstaller may ask for a restart to finish." : Plan.UsesInternet ? "An installer may ask for a restart to finish." : "No restart needed.";
-    public string StopLabel => RunsUninstaller ? "Stop waiting" : Plan.UsesInternet || RemovesApps ? "Stop after this app" : Plan.Steps.Any(s => s is MoveStep { Copies: true } or DeleteStep) ? "Stop" : "Stop after this item";
+        : (Plan.UsesInternet ? "Uses the internet. " : "") + (Plan.RequiresAdmin ? "Needs administrator rights." : "Does not need administrator rights.");
+    public string Restart => Plan.RequiresRestart ? "Takes effect after a restart." : RunsUninstaller ? "The uninstaller may ask for a restart to finish." : InstallsApps ? "An installer may ask for a restart to finish." : Plan.Steps.Any(s => s is FeatureStep or RepairStep { Kind: not RepairKind.WinGet }) ? "Windows may need a restart to finish." : "No restart needed.";
+    public string StopLabel => RunsUninstaller ? "Stop waiting" : InstallsApps || RemovesApps ? "Stop after this app" : Plan.Steps.Any(s => s is MoveStep { Copies: true } or DeleteStep or RepairStep { Kind: RepairKind.WindowsFiles }) ? "Stop" : "Stop after this item";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(OffersDeletion))]

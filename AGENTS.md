@@ -19,7 +19,7 @@ dotnet run -c Release --project tools/SystemLens.Bench                      # re
 
 1. **Tests and development never change the developer's PC.** Tests that move real files to the Recycle Bin or write the registry are marked `DisposableMachineFact`. They run only when `SYSTEMLENS_DISPOSABLE_MACHINE=1`, which only CI sets. Never set it on a real PC.
 2. **Every change to a PC goes through `ActionPlan` and `ActionExecutor`.** No page or service calls a Windows API that changes something by itself. Only two things may skip the review screen: ending a task (ADR 21), and installing or updating apps when the user switched that on (ADR 24). The plan, checks and history stay.
-3. **Steps are typed data.** Do not add a step that runs a command line, a script or an arbitrary registry write. A new setting or tweak is an entry in `windows-settings.json` (ADR 8 and 26), with its downside and what is known about speed.
+3. **Steps are typed data.** Do not add a step that runs a command line, a script or an arbitrary registry write. A new setting or tweak is an entry in `windows-settings.json` (ADR 8 and 26), with its downside and what is known about speed. Windows features, repairs and DNS servers are fixed lists too (ADR 27).
 4. **Never show made-up data as real.** The demo is a separate environment with a visible label. An unknown reading is shown as unknown, never as zero.
 5. **A finding needs evidence, limits and a way to check it.** If Windows behaves normally, do not report it.
 6. **No network access** without a visible reason that the user agreed to.

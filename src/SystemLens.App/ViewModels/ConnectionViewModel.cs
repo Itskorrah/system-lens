@@ -29,6 +29,8 @@ public sealed record StationView(string Name, string State, string Detail, bool 
     public string FullName => $"{Name}: {Word}. {Detail}".TrimEnd();
 }
 
+public enum ConnectionTab { Test, NameServers }
+
 /// <summary>Reads the connection when the page is opened. Anything that sends something waits for the button.</summary>
 public sealed partial class ConnectionViewModel : PageViewModel
 {
@@ -44,6 +46,20 @@ public sealed partial class ConnectionViewModel : PageViewModel
     {
         _services = services;
         _shell = shell;
+        Names = new NameServersViewModel(services, shell);
+    }
+
+    public NameServersViewModel Names { get; }
+
+    [ObservableProperty]
+    public partial ConnectionTab Tab { get; set; }
+
+    partial void OnTabChanged(ConnectionTab value)
+    {
+        if (value == ConnectionTab.NameServers)
+        {
+            _ = Names.ReadAsync();
+        }
     }
 
     [ObservableProperty]
@@ -185,7 +201,11 @@ public sealed partial class ConnectionViewModel : PageViewModel
     [RelayCommand]
     public void Stop() => _stop?.Cancel();
 
-    protected override void OnShown() => _ = ReloadAsync();
+    protected override void OnShown()
+    {
+        _ = ReloadAsync();
+        OnTabChanged(Tab);
+    }
 
     /// <summary>Nothing goes on out of sight.</summary>
     protected override void OnHidden() => Stop();

@@ -11,10 +11,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Tick several apps and install, update or uninstall them in one go. Uninstallers run one after another.
 - Install and update apps in one click, a new switch in Settings. It leaves out the review and ends with one summary. Off until you want it.
 - Accept publishers' agreements for me, a second switch. History keeps which agreements were accepted. Off until you want it.
-
 - 24 more Windows settings, such as mouse acceleration, Sticky Keys, snapping, Num Lock, End task on the taskbar, battery percentage, seconds in the clock, Bing in Start, suggestions in Start, the full right-click menu, Home and Gallery in File Explorer, long paths and details on the crash screen.
 - Tweaks in two groups, Recommended and Advanced. Each says what it does, what you lose and whether a gain in speed is proven. Nothing is chosen for you, and every tweak can be undone. [What is left out](docs/TWEAKS.md) lists the rest with the reasons.
 - Settings for the whole PC, if SystemLens has administrator rights. Version 1.2.0-alpha.1 and older cannot undo these changes.
+- Turn Windows features on or off on the page Maintenance: WSL, Hyper-V, Windows Sandbox, .NET Framework 3.5, Windows Media Player Legacy, DirectPlay and the client for NFS. It shows what your Windows has and whether a restart is needed, and never restarts by itself.
+- Fixes on the page Maintenance: reset the network, reset Windows Update, check and repair Windows files, and repair WinGet. Each says beforehand what is lost and whether it can be undone.
+- Choose the DNS servers of a network adapter on the page Connection: automatic, Google, Cloudflare, Quad9, OpenDNS or AdGuard. SystemLens checks that they answer, and undo restores what was there.
+- Older versions cannot read these new changes in History.
 
 ### Changed
 

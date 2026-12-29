@@ -20,9 +20,11 @@ Taking over the useful parts of WinUtil, in one run, each part merged by itself.
 - [x] A2. One click, and accepting agreements
 - [x] B3. Preferences
 - [x] B4. Tweaks, recommended and advanced
-- [ ] C5. Windows features
-- [ ] C6. Fixes on the page Maintenance
-- [ ] C7. DNS on the page Connection
+- [x] C5. Windows features
+- [x] C6. Fixes on the page Maintenance
+- [x] C7. DNS on the page Connection
+
+Next in this work: the owner tries it by hand, above all on a PC with Wi-Fi, a VPN or a fixed address, and then decides about a release.
 
 All 34 Windows apps that WinUtil can remove were already on the list of preinstalled apps, so nothing was added there.
 
@@ -100,7 +102,7 @@ Scheduled tasks have no place in this order yet.
 - `ConnectionReport` works from readings alone. The limits for "slow" are constants there. Slow needs two signs, because many routers answer pings late or never while they work well.
 - Do not ask Windows for the name of a Wi-Fi network. It counts as asking for the location and brings up a question.
 - Driver dates are set by the maker. Windows' own are from 2006, and some makers use 1968. Never judge by them.
-- [ADR 13](adr/0013-no-elevated-helper-for-system-files.md) says why SystemLens does not run `sfc` or `DISM`, and what would have to be true first.
+- [ADR 13](adr/0013-no-elevated-helper-for-system-files.md) says why SystemLens does not run `sfc`. [ADR 27](adr/0027-features-repairs-and-name-servers.md) says how repairs, features and DNS work without commands. `Dism` allows one session at a time and needs administrator rights.
 - A new kind of step makes history unreadable for older versions, as "move" did for alpha.3 "remove-app" for alpha.6 and "setting" for alpha.7. Say so in the release notes.
 - Ending a task goes through `AppServices.Quick`, an executor of its own, so that it never waits for a long change. [ADR 21](adr/0021-end-a-task-without-a-review.md) says why it needs no review and what it still checks. Tests end only processes that they started themselves.
 - In the demo, Photo Studio always asks about unsaved work, and Antimalware Service Executable needs administrator rights.

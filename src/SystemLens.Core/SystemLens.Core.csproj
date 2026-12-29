@@ -13,6 +13,8 @@
     <EmbeddedResource Include="Apps\app-catalogue.json" LogicalName="app-catalogue.json" />
     <EmbeddedResource Include="Settings\windows-settings.json" LogicalName="windows-settings.json" />
     <EmbeddedResource Include="Services\services.json" LogicalName="services.json" />
+    <EmbeddedResource Include="Features\features.json" LogicalName="features.json" />
+    <EmbeddedResource Include="Connection\name-servers.json" LogicalName="name-servers.json" />
     <EmbeddedResource Include="Profiles\profiles.json" LogicalName="profiles.json" />
     <EmbeddedResource Include="Gaming\Automatic\games.json" LogicalName="games.json" />
   </ItemGroup>

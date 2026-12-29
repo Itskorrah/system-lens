@@ -19,7 +19,7 @@ public sealed record RecycleRequest(string Path, bool IsDirectory, long Bytes, s
 public sealed record SettingRequest(WindowsSetting Setting, SettingChoice Choice);
 
 /// <summary>Builds plans from what the user selected. It observes the current state and changes nothing.</summary>
-public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
+public sealed partial class PlanFactory(IEnumerable<IStepHandler> handlers)
 {
     public const string NoRecycleBin = "Windows cannot put this in the Recycle Bin. The drive has none, or this is too large for it.";
 

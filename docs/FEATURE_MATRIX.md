@@ -84,7 +84,11 @@ What each word means:
 | Connection: how this PC is connected | Partly verified | Read on one real PC, read-only, and compared with Windows. Wi-Fi signal, mobile networks and real VPN apps have not been checked on real hardware. |
 | Connection: test from this PC to the router, name lookup and the internet | Partly verified | CI runs the real test on temporary machines, which have a cable only. No adapter, several adapters, a VPN, a proxy, IPv6 only, a sign-in page, failing name lookup, a silent router and slow connections are tested with made-up answers and a small local server. **No real Wi-Fi, VPN, proxy, hotel network or fault has been tried yet.** |
 | Drivers: devices with a problem, version and date | Partly verified | Read on one real PC, read-only, and compared with Windows. Devices without a driver or with a fault are tested with made-up ones only. Drivers are never installed or changed. |
-| System files | Partial | Explains the check, what it takes and changes, and copies Microsoft's commands. SystemLens does not run it. See [ADR 13](adr/0013-no-elevated-helper-for-system-files.md). |
+| System files by hand | Partial | Explains the check, what it takes and changes, and copies Microsoft's commands. SystemLens does not run them. See [ADR 13](adr/0013-no-elevated-helper-for-system-files.md). |
+| Windows features on and off | Partly verified | CI turns one small feature on and off again and reads the state of all seven. WSL, Hyper-V, Windows Sandbox and .NET Framework 3.5 were not turned on for real. |
+| Repairs: network, Windows Update, WinGet | Partly verified | CI resets DNS, a proxy and Windows Update and puts them back, and sets App Installer up again. A fixed address and a really broken PC were not tested. |
+| Repair of the store of Windows files | Partly verified | CI reads the stored result. A full check and the repair of real damage were not tested. |
+| DNS servers for an adapter | Partly verified | CI sets, checks and undoes them on a cable connection. Wi-Fi, IPv6 answers and a VPN were not tested. |
 | Scheduled tasks | Planned | See the [roadmap](ROADMAP.md). |
 
 Supported systems: 64-bit Windows 11, and Windows 10 version 2004 or later. Development and checks so far used Windows 11. Windows 10 and Arm are untested.

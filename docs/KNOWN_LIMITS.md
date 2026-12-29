@@ -26,6 +26,13 @@ Everything SystemLens cannot do, cannot know or has not been tried with. The [fe
 - Settings for the whole PC need administrator rights. Many of them are policies, and Windows then says that an organisation manages the PC.
 - No tweak here is known to make programs or games run faster. [What is left out](TWEAKS.md) has a list with the reasons.
 
+## Repairs, Windows features and DNS
+
+- The repair of Windows files works on the store of originals. Windows offers programs no way to compare the files in use, so `sfc` stays a step by hand.
+- The network reset does not touch Winsock, IPv6 addresses entered by hand, or adapters that are not connected. Windows' own network reset does more and cannot be undone.
+- Without administrator rights, SystemLens cannot see that a feature waits for a restart.
+- DNS that Windows Settings stored for one Wi-Fi network or with encryption can only be changed there.
+
 ## Apps
 
 - Uninstalling an app cannot be undone, except for the preinstalled apps that Windows can bring back. It needs WinGet, and what the uninstaller leaves behind is up to its publisher.

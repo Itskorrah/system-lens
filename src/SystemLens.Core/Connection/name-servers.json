@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "choices": [
+    {
+      "id": "automatic", "name": "Automatic",
+      "what": "Your router or network says which servers to use. This is how Windows comes, and right for most people.",
+      "sees": "Usually your internet provider, or your employer or school.",
+      "blocks": "Whatever your network decides.",
+      "v4": [], "v6": [],
+      "more": "https://support.microsoft.com/windows/change-tcp-ip-settings-bd0a07af-15f5-cd6a-363f-ca2b6f391ace"
+    },
+    {
+      "id": "google", "name": "Google",
+      "what": "Large servers all over the world.",
+      "sees": "Google. It says that it deletes your address from its records after one or two days.",
+      "blocks": "Nothing, apart from rare cases of harmful sites.",
+      "v4": ["8.8.8.8", "8.8.4.4"], "v6": ["2001:4860:4860::8888", "2001:4860:4860::8844"],
+      "more": "https://developers.google.com/speed/public-dns/privacy"
+    },
+    {
+      "id": "cloudflare", "name": "Cloudflare",
+      "what": "Servers in very many cities, so the way to them is often short.",
+      "sees": "Cloudflare, a company in the USA. It says that it does not store your address on a drive and deletes its records after a day.",
+      "blocks": "Nothing.",
+      "v4": ["1.1.1.1", "1.0.0.1"], "v6": ["2606:4700:4700::1111", "2606:4700:4700::1001"],
+      "more": "https://developers.cloudflare.com/1.1.1.1/privacy/public-dns-resolver/"
+    },
+    {
+      "id": "quad9", "name": "Quad9",
+      "what": "Run by a foundation in Switzerland.",
+      "sees": "Quad9. It says that it does not record your address.",
+      "blocks": "Sites known for malware and fraud. No list is complete, and now and then a harmless site is on it.",
+      "v4": ["9.9.9.9", "149.112.112.112"], "v6": ["2620:fe::fe", "2620:fe::9"],
+      "more": "https://quad9.net/service/privacy/"
+    },
+    {
+      "id": "opendns", "name": "OpenDNS",
+      "what": "An older service, today a part of Cisco. With an account you can choose what it blocks.",
+      "sees": "Cisco, a company in the USA. It keeps records of the questions.",
+      "blocks": "Sites known for fraud.",
+      "v4": ["208.67.222.222", "208.67.220.220"], "v6": ["2620:119:35::35", "2620:119:53::53"],
+      "more": "https://www.opendns.com/setupguide/"
+    },
+    {
+      "id": "adguard", "name": "AdGuard",
+      "what": "Leaves out many ads and trackers in all programs, not just in the browser.",
+      "sees": "AdGuard, a company in Cyprus. It says that it does not store your address.",
+      "blocks": "Servers of ads and trackers, and sites known for malware. A shop, app or website can stop working because of that.",
+      "v4": ["94.140.14.14", "94.140.15.15"], "v6": ["2a10:50c0::ad1:ff", "2a10:50c0::ad2:ff"],
+      "more": "https://adguard-dns.io/en/public-dns.html"
+    }
+  ]
+}

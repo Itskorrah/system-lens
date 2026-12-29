@@ -297,6 +297,11 @@ public sealed partial class SearchViewModel : ObservableObject
         Place(maintenance, "Drivers and devices", "driver old version date device manager hardware missing yellow sign code graphics sound printer", () => maintenance.Tab = MaintenanceTab.Drivers);
         Place(maintenance, "Check Windows’ system files", "sfc dism scannow repair corrupt damaged broken fix reinstall reset", () => maintenance.Tab = MaintenanceTab.SystemFiles);
 
+        Place(maintenance, "Fixes", "repair troubleshoot reset windows update network internet winget app installer component store dism broken error stuck", () => maintenance.Tab = MaintenanceTab.Fixes);
+        Place(maintenance, "Windows features", "optional features turn on wsl linux subsystem hyper-v virtual machine sandbox .net framework 3.5 dotnet media player directplay old games nfs", () => maintenance.Tab = MaintenanceTab.Features);
+        ConnectionViewModel connection = shell.Connection;
+        Place(connection, "DNS servers", "dns name server google cloudflare quad9 opendns adguard 1.1.1.1 8.8.8.8 9.9.9.9 change ads block", () => connection.Tab = ConnectionTab.NameServers);
+
         void Setting(SettingsPart part, string title, string words) => Add(title, "SystemLens settings", shell.Settings.Icon, SearchKind.Place, "systemlens settings options " + words, () => shell.Settings.Open(part), weight: 1.1);
         Setting(SettingsPart.Look, "Light or dark look", "appearance theme mode colours colors black white night bright");
         Setting(SettingsPart.Look, "Custom look", "own colours colors colour color accent background text font size bigger larger zoom contrast readable appearance theme");

@@ -6,9 +6,12 @@ using SystemLens.App.Services;
 using SystemLens.Core.Actions;
 using SystemLens.Core.Apps;
 using SystemLens.Core.Changes;
+using SystemLens.Core.Connection;
 using SystemLens.Core.Devices;
+using SystemLens.Core.Features;
 using SystemLens.Core.History;
 using SystemLens.Core.Machine;
+using SystemLens.Core.Repair;
 using SystemLens.Core.Settings;
 using SystemLens.Core.Storage;
 using SystemLens.Core.Telemetry;
@@ -39,9 +42,11 @@ internal static class DemoMachine
         var services = new DemoServices(telemetry);
         var tasks = new DemoTasks(telemetry);
         var tuner = new DemoTuner();
+        var features = new DemoFeatures();
+        var names = new DemoNameServers();
         var machine = new Data(disk, startup, apps, packages);
         apps.OnThisPc = machine.ReadApps;
-        IStepHandler[] handlers = [new DemoRecycleHandler(disk), new DemoMoveHandler(disk), new DemoDeleteHandler(disk), new Windows.Actions.StartupStepHandler(startup), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()), new UninstallStepHandler(apps, packages, PreinstalledCatalog.Load()), new SettingStepHandler(settings, SettingsCatalog.Load()), new AutoStartStepHandler(ownStartup), new Core.Services.ServiceStepHandler(services), new TuneStepHandler(tasks, tuner)];
+        IStepHandler[] handlers = [new DemoRecycleHandler(disk), new DemoMoveHandler(disk), new DemoDeleteHandler(disk), new Windows.Actions.StartupStepHandler(startup), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()), new UninstallStepHandler(apps, packages, PreinstalledCatalog.Load()), new SettingStepHandler(settings, SettingsCatalog.Load()), new AutoStartStepHandler(ownStartup), new Core.Services.ServiceStepHandler(services), new TuneStepHandler(tasks, tuner), new FeatureStepHandler(features, FeatureCatalog.Load()), new RepairStepHandler([.. Enum.GetValues<RepairKind>().Select(k => new DemoRepair(k))]), new NameServerStepHandler(names, NameServerCatalog.Load())];
         IStepHandler[] ending = [new EndTaskStepHandler(tasks), new RestartExplorerStepHandler(tasks)];
         var monitor = new MonitorService(telemetry, history, dispatcher, tasks.Describe);
         foreach (SystemSample sample in telemetry.Past(150))
@@ -73,6 +78,8 @@ internal static class DemoMachine
             Processes = tasks,
             Performance = new Lazy<Core.Telemetry.IPerformanceSource>(() => new DemoPerformance()),
             ServiceControl = services,
+            WindowsFeatures = features,
+            NameServers = names,
             Tasks = tasks,
             Tuner = tuner,
             Users = new DemoUsers(),

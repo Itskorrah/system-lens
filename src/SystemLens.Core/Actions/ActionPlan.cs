@@ -24,6 +24,9 @@ namespace SystemLens.Core.Actions;
 [JsonDerivedType(typeof(Services.ServiceStep), "service")]
 [JsonDerivedType(typeof(TuneStep), "tune")]
 [JsonDerivedType(typeof(Apps.UninstallStep), "uninstall")]
+[JsonDerivedType(typeof(Features.FeatureStep), "feature")]
+[JsonDerivedType(typeof(Repair.RepairStep), "repair")]
+[JsonDerivedType(typeof(Connection.NameServerStep), "name-servers")]
 public abstract record PlanStep
 {
     /// <summary>State seen when the plan was made. If it differs at run time, the step is skipped.</summary>
