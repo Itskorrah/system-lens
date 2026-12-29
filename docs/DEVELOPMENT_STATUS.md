@@ -6,7 +6,7 @@ For whoever picks this up next. Update it when you stop.
 
 The owner tried the main changes and their undo by hand with alpha.15, and all worked. [Before 1.0](BEFORE_1.0.md) says what is still untried.
 
-Merged after 1.1.0 and not released yet: uninstalling apps on the page Apps.
+1.2.0-alpha.1 adds uninstalling apps on the page Apps. No person has tried it yet.
 
 ## Done
 
