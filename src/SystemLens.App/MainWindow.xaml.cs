@@ -24,7 +24,7 @@ public partial class MainWindow : Window
         SourceInitialized += (_, _) => ApplyCaption(_caption.Dark, _caption.OfWindows);
         StateChanged += (_, _) => UpdateInView();
         IsVisibleChanged += (_, _) => UpdateInView();
-        SizeChanged += (_, _) => PlaceExplain();
+        Scaled.SizeChanged += (_, _) => PlaceExplain(); // Another text size changes this without changing the window.
         DataContextChanged += (_, e) =>
         {
             var shell = (ShellViewModel)e.NewValue;
@@ -58,7 +58,6 @@ public partial class MainWindow : Window
     {
         Size screen = SystemParameters.WorkArea.Size;
         (MinWidth, MinHeight) = (Math.Min(820 * scale, screen.Width), Math.Min(560 * scale, screen.Height));
-        PlaceExplain();
     }
 
     /// <summary>Colours the native title bar to match, which keeps Windows' own snap layouts and window menu.</summary>

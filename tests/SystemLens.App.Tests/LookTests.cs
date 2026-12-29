@@ -171,6 +171,32 @@ public class LookTests
         }
     });
 
+    /// <summary>The window keeps its size then, and only what is inside becomes narrower.</summary>
+    [Fact]
+    public Task Another_text_size_moves_the_explanation_as_well() => Ui.WithDemo(async (shell, _) =>
+    {
+        var app = (App)Application.Current;
+        app.ApplyTheme(ThemeChoice.Light, null);
+        var window = new MainWindow { DataContext = shell, Left = -4000, Width = 1280, Height = 820, WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false, ShowInTaskbar = false };
+        window.Show();
+        try
+        {
+            async Task<int> Column(int percent)
+            {
+                app.ApplyTheme(ThemeChoice.Custom, null, CustomLook.Light with { TextSize = percent });
+                await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+                return System.Windows.Controls.Grid.GetColumn(window.ExplainHost);
+            }
+
+            Assert.Equal((2, 1, 2), (await Column(100), await Column(125), await Column(100)));
+        }
+        finally
+        {
+            window.Close();
+            app.ApplyTheme(ThemeChoice.Light, null);
+        }
+    });
+
     [Fact]
     public Task A_contrast_theme_of_Windows_comes_before_the_custom_colours() => Ui.Run(() =>
     {
