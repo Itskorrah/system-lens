@@ -225,7 +225,7 @@ public sealed class WindowsTelemetrySource : ITelemetrySource
                     gpuByProcess.GetValueOrDefault(id),
                     (int)*(uint*)(p + 4),
                     (int)*(uint*)(p + 96))
-                { NetworkBytesPerSecond = Network(id) });
+                { NetworkBytesPerSecond = Network(id), SessionId = (int)*(uint*)(p + 100), ProcessorTicks = cpu, IoBytes = io });
 
                 if (*(uint*)p == 0)
                 {

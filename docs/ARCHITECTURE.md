@@ -12,7 +12,7 @@ References only point downward. Core defines interfaces such as `IDirectoryReade
 
 ## How data flows
 
-**Monitoring.** `MonitorService` reads a `SystemSample` every second while the window is visible and every five seconds when it is minimised. Processes are read every second sample, and not at all when minimised. Samples stay in memory. One summary per minute goes to the history database.
+**Monitoring.** `MonitorService` reads a `SystemSample` every second while the window is visible and every five seconds when it is minimised. Processes are read every second sample. When minimised they are read once a minute if the user wants an app history, and otherwise not at all. Samples stay in memory. One summary per minute goes to the history database.
 
 **Slow facts.** `SystemState` loads hardware, stability events and startup entries once, in the background, and tells the pages when they change.
 
@@ -29,6 +29,10 @@ References only point downward. Core defines interfaces such as `IDirectoryReade
 **Live trace sessions.** `LiveTrace` starts a session of Windows' own event tracing, listens, and ends it. `FrameTrace` uses it for frames and `NetworkTrace` for the size of each packet by process. The second one runs only while the list of apps is on screen and SystemLens has administrator rights.
 
 **Services.** `WindowsServices` asks the service manager of Windows. `ServiceRules` decides what may be stopped, and `ServiceStep` is one start or stop. Stopping a service that others need becomes several steps, in the right order.
+
+**App history.** `AppUseCounter` compares the processor time and the bytes of each process with the reading before. Once a minute the sums for each program go to the table `app_use`, one row for each day and program. It runs only after the user turned it on.
+
+**Users.** `UserSessions` asks Windows who is signed in. Each process carries the number of its sign-in, so the view adds up the readings that are there already.
 
 **Running tasks.** `WindowsTasks` says what each process is and ends it. The Activity page runs its two kinds of steps through a second `ActionExecutor`, so that ending never waits. See [ADR 21](adr/0021-end-a-task-without-a-review.md).
 

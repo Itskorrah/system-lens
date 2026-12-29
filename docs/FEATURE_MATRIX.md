@@ -20,6 +20,9 @@ What each word means:
 | Details of a process | Verified | A test reads its own process. Programs of Windows and of other users tell less without administrator rights. |
 | End tasks, restart Windows Explorer | Verified in CI | Ending, asking to close, refusing what Windows needs and a window that stays open run with small test programs, Explorer on a temporary machine. No person has tried it yet. |
 | Administrator rights | Partly verified | The offer, waiting for the earlier copy and opening links without the rights are tested. Nobody has agreed to the question of Windows yet. |
+| Priority, efficiency mode and processors of an app | Partly verified | A test changes a small process that it started and puts it back, on one real PC. No person has tried it, and nothing was measured about what it brings. |
+| Who is signed in | Partly verified | Read on one real PC with one person. Several people at once are tested only with made-up ones. |
+| App history | Partly verified | Adding up, days and erasing are tested with made-up readings. It has not run for days on a real PC. |
 | Activity for the last 24 hours | Verified | Only covers time when SystemLens was open. |
 | Temperatures | Unsupported | Needs a kernel driver or administrator rights on most PCs. |
 | Hardware and Windows details | Partly verified | Battery, hard disk and Arm paths have not run on such hardware. |

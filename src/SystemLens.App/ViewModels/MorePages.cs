@@ -409,6 +409,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         Look = new LookViewModel(services.History, ShowLook);
         Theme = Enum.TryParse(services.History.GetSetting(ThemeSetting), out ThemeChoice theme) ? theme : ThemeChoice.System;
         IsRecording = services.Monitor.IsRecording;
+        KeepsApps = services.Monitor.KeepsApps;
         IsNoticing = services.Memory.IsOn;
     }
 
@@ -481,10 +482,16 @@ public sealed partial class SettingsViewModel : PageViewModel
             return;
         }
 
-        _services.History.ClearMeasurements();
+        _services.Monitor.EraseMeasurements();
         IsConfirmingClear = false;
         ClearNote = "Recorded measurements were erased. The list of changes made by SystemLens is kept, because it holds what is needed to undo them.";
     }
+
+    /// <summary>What each app uses, by day. It holds names of apps, so it is a choice of its own.</summary>
+    [ObservableProperty]
+    public partial bool KeepsApps { get; set; }
+
+    partial void OnKeepsAppsChanged(bool value) => _services.Monitor.KeepsApps = value;
 
     [ObservableProperty]
     public partial bool IsNoticing { get; set; }

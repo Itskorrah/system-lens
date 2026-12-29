@@ -88,7 +88,7 @@ public enum ProcessSort { Name, Cpu, Memory, Disk, Network, Gpu }
 
 public enum ProcessKind { All, Apps, Background, Windows }
 
-public enum ActivityTab { Processes, Performance, Services, Day }
+public enum ActivityTab { Processes, Performance, Apps, Users, Services, Day }
 
 public sealed partial class ActivityViewModel : PageViewModel
 {
@@ -107,6 +107,8 @@ public sealed partial class ActivityViewModel : PageViewModel
         _seesNetwork = services.IsDemo || services.Rights.Has;
         Performance = new PerformanceViewModel(services, state);
         Services = new ServicesViewModel(services, shell, Find);
+        Users = new UsersViewModel(services, shell, NameOf);
+        AppHistory = new AppHistoryViewModel(services, shell);
         services.Monitor.Sampled += (_, _) => Update();
     }
 
@@ -137,14 +139,18 @@ public sealed partial class ActivityViewModel : PageViewModel
 
     public PerformanceViewModel Performance { get; }
     public ServicesViewModel Services { get; }
+    public UsersViewModel Users { get; }
+    public AppHistoryViewModel AppHistory { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsPerformance), nameof(ShowsServices), nameof(ShowsProcesses), nameof(ShowsDay), nameof(ShowsNow))]
+    [NotifyPropertyChangedFor(nameof(ShowsPerformance), nameof(ShowsServices), nameof(ShowsUsers), nameof(ShowsApps), nameof(ShowsProcesses), nameof(ShowsDay), nameof(ShowsNow))]
     public partial ActivityTab Tab { get; set; }
 
     public bool ShowsPerformance => Tab == ActivityTab.Performance;
     public bool ShowsServices => Tab == ActivityTab.Services;
-    public bool ShowsProcesses => !ShowsPerformance && !ShowsServices;
+    public bool ShowsUsers => Tab == ActivityTab.Users;
+    public bool ShowsApps => Tab == ActivityTab.Apps;
+    public bool ShowsProcesses => ShowsNow || ShowsDay;
     public bool ShowsNow => Tab == ActivityTab.Processes;
     public bool ShowsDay => Tab == ActivityTab.Day;
 
@@ -213,11 +219,23 @@ public sealed partial class ActivityViewModel : PageViewModel
             return;
         }
 
-        _services.Monitor.WantsNetwork = ShowsProcesses;
+        _services.Monitor.WantsNetwork = ShowsProcesses || ShowsUsers;
         MonitorFailure = _services.Monitor.Failure;
         if (ShowsServices)
         {
             _ = Services.ReadAsync();
+            return;
+        }
+
+        if (ShowsApps)
+        {
+            return; // Loaded when it opens. It changes once a minute at most.
+        }
+
+        if (ShowsUsers)
+        {
+            _ = Users.ReadAsync();
+            _ = DescribeAsync();
             return;
         }
 
@@ -271,6 +289,11 @@ public sealed partial class ActivityViewModel : PageViewModel
 
     private void LoadDay()
     {
+        if (ShowsApps)
+        {
+            AppHistory.Load();
+        }
+
         if (!ShowsDay)
         {
             return;

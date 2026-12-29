@@ -22,7 +22,7 @@ Then everything that people open Task Manager for, on the Activity page. The own
 7. End tasks quickly, real names and icons, and administrator rights for those who want them. Done in alpha.7.
 8. Details of each process, and the full view of processor, memory, drives, network and graphics. Done in alpha.8.
 9. Services with an explanation, and network use for each app. Done in alpha.9.
-10. Who is signed in, app history, priority, processor choice and efficiency mode.
+10. Who is signed in, app history, priority, processor choice and efficiency mode. Done in alpha.10.
 
 Then 1.1.0 comes out, once the owner agrees.
 

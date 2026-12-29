@@ -161,6 +161,21 @@ internal static class Capture
             await Shoot(before + "service-review" + after, width, height, scale);
             shell.Dialog!.Cancel();
             page.Services.Selected = null;
+            page.Tab = ActivityTab.Apps;
+            await Shoot(before + "app-history" + after, width, height, scale);
+            page.Tab = ActivityTab.Users;
+            await page.Users.ReadAsync();
+            await Shoot(before + "users" + after, width, height, scale);
+            page.Tab = ActivityTab.Processes;
+            page.Selected = page.Rows.Single(r => r.Name == "Photo Studio");
+            page.Tune();
+            await shell.Tune!.Loading;
+            shell.Tune.IsEfficient = true;
+            await Shoot(before + "tune" + after, width, height, scale);
+            await shell.Tune.ReviewAsync();
+            await Shoot(before + "tune-review" + after, width, height, scale);
+            shell.Dialog!.Cancel();
+            page.Selected = null;
             page.Tab = ActivityTab.Processes;
         }
 

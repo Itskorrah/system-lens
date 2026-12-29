@@ -138,6 +138,21 @@ public sealed class HistoryStore : IActionJournal, IDisposable
             r => new MinuteRecord(DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(0)), Real(r, 1), r.GetDouble(2), Real(r, 3), Real(r, 4)),
             since.ToUnixTimeSeconds());
 
+    /// <summary>Adds to what the same programs used earlier that day.</summary>
+    public void AddAppUses(DateOnly day, IReadOnlyList<AppUse> uses) => Batch(() =>
+    {
+        foreach (AppUse use in uses)
+        {
+            Execute("INSERT INTO app_use(day, program, title, ticks, bytes) VALUES($a, $b, $c, $d, $e) ON CONFLICT DO UPDATE SET title = COALESCE(excluded.title, title), ticks = ticks + excluded.ticks, bytes = bytes + excluded.bytes",
+                Day(day), use.Program, use.Title, use.ProcessorTime.Ticks, use.DiskBytes);
+        }
+    });
+
+    /// <summary>One entry for each program, over all days since then.</summary>
+    public IReadOnlyList<AppUse> AppUses(DateOnly since) =>
+        Query("SELECT program, MAX(title), SUM(ticks), SUM(bytes), COUNT(*) FROM app_use WHERE day >= $a GROUP BY program",
+            r => new AppUse(r.GetString(0), r.IsDBNull(1) ? null : r.GetString(1), TimeSpan.FromTicks(r.GetInt64(2)), r.GetInt64(3), r.GetInt32(4)), Day(since));
+
     public void AddVolume(VolumeRecord record) =>
         Execute("INSERT OR REPLACE INTO volume(day, root, total, free) VALUES($a, $b, $c, $d)",
             Day(record.Day), record.Root, record.TotalBytes, record.FreeBytes);
@@ -182,6 +197,7 @@ public sealed class HistoryStore : IActionJournal, IDisposable
     public void Prune(DateTimeOffset now)
     {
         Execute("DELETE FROM minute WHERE at < $a", (now - MinuteRetention).ToUnixTimeSeconds());
+        Execute("DELETE FROM app_use WHERE day <= $a", Day(DateOnly.FromDateTime((now - MinuteRetention).LocalDateTime)));
         Execute("DELETE FROM volume WHERE day < $a", Day(DateOnly.FromDateTime((now - VolumeRetention).UtcDateTime)));
         Execute("DELETE FROM noticed WHERE at < $a", (now - NoticedRetention).ToUnixTimeSeconds());
         ReduceSessions(now);
@@ -304,7 +320,7 @@ public sealed class HistoryStore : IActionJournal, IDisposable
         Execute(sql, values);
     });
 
-    public void ClearMeasurements() => Execute("DELETE FROM minute; DELETE FROM volume; DELETE FROM folder;");
+    public void ClearMeasurements() => Execute("DELETE FROM minute; DELETE FROM volume; DELETE FROM folder; DELETE FROM app_use;");
 
     public void Begin(ActionRun run)
     {
@@ -461,6 +477,7 @@ public sealed class HistoryStore : IActionJournal, IDisposable
             CREATE TABLE IF NOT EXISTS seen(part TEXT PRIMARY KEY, at INTEGER NOT NULL, state TEXT NOT NULL) WITHOUT ROWID;
             CREATE TABLE IF NOT EXISTS noticed(id INTEGER PRIMARY KEY, at INTEGER NOT NULL, change TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS session(id INTEGER PRIMARY KEY, at INTEGER NOT NULL, app TEXT NOT NULL, name TEXT NOT NULL, data BLOB NOT NULL);
+            CREATE TABLE IF NOT EXISTS app_use(day TEXT NOT NULL, program TEXT NOT NULL COLLATE NOCASE, title TEXT, ticks INTEGER NOT NULL, bytes INTEGER NOT NULL, PRIMARY KEY(day, program)) WITHOUT ROWID;
             CREATE TABLE IF NOT EXISTS game(place TEXT PRIMARY KEY, name TEXT NOT NULL, mode TEXT) WITHOUT ROWID;
             """);
 

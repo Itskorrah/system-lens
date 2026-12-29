@@ -1,0 +1,46 @@
+<UserControl x:Class="SystemLens.App.Views.UsersView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Grid Margin="0,14,0,0">
+    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+    <TextBlock Text="{Binding Failure}" Foreground="{DynamicResource Attention}" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="{Binding Failure, Converter={StaticResource NotEmpty}}" />
+    <DataGrid x:Name="Table" Grid.Row="1" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" CanUserSortColumns="False" RowHeight="46" MaxHeight="230" AutomationProperties.Name="Who is signed in">
+      <DataGrid.Columns>
+        <DataGridTemplateColumn Header="Name" Width="*" MinWidth="150">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <StackPanel Margin="0,5" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding State}" Style="{StaticResource Small}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding State}" />
+              </StackPanel>
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+        <DataGridTextColumn Header="Processor" SortMemberPath="Cpu" Binding="{Binding Cpu}" Width="96" MinWidth="80" ElementStyle="{StaticResource CellNumber}" HeaderStyle="{StaticResource NumberHeader}" />
+        <DataGridTextColumn Header="Memory" SortMemberPath="Memory" Binding="{Binding Memory}" Width="96" MinWidth="80" ElementStyle="{StaticResource CellNumber}" HeaderStyle="{StaticResource NumberHeader}" />
+        <DataGridTextColumn Header="Disk" SortMemberPath="Disk" Binding="{Binding Disk}" Width="96" MinWidth="80" ElementStyle="{StaticResource CellNumber}" HeaderStyle="{StaticResource NumberHeader}" />
+        <DataGridTextColumn Header="Graphics" SortMemberPath="Gpu" Binding="{Binding Gpu}" Width="96" MinWidth="80" ElementStyle="{StaticResource CellNumber}" HeaderStyle="{StaticResource NumberHeader}" />
+        <DataGridTextColumn Header="Network" SortMemberPath="Network" Binding="{Binding Network}" Width="96" MinWidth="80" ElementStyle="{StaticResource CellNumber}" HeaderStyle="{StaticResource NumberHeader}" />
+      </DataGrid.Columns>
+    </DataGrid>
+    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,16,0,0" Visibility="{Binding HasSelection, Converter={StaticResource Visible}}">
+      <StackPanel MaxWidth="560" HorizontalAlignment="Left" Margin="8,0,18,12">
+        <TextBlock Text="{Binding AppsTitle}" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+        <ItemsControl ItemsSource="{Binding Apps}" Focusable="False" MinWidth="380">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <DockPanel Margin="0,4">
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Memory}" Margin="16,0,0,0" />
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+    <Border Grid.Row="3" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,10" MinHeight="58">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Content="Accounts in Windows Settings" Command="{Binding OpenAccountsCommand}" VerticalAlignment="Center" Margin="12,0,0,0" />
+        <TextBlock Text="To sign somebody out, let them do it, or use Windows. What they have not saved would be lost." Style="{StaticResource Small}" VerticalAlignment="Center" />
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

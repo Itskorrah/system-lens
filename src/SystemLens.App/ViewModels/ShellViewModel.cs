@@ -156,7 +156,12 @@ public sealed partial class ShellViewModel : ObservableObject
     }
 
     /// <summary>True while the page behind must wait for an answer.</summary>
-    public bool HasLayer => Dialog is not null || Prompt is not null || Confirm is not null || Details is not null;
+    public bool HasLayer => Dialog is not null || Prompt is not null || Confirm is not null || Details is not null || Tune is not null;
+
+    /// <summary>How Windows runs one app.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLayer))]
+    public partial TuneViewModel? Tune { get; set; }
 
     /// <summary>What one process is and was started with.</summary>
     [ObservableProperty]

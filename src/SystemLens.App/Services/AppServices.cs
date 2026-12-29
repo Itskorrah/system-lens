@@ -115,6 +115,9 @@ public sealed class AppServices : IDisposable
     /// <summary>Opened when somebody looks at the performance of one part.</summary>
     public required Lazy<IPerformanceSource> Performance { get; init; }
     public required IServiceControl ServiceControl { get; init; }
+    public required ITaskControl Tasks { get; init; }
+    public required IProcessTuner Tuner { get; init; }
+    public required IUserSessions Users { get; init; }
     public required IAdminRights Rights { get; init; }
     public required PlanFactory Plans { get; init; }
     public required MonitorService Monitor { get; init; }
@@ -162,6 +165,9 @@ public sealed class AppServices : IDisposable
         Processes = Processes,
         Performance = Performance,
         ServiceControl = ServiceControl,
+        Tasks = Tasks,
+        Tuner = Tuner,
+        Users = Users,
         Rights = Rights,
         Plans = Plans,
         Monitor = Monitor,
@@ -184,8 +190,9 @@ public sealed class AppServices : IDisposable
         var libraries = new GameLibraries(Core.Gaming.Automatic.GameCatalog.Load());
         var rights = new AdminRights();
         var windowsServices = new WindowsServices();
-        IStepHandler[] handlers = [new RecycleStepHandler(RecycleStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new MoveStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new DeleteStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders, RecycleStepHandler.AsksForBin), new StartupStepHandler(approvals, isAdministrator: rights.Has), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()), new SettingStepHandler(settings, SettingsCatalog.Load()), new AutoStartStepHandler(ownStartup), new ServiceStepHandler(windowsServices)];
         var tasks = new WindowsTasks();
+        var tuner = new WindowsTuner();
+        IStepHandler[] handlers = [new RecycleStepHandler(RecycleStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new MoveStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new DeleteStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders, RecycleStepHandler.AsksForBin), new StartupStepHandler(approvals, isAdministrator: rights.Has), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()), new SettingStepHandler(settings, SettingsCatalog.Load()), new AutoStartStepHandler(ownStartup), new ServiceStepHandler(windowsServices), new TuneStepHandler(tasks, tuner)];
         IStepHandler[] ending = [new EndTaskStepHandler(tasks), new RestartExplorerStepHandler(tasks)];
         return new AppServices
         {
@@ -208,9 +215,12 @@ public sealed class AppServices : IDisposable
             Processes = tasks,
             Performance = new Lazy<IPerformanceSource>(() => new WindowsPerformanceSource()),
             ServiceControl = windowsServices,
+            Tasks = tasks,
+            Tuner = tuner,
+            Users = new UserSessions(),
             Rights = rights,
             Plans = new PlanFactory([.. handlers, .. ending]),
-            Monitor = new MonitorService(new WindowsTelemetrySource(), history, dispatcher),
+            Monitor = new MonitorService(new WindowsTelemetrySource(), history, dispatcher, tasks.Describe),
             Auto = new AutoRecording(ownStartup, new BackgroundPart(), history, libraries.Read, libraries.AntiCheatIn, GameWatch.PathOf),
             OtherAccount = AccountReader.Read(),
         };
@@ -231,9 +241,14 @@ public sealed class AppServices : IDisposable
 }
 
 /// <summary>Samples in the background and hands results to the interface. Slows down when the window is not in view.</summary>
-public sealed class MonitorService(ITelemetrySource source, HistoryStore history, Dispatcher dispatcher) : IDisposable
+/// <param name="describe">Finds out what the makers call their programs.</param>
+public sealed class MonitorService(ITelemetrySource source, HistoryStore history, Dispatcher dispatcher, Func<IReadOnlyList<ProcessReading>, IReadOnlyDictionary<int, ProcessFacts>> describe) : IDisposable
 {
     public const string RecordSetting = "history.record";
+
+    /// <summary>"on" when what each app uses may be kept. Off as delivered, because it holds the names of apps.</summary>
+    public const string AppsSetting = "history.apps";
+    private const int BackgroundTicksPerMinute = 12;
     public static readonly TimeSpan ActiveInterval = TimeSpan.FromSeconds(1);
     public static readonly TimeSpan BackgroundInterval = TimeSpan.FromSeconds(5);
     private readonly CancellationTokenSource _stop = new();
@@ -242,6 +257,10 @@ public sealed class MonitorService(ITelemetrySource source, HistoryStore history
     private Task? _loop;
     private volatile bool _inView = true;
     private volatile bool _wantsNetwork;
+    private volatile bool _keepsApps = history.GetSetting(AppsSetting) == "on";
+    private readonly Lock _appsGate = new();
+    private AppUseCounter _apps = new();
+    private IReadOnlyList<ProcessReading> _counted = [];
     private volatile string? _readFailure;
     private volatile string? _saveFailure;
 
@@ -257,6 +276,16 @@ public sealed class MonitorService(ITelemetrySource source, HistoryStore history
     public string? Failure => _readFailure is { } read ? "Live readings stopped. " + read : _saveFailure is { } save ? "Activity is not being saved to History. " + save : null;
 
     public bool IsRecording { get; set; } = history.GetSetting(RecordSetting) != "off";
+
+    public bool KeepsApps
+    {
+        get => _keepsApps;
+        set
+        {
+            _keepsApps = value;
+            history.SetSetting(AppsSetting, value ? "on" : "off");
+        }
+    }
 
     public bool InView
     {
@@ -312,10 +341,11 @@ public sealed class MonitorService(ITelemetrySource source, HistoryStore history
             try
             {
                 source.MeasureNetwork(_inView && _wantsNetwork);
-                SystemSample sample = source.Read(includeProcesses: _inView && tick % 2 == 0);
+                SystemSample sample = source.Read(includeProcesses: _inView ? tick % 2 == 0 : _keepsApps && tick % BackgroundTicksPerMinute == 0);
                 Samples.Add(sample);
                 _readFailure = null;
-                if (_minutes.Add(sample) is { } minute && IsRecording)
+                CountApps(sample);
+                if (_minutes.Add(sample) is { } minute)
                 {
                     Save(minute);
                 }
@@ -349,11 +379,54 @@ public sealed class MonitorService(ITelemetrySource source, HistoryStore history
         }
     }
 
+    /// <summary>Erases what was measured, also what was counted since the last minute was written.</summary>
+    public void EraseMeasurements()
+    {
+        lock (_appsGate)
+        {
+            (_apps, _counted) = (new AppUseCounter(), []);
+            history.ClearMeasurements();
+        }
+    }
+
+    internal void CountApps(SystemSample sample)
+    {
+        lock (_appsGate)
+        {
+            if (!_keepsApps)
+            {
+                (_apps, _counted) = (new AppUseCounter(), []); // What was used meanwhile does not count later either.
+            }
+            else if (sample.Processes.Count > 0)
+            {
+                _apps.Add(sample.Processes, sample.At);
+                _counted = sample.Processes;
+            }
+        }
+    }
+
+    internal void SaveApps()
+    {
+        using Lock.Scope _ = _appsGate.EnterScope();
+        IReadOnlyDictionary<int, ProcessFacts> facts = describe(_counted);
+        ILookup<string, string?> titles = _counted.ToLookup(p => p.Name, p => facts.GetValueOrDefault(p.Id)?.Title, StringComparer.OrdinalIgnoreCase);
+        history.AddAppUses(DateOnly.FromDateTime(DateTime.Now), _apps.Take(program => titles[program].FirstOrDefault(t => t is not null)));
+    }
+
     private void Save(MinuteRecord minute)
     {
         try
         {
-            history.AddMinute(minute);
+            if (IsRecording)
+            {
+                history.AddMinute(minute);
+            }
+
+            if (_keepsApps)
+            {
+                SaveApps();
+            }
+
             _saveFailure = null;
         }
         catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or IOException or InvalidOperationException)

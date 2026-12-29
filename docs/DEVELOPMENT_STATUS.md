@@ -14,7 +14,7 @@ The app, action pipeline, storage tools, findings, explanations, history, demo, 
 
 Do these one at a time and in this order. A feature is finished when it is merged with green checks, this file is up to date, and a small alpha release is out. The [roadmap](ROADMAP.md) says more about each.
 
-1. Version 1.1, in the order of the [roadmap](ROADMAP.md). Part 1, more to measure, part 2, automatic recording, part 3, comparing, part 4, what else happened at a stutter, part 5, search, part 6, a look of your own, part 7, ending tasks and administrator rights, part 8, performance and process details, and part 9, services and network use of each app, are done and out as alpha.9. No person has tried any of them yet. Next comes part 10, which brings the rest of Task Manager to the Activity page, and then 1.1.0 itself, only when the owner says so.
+1. Version 1.1, in the order of the [roadmap](ROADMAP.md). Part 1, more to measure, part 2, automatic recording, part 3, comparing, part 4, what else happened at a stutter, part 5, search, part 6, a look of your own, part 7, ending tasks and administrator rights, part 8, performance and process details, part 9, services and network use of each app, and part 10, priority, users and app history, are done and out as alpha.10. No person has tried any of them yet. Next comes 1.1.0 itself, only when the owner says so.
 2. Fix what testers find.
 3. Signing, once the project is better known and SignPath Foundation accepts it, and then the WinGet catalogue. The [code signing policy](CODE_SIGNING_POLICY.md) says how. They declined on 29 December 2026.
 
@@ -22,6 +22,8 @@ Scheduled tasks have no place in this order yet.
 
 ## Good to know
 
+- Task Manager can also do a few things that SystemLens leaves out on purpose. [Known limits](KNOWN_LIMITS.md#compared-with-task-manager) lists them with the reasons.
+- `DemoMachine` fills its history inside one `HistoryStore.Batch`. A second batch inside it fails, and the program then stops with a message before its window opens.
 - `services.json` holds what each service does in plain words. Which services are never stopped is in `ServiceRules`. Windows gives the network events of `NetworkTrace` to administrators only, so its test is skipped without those rights and runs on GitHub's machines.
 - `SystemLens.exe --background --demo` shows the icon beside the clock with a made-up game, and `SystemLens.Bench -- --watch` measures what looking for games costs. Neither changes anything. Windows remembers every program that ever showed an icon there.
 - A new page, tab or part of the settings needs an entry in `SearchViewModel`, with the words people use for it. `SearchTests` fails when a tab is not reached. `SystemLens.Bench -- --search` measures the search with the apps of a real PC and prints counts only.

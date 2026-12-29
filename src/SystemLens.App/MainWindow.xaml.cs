@@ -111,6 +111,10 @@ public partial class MainWindow : Window
             {
                 details.Close();
             }
+            else if (shell.Tune is { } tune)
+            {
+                tune.Close();
+            }
             else if (!shell.HasLayer && shell.Explain.IsOpen)
             {
                 shell.Explain.Close();

@@ -28,16 +28,17 @@ Everything SystemLens saves is in `%LOCALAPPDATA%\SystemLens`:
 - each change it made, with the names and places of the items and what undo needs. That includes the tasks you ended
 - readings of how busy the PC was, and free space over time
 - the names and versions of your apps, your startup entries and a list of Windows settings, to show what changed. Changes are kept for 30 days.
+- if you switch on app history: the names of the apps that ran each day, with their processor time and how much they read and wrote, for 30 days. It is off until you want it
 - game recordings that you started. After 30 days only their results stay, unless you keep one in full
 - with a recording, the names of other apps that were busy during a stutter, for 30 days or as long as you keep the session in full. The page lists them
 - if you switch on automatic recording: which games you play, when and for how long, and what you answered about a program
 - your choices in SystemLens
 
-You can turn off and erase the record of changes on the PC, and erase recordings, in Settings. Deleting the folder removes everything, including what undo needs.
+You can turn off and erase the record of changes on the PC and the app history, and erase recordings, in Settings. Deleting the folder removes everything, including what undo needs.
 
 An app list is saved only where you choose. It holds package names and the date, so it shows which apps you use.
 
-The details of a running process include its command line and account. SystemLens reads them when you open the details, shows them and does not save them.
+The details of a running process include its command line and account. SystemLens reads them when you open the details, shows them and does not save them. The names of the people who are signed in are shown on the view Users and not saved either.
 
 With administrator rights, SystemLens adds up how much each app sends and receives while you look at the list of apps. It looks at sizes, not at contents, keeps no addresses and saves nothing of it.
 
