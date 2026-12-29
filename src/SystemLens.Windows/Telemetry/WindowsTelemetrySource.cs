@@ -136,9 +136,6 @@ public sealed class WindowsTelemetrySource : ITelemetrySource
 
     internal double? PagesReadPerSecond() => _counters.PagesRead();
 
-    /// <summary>The memory in use on the graphics card that uses most of its own.</summary>
-    internal long? VideoMemoryUsed() => _counters.VideoMemory();
-
     /// <summary>The graphics card that these processes used most at the last Read, by the name it has in the counters.</summary>
     internal string? CardOf(IReadOnlySet<int> processes) => _counters.CardOf(processes);
 
@@ -436,26 +433,6 @@ internal sealed class CounterQuery : IDisposable
         }
 
         return sum;
-    }
-
-    public unsafe long? VideoMemory()
-    {
-        if (!Fill(_videoMemory, out uint count))
-        {
-            return null;
-        }
-
-        double most = 0;
-        fixed (byte* start = _buffer)
-        {
-            var items = (Pdh.CounterItem*)start;
-            for (uint i = 0; i < count; i++)
-            {
-                most = Math.Max(most, items[i].Value.Status <= 1 ? items[i].Value.Value : 0);
-            }
-        }
-
-        return most > 0 ? (long)most : null;
     }
 
     /// <summary>Overall use is the busiest single engine, because engines work side by side.</summary>

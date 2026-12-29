@@ -106,7 +106,7 @@ internal sealed class Recording : IRecording
             LostRecords = traced?.Lost ?? 0,
             InFront = [.. _inFront],
             Load = [.. _load],
-            VideoMemoryTotalBytes = Card()?.DedicatedMemoryBytes ?? _machine?.Graphics.Max(g => g.DedicatedMemoryBytes),
+            VideoMemoryTotalBytes = Card()?.DedicatedMemoryBytes,
             Context = Context(),
         };
     }
@@ -259,7 +259,7 @@ internal sealed class Recording : IRecording
             MemoryAvailableBytes = sample.Memory.AvailableBytes,
             MemoryTotalBytes = sample.Memory.TotalBytes,
             PagesReadPerSecond = _telemetry.PagesReadPerSecond(),
-            VideoMemoryUsedBytes = _telemetry.VideoMemoryUsed(),
+            VideoMemoryUsedBytes = (long?)(detail.VideoMemoryMegabytes * (1 << 20)), // Of the same card as the total.
             RefreshHertz = WindowNative.RefreshRate(window),
             Detail = detail with { SecondThreadPercent = secondThread },
         };
