@@ -36,7 +36,8 @@ public sealed partial class SessionRow(GameSession session, LimitReport limit) :
     public string App => ShortName(Session.App);
 
     /// <summary>The name of the game where it is known, and otherwise that of its program.</summary>
-    public string Game => Session.Game ?? App;
+    public string Game => GameOf(Session);
+    internal static string GameOf(GameSession session) => session.Game ?? ShortName(session.App);
     public string Name => Session.Name;
     public string StartedAt { get; } = When.Short(session.StartedAt);
     public DateTimeOffset SortedAt => Session.StartedAt;
@@ -851,6 +852,44 @@ public sealed partial class GamingViewModel : PageViewModel
             : (_services.History.AddSession(session).Id, null);
     }
 
+    /// <summary>Sessions from before 1.1 know only the program. A later session of the same program gives them its name.</summary>
+    internal static IReadOnlyList<GameSession> WithNames(IReadOnlyList<GameSession> sessions)
+    {
+        Dictionary<string, string> names = new(StringComparer.OrdinalIgnoreCase);
+        foreach (GameSession session in sessions.Where(s => s.Game is not null))
+        {
+            names.TryAdd(session.App, session.Game!);
+        }
+
+        return [.. sessions.Select(s => s.Game is null && names.TryGetValue(s.App, out string? game) ? s with { Game = game } : s)];
+    }
+
+    /// <summary>Shows one session, for example from search.</summary>
+    public async Task OpenSessionAsync(long id)
+    {
+        await OpenSessionsAsync(id);
+        if (Current?.Id != id)
+        {
+            _shell.Notice = "This session is no longer there.";
+        }
+    }
+
+    /// <summary>Shows the sessions of one game, for example from search.</summary>
+    public async Task OpenGameAsync(string game)
+    {
+        await OpenSessionsAsync(null);
+        TimeFilter = AllTime;
+        GameFilter = GameFilters.FirstOrDefault(f => string.Equals(f.Game, game, StringComparison.OrdinalIgnoreCase)) ?? AllGames;
+    }
+
+    private async Task OpenSessionsAsync(long? select)
+    {
+        _loaded = true; // This reads the sessions itself, so the page need not when it is shown.
+        _shell.SelectedPage = this;
+        Tab = GamingTab.Sessions;
+        await LoadAsync(select);
+    }
+
     private async Task LoadAsync(long? select)
     {
         _loaded = true;
@@ -858,17 +897,7 @@ public sealed partial class GamingViewModel : PageViewModel
         SessionRow[] rows;
         try
         {
-            rows = await Task.Run(() =>
-            {
-                IReadOnlyList<GameSession> sessions = _services.History.Sessions();
-                Dictionary<string, string> names = new(StringComparer.OrdinalIgnoreCase); // Sessions from before 1.1 know only the program.
-                foreach (GameSession session in sessions.Where(s => s.Game is not null))
-                {
-                    names.TryAdd(session.App, session.Game!);
-                }
-
-                return sessions.Select(s => new SessionRow(s.Game is null && names.TryGetValue(s.App, out string? game) ? s with { Game = game } : s, LimitReport.Of(s))).ToArray();
-            });
+            rows = await Task.Run(() => WithNames(_services.History.Sessions()).Select(s => new SessionRow(s, LimitReport.Of(s))).ToArray());
         }
         catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or InvalidOperationException)
         {

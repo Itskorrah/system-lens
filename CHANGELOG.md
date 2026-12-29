@@ -4,6 +4,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.1.0-alpha.5] - 2026-12-29
+
+### Added
+
+- Search finds every page, tab and setting of SystemLens, also by everyday words and with small typing mistakes. It also finds your games, recorded sessions and installed apps.
+
+### Changed
+
+- A setting of SystemLens that you open from the search is scrolled into view.
+
+### Fixed
+
+- After a pause, such as when the PC slept while a game was recorded, SystemLens took all missed readings at once, and their values said nothing. What was missed is now left out and shown as unknown.
+
 ## [1.1.0-alpha.4] - 2026-12-29
 
 ### Added
