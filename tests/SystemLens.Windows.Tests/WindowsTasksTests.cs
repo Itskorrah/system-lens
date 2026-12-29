@@ -112,7 +112,7 @@ public class WindowsTasksTests
     [DisposableMachineFact]
     public void A_window_that_hangs_does_not_cost_the_work_in_another()
     {
-        using Process hanging = WithWindow(Form + "$f.Add_Shown({ Start-Sleep 300 }); $f.ShowDialog()");
+        using Process hanging = WithWindow(Form + "$f.Add_Shown({ [Threading.Thread]::Sleep(300000) }); $f.ShowDialog()");
         using Process asking = WithWindow(Form + "$f.Add_FormClosing({ $_.Cancel = $true }); $f.ShowDialog()");
         RunningProcess[] both = [Of(hanging), Of(asking)];
         for (int i = 0; i < 600 && _tasks.HasOpenWindow([both[0]]); i++)

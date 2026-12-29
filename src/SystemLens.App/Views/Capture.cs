@@ -122,7 +122,7 @@ internal static class Capture
             page.Rights.Offer();
             await Shoot(before + "rights-offer" + after, width, height, scale);
             shell.Confirm!.Cancel();
-            if (scale == 1)
+            if (scale == 1 && (only is null || only == part)) // Every part walks through here, and only one may write the file.
             {
                 ActivityPage view = Under<ActivityPage>(window).First();
                 ContextMenu menu = view.Menu;

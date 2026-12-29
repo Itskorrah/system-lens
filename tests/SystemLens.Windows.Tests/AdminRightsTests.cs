@@ -38,7 +38,15 @@ public class AdminRightsTests
         string file = Path.Combine(Path.GetTempPath(), "systemlens-" + Guid.NewGuid().ToString("N"));
         try
         {
-            Assert.True(DesktopShell.Open(Path.Combine(Environment.SystemDirectory, "cmd.exe"), $"/c type nul > \"{file}\"", isHidden: true));
+            string? Ask() => DesktopShell.WhyNot(Path.Combine(Environment.SystemDirectory, "cmd.exe"), $"/c type nul > \"{file}\"", isHidden: true);
+            string? problem = Ask();
+            for (int i = 0; i < 40 && problem is not null; i++)
+            {
+                Thread.Sleep(500); // Another test may have restarted the desktop just before.
+                problem = Ask();
+            }
+
+            Assert.Null(problem);
             for (int i = 0; i < 100 && !File.Exists(file); i++)
             {
                 Thread.Sleep(50);
