@@ -127,6 +127,27 @@ public partial class FrameTraceTests
     }
 
     [Fact]
+    public async Task Readings_that_were_missed_are_not_made_up_for()
+    {
+        int looks = 0;
+        var app = new RunningApp("test.exe", [Environment.ProcessId], 0);
+        using IRecording recording = GameRecorder.Start(app, () =>
+        {
+            if (++looks == 6)
+            {
+                Thread.Sleep(3200); // As when the PC is overloaded, or sleeps.
+            }
+
+            return 0;
+        });
+        await Task.Delay(7000, TestContext.Current.CancellationToken);
+        LoadReading[] load = [.. recording.Stop().Load];
+        Assert.InRange(load.Length, 3, 6);
+        Assert.All(load.Zip(load.Skip(1)), pair => Assert.True(pair.Second.At - pair.First.At >= 0.5, $"Only {pair.Second.At - pair.First.At:0.000} s apart."));
+        Assert.All(load.Skip(1), l => Assert.NotNull(l.ProcessorPercent));
+    }
+
+    [Fact]
     public async Task A_recording_counts_only_time_in_front_and_reads_the_load()
     {
         using var presenter = new Presenter();
