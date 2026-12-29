@@ -85,35 +85,37 @@ public sealed class WinGetSource(TimeProvider? time = null) : IAppSource
             License = NullIfEmpty(details?.License),
             HomePage = NullIfEmpty(details?.PackageUrl) ?? NullIfEmpty(details?.PublisherUrl),
             AsksForAdmin = AsksForAdmin(version),
-            NeedsAgreement = details?.Agreements.Count > 0,
+            Agreements = Agreements(details),
             FitsThisPc = version.HasApplicableInstaller(new InstallOptions()),
         };
     });
 
     public string? InstalledVersion(string packageId) => Guard(() => Installed(new PackageManager(), packageId)?.InstalledVersion?.Version);
 
-    public string? Update(string packageId, string version, IProgress<string> activity, CancellationToken cancellation) => Guard(() =>
+    public string? Update(string packageId, string version, IReadOnlyList<PublisherAgreement> agreed, IProgress<string> activity, CancellationToken cancellation) => Guard(() =>
     {
         var manager = new PackageManager();
         activity.Report("Preparing");
         CatalogPackage package = Installed(manager, packageId) ?? throw new AppSourceException("It is no longer installed.");
-        return Run(manager.UpgradePackageAsync, package, version, activity, cancellation);
+        return Run(manager.UpgradePackageAsync, package, version, agreed, activity, cancellation);
     });
 
-    public string? Install(string packageId, string version, IProgress<string> activity, CancellationToken cancellation) => Guard(() =>
+    public string? Install(string packageId, string version, IReadOnlyList<PublisherAgreement> agreed, IProgress<string> activity, CancellationToken cancellation) => Guard(() =>
     {
         var manager = new PackageManager();
         activity.Report("Preparing");
-        return Run(manager.InstallPackageAsync, InCatalogue(manager, packageId), version, activity, cancellation);
+        return Run(manager.InstallPackageAsync, InCatalogue(manager, packageId), version, agreed, activity, cancellation);
     });
 
-    private static string? Run(Func<CatalogPackage, InstallOptions, IAsyncOperationWithProgress<InstallResult, InstallProgress>> start, CatalogPackage package, string version, IProgress<string> activity, CancellationToken cancellation)
+    private static string? Run(Func<CatalogPackage, InstallOptions, IAsyncOperationWithProgress<InstallResult, InstallProgress>> start, CatalogPackage package, string version, IReadOnlyList<PublisherAgreement> agreed, IProgress<string> activity, CancellationToken cancellation)
     {
-        var options = new InstallOptions
+        PackageVersionId wanted = VersionOf(package, version) ?? throw new AppSourceException($"WinGet no longer offers version {version}. Look again to see the current one.");
+        if (agreed.Count > 0 && !Agreements(Optional(package.GetPackageVersionInfo(wanted).GetCatalogPackageMetadata)).SequenceEqual(agreed))
         {
-            PackageVersionId = VersionOf(package, version) ?? throw new AppSourceException($"WinGet no longer offers version {version}. Look again to see the current one."),
-            AcceptPackageAgreements = false,
-        };
+            throw new AppSourceException("Its publisher changed the agreement since you started. Nothing was installed. Look again to see the new one.");
+        }
+
+        var options = new InstallOptions { PackageVersionId = wanted, AcceptPackageAgreements = agreed.Count > 0 };
 
         cancellation.ThrowIfCancellationRequested();
         bool installing = false;
@@ -215,11 +217,35 @@ public sealed class WinGetSource(TimeProvider? time = null) : IAppSource
         return new AppUpdate(package.Id, package.Name, version.Publisher, package.InstalledVersion.Version, version.Version)
         {
             AsksForAdmin = AsksForAdmin(version),
-            NeedsAgreement = details?.Agreements.Count > 0,
+            Agreements = Agreements(details),
             License = NullIfEmpty(details?.License),
             ReleaseNotesUrl = NullIfEmpty(details?.ReleaseNotesUrl),
         };
     }
+
+    private static PublisherAgreement[] Agreements(CatalogPackageMetadata? details)
+    {
+        IReadOnlyList<PackageAgreement>? theirs = details?.Agreements;
+        var agreements = new PublisherAgreement[theirs?.Count ?? 0];
+        for (int i = 0; i < agreements.Length; i++)
+        {
+            agreements[i] = PublisherAgreement.From(theirs![i].Label, theirs[i].Text, theirs[i].Url);
+        }
+
+        return agreements;
+    }
+
+    /// <summary>Which of these IDs the catalogue no longer has. Uses the internet and changes nothing.</summary>
+    public static IReadOnlyList<string> Missing(IEnumerable<string> packageIds) => Guard(() =>
+    {
+        PackageCatalog catalogue = Connect(new PackageManager(), CompositeSearchBehavior.RemotePackagesFromRemoteCatalogs);
+        return (IReadOnlyList<string>)[.. packageIds.Where(id =>
+        {
+            var options = new FindPackagesOptions();
+            options.Filters.Add(new PackageMatchFilter { Field = PackageMatchField.Id, Option = PackageFieldMatchOption.Equals, Value = id });
+            return Packages(Query(catalogue, options)).Length == 0;
+        })];
+    });
 
     private static bool AsksForAdmin(PackageVersionInfo version) =>
         Optional(() => version.GetApplicableInstaller(new InstallOptions())) is not { } installer
@@ -303,7 +329,7 @@ public sealed class WinGetSource(TimeProvider? time = null) : IAppSource
         InstallResultStatus.DownloadError => "The download failed. Check the internet connection and try again.",
         InstallResultStatus.InstallError => $"The installer stopped with code {result.InstallerErrorCode}. The app may be open, or the request for administrator approval may have been declined.",
         InstallResultStatus.BlockedByPolicy => "A policy on this PC does not allow it.",
-        InstallResultStatus.PackageAgreementsNotAccepted => "Its publisher wants you to accept an agreement first, which SystemLens never does for you.",
+        InstallResultStatus.PackageAgreementsNotAccepted => "Its publisher wants you to accept an agreement first, and you have not let SystemLens do that for you.",
         InstallResultStatus.NoApplicableInstallers or InstallResultStatus.NoApplicableUpgrade => "WinGet has no installer of this version for this PC.",
         _ => $"WinGet stopped ({result.Status}).",
     };

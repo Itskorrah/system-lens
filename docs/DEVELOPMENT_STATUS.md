@@ -12,6 +12,20 @@ The owner tried the main changes and their undo by hand with alpha.15, and all w
 
 The app, action pipeline, storage tools, findings, explanations, history, demo, tests, CI and release workflow. The [feature matrix](FEATURE_MATRIX.md) says what is verified.
 
+## In progress
+
+Taking over the useful parts of WinUtil, in one run, each part merged by itself. No release until the owner has looked at it.
+
+- [x] A1. Browse apps, starter sets, install, update and uninstall several
+- [x] A2. One click, and accepting agreements
+- [ ] B3. Preferences
+- [ ] B4. Tweaks, recommended and advanced
+- [ ] C5. Windows features
+- [ ] C6. Fixes on the page Maintenance
+- [ ] C7. DNS on the page Connection
+
+All 34 Windows apps that WinUtil can remove were already on the list of preinstalled apps, so nothing was added there.
+
 ## Next
 
 Do these one at a time and in this order. A feature is finished when it is merged with green checks, this file is up to date, and a small alpha release is out. The [roadmap](ROADMAP.md) says more about each.
@@ -24,6 +38,7 @@ Scheduled tasks have no place in this order yet.
 
 ## Good to know
 
+- `app-catalogue.json` holds the apps to browse. `SystemLens.Bench -- --catalogue` asks WinGet whether each ID still exists and fails when one is gone. GitHub does it every week and when the file changes.
 - `SystemLens.Bench -- --uninstall` compares the desktop apps of a real PC with what WinGet could uninstall and prints counts only. Run it after touching `InstalledAppsReader` or `WinGetSource`. [ADR 23](adr/0023-uninstall-through-winget.md) says how uninstalling works.
 - Task Manager can also do a few things that SystemLens leaves out on purpose. [Known limits](KNOWN_LIMITS.md#compared-with-task-manager) lists them with the reasons.
 - `DemoMachine` fills its history inside one `HistoryStore.Batch`. A second batch inside it fails, and the program then stops with a message before its window opens.
@@ -57,7 +72,7 @@ Scheduled tasks have no place in this order yet.
 - Never write "caused by" on that page. `HappenedBefore` decides how well a change fits, and `Standout` when the headline may name one.
 - Kernel-General event 1 with reason 2 is the hardware clock after sleep, not a change by a person or program. There are dozens a month.
 - The tables `seen`, `noticed` and `session` came without a new database version, so that older versions can still open the file. Try the previous release against the new file whenever a table is added.
-- `--capture <folder>` takes `light`, `dark`, `small`, `large`, `highdpi` or `contrast` and then draws only that part, so several processes can draw at the same time. If it fails, `failed.txt` in the folder says why.
+- `--capture <folder>` takes `light`, `dark`, `small`, `large`, `highdpi` or `contrast` and then draws only that part, so several processes can draw at the same time. `small:find` draws only the small pictures with "find" in their name. If it fails, `failed.txt` in the folder says why.
 - `RealStartTests` starts the real program on GitHub's machines and uses it through UI Automation. To act out signing out, it lets Restart Manager ask the program to close, which sends the same messages.
 - Frames come from the providers named in [ADR 10](adr/0010-frame-rates-from-windows-event-tracing.md). `SystemLens.Bench -- --frames` listens on a real PC and prints counts and costs, without names. Run it after touching `FrameTrace`, because the demo hides faults there.
 - [ADR 15](adr/0015-follow-frames-to-the-screen-and-read-sensors.md) says in which order Windows writes the events that `ScreenWatch` follows. A new metric goes into `SessionMetrics`, and nothing else needs to change for the page to show it.

@@ -47,14 +47,15 @@ public sealed record AppOffer(string PackageId, string Name, string Publisher, s
     /// <summary>The installer changes files shared by all users, so Windows asks for administrator approval.</summary>
     public bool AsksForAdmin { get; init; }
 
-    /// <summary>The publisher wants an agreement accepted first. SystemLens never accepts one for the user.</summary>
-    public bool NeedsAgreement { get; init; }
+    /// <summary>What the publisher wants accepted first. SystemLens accepts it only if the user switched that on.</summary>
+    public IReadOnlyList<PublisherAgreement> Agreements { get; init; } = [];
+    public bool NeedsAgreement => Agreements.Count > 0;
 
     /// <summary>False when no installer matches this processor or Windows version.</summary>
     public bool FitsThisPc { get; init; } = true;
 
     /// <summary>Why SystemLens cannot install it, or null.</summary>
-    public string? Obstacle => NeedsAgreement ? "Its publisher wants you to accept an agreement first. Install it from the publisher's website."
+    public string? Obstacle(bool acceptsAgreements) => NeedsAgreement && !acceptsAgreements ? "Its publisher wants you to accept an agreement first. Install it from the publisher's website, or let SystemLens accept agreements in its settings."
         : !FitsThisPc ? "WinGet has no installer of it for this PC."
         : null;
 }
@@ -72,7 +73,7 @@ public sealed class InstallStepHandler(IAppSource source) : IStepHandler
     public StepOutcome Execute(PlanStep step, IProgress<string> activity, CancellationToken cancellation)
     {
         var install = (InstallStep)step;
-        return new StepOutcome(null, source.Install(install.PackageId, install.Version, activity, cancellation));
+        return new StepOutcome(null, source.Install(install.PackageId, install.Version, install.Agreements ?? [], activity, cancellation));
     }
 
     public void Restore(PlanStep step, string restoreData, IProgress<string> activity, CancellationToken cancellation) => throw new NotSupportedException("An installation cannot be undone here.");

@@ -23,10 +23,12 @@
         </DockPanel>
         <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,10">
           <DockPanel>
-            <Button DockPanel.Dock="Right" Content="Uninstall" Style="{StaticResource PrimaryButton}" Command="{Binding ReviewUninstallCommand}" IsEnabled="{Binding CanUninstall}" ToolTip="Shows what will happen first" />
+            <Button DockPanel.Dock="Right" Content="{Binding UninstallLabel}" Style="{StaticResource PrimaryButton}" Command="{Binding ReviewUninstallCommand}" IsEnabled="{Binding CanUninstall}" ToolTip="Shows what will happen first" />
             <Button DockPanel.Dock="Right" Content="Windows Settings" Style="{StaticResource QuietButton}" Command="{Binding OpenUninstallCommand}" Margin="12,0" ToolTip="Opens the list of installed apps in Windows Settings" />
+            <Button DockPanel.Dock="Right" Content="Clear" Style="{StaticResource QuietButton}" Command="{Binding ClearChosenCommand}" Margin="12,0,0,0" Visibility="{Binding HasChosen, Converter={StaticResource Visible}}" />
             <StackPanel VerticalAlignment="Center">
-              <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding Current.Name, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="{Binding CurrentNote, Mode=OneWay}" Foreground="{DynamicResource InkMuted}" /></TextBlock>
+              <TextBlock Text="{Binding ChosenText}" TextTrimming="CharacterEllipsis" ToolTip="{Binding ChosenText}" Visibility="{Binding HasChosen, Converter={StaticResource Visible}}" />
+              <TextBlock TextTrimming="CharacterEllipsis" Visibility="{Binding HasChosen, Converter={StaticResource Hidden}}"><Run Text="{Binding Current.Name, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="{Binding CurrentNote, Mode=OneWay}" Foreground="{DynamicResource InkMuted}" /></TextBlock>
               <c:LiveText Text="{Binding UninstallProblem}" TextWrapping="Wrap" Visibility="{Binding UninstallProblem, Converter={StaticResource NotEmpty}}" AutomationProperties.LiveSetting="Assertive" />
             </StackPanel>
           </DockPanel>
@@ -34,6 +36,12 @@
         <Grid>
           <DataGrid x:Name="InstalledTable" ItemsSource="{Binding Rows}" SelectedItem="{Binding Current}" AutomationProperties.Name="Installed apps">
             <DataGrid.Columns>
+              <DataGridTemplateColumn Width="40" MinWidth="40" CanUserSort="False" CanUserResize="False">
+                <DataGridTemplateColumn.HeaderStyle><Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}"><Setter Property="AutomationProperties.Name" Value="Choose" /></Style></DataGridTemplateColumn.HeaderStyle>
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate><CheckBox IsChecked="{Binding IsChosen, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat='Choose {0}'}" /></DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
               <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="3*" MinWidth="160" ElementStyle="{StaticResource CellText}" />
               <DataGridTextColumn Header="Publisher" Binding="{Binding Publisher}" Width="2*" MinWidth="110" ElementStyle="{StaticResource CellMuted}" />
               <DataGridTextColumn x:Name="VersionColumn" Header="Version" Binding="{Binding Version}" Width="140" ElementStyle="{StaticResource CellMuted}" CanUserSort="False" />
@@ -82,7 +90,7 @@
           </DockPanel>
           <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,10" Visibility="{Binding HasUpdates, Converter={StaticResource Visible}}">
             <DockPanel>
-              <Button DockPanel.Dock="Right" Content="Review updates" Style="{StaticResource PrimaryButton}" Command="{Binding ReviewUpdatesCommand}" IsEnabled="{Binding CanReview}" />
+              <Button DockPanel.Dock="Right" Content="{Binding UpdateLabel}" Style="{StaticResource PrimaryButton}" Command="{Binding ReviewUpdatesCommand}" IsEnabled="{Binding CanReview}" />
               <TextBlock Text="{Binding SelectionSummary}" VerticalAlignment="Center" />
             </DockPanel>
           </Border>

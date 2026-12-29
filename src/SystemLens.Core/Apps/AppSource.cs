@@ -23,10 +23,11 @@ public interface IAppSource
     /// Replaces an installed app with exactly this version and returns a note for the user, or null.
     /// Throws <see cref="OperationCanceledException"/> only while nothing has been changed, which means during the download.
     /// </summary>
-    string? Update(string packageId, string version, IProgress<string> activity, CancellationToken cancellation);
+    /// <param name="agreed">The agreements that the user allowed SystemLens to accept. If the publisher asks for others, nothing is installed.</param>
+    string? Update(string packageId, string version, IReadOnlyList<PublisherAgreement> agreed, IProgress<string> activity, CancellationToken cancellation);
 
     /// <summary>Installs exactly this version of an app that is not there yet. Otherwise the same as <see cref="Update"/>.</summary>
-    string? Install(string packageId, string version, IProgress<string> activity, CancellationToken cancellation);
+    string? Install(string packageId, string version, IReadOnlyList<PublisherAgreement> agreed, IProgress<string> activity, CancellationToken cancellation);
 }
 
 /// <param name="PackageId">For an app that the catalogue does not know, an ID that only means something on this PC.</param>

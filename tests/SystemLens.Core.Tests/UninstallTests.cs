@@ -88,6 +88,26 @@ public sealed class UninstallTests : IDisposable
         Assert.Empty(Plan(App("Microsoft.WindowsStore_8wekyb3d8bbwe", AppKind.Store)).Plan.Steps);
     }
 
+    [Fact]
+    public async Task Several_apps_go_one_after_another_and_one_that_stays_does_not_stop_the_others()
+    {
+        const string Known = "Microsoft.WindowsCalculator_8wekyb3d8bbwe";
+        _packages.Add(Unknown);
+        _packages.Add(Known);
+        _desktop.Stays = true;
+        var catalog = PreinstalledCatalog.Load();
+        var remove = new RemoveAppStepHandler(_packages, catalog);
+        ProposedPlan proposed = new PlanFactory([_handler, remove]).Uninstall(
+            [App(@"machine\Tool"), App(null), App(Unknown, AppKind.Store), App(Known, AppKind.Store)], a => a.Entry == Known ? catalog.Find(Known) : null);
+        Assert.Equal([typeof(UninstallStep), typeof(UninstallStep), typeof(RemoveAppStep)], proposed.Plan.Steps.Select(s => s.GetType()));
+        Assert.Equal(("Uninstall 3 apps", Reversibility.Conditional), (proposed.Plan.Title, proposed.Plan.Reversibility));
+        Assert.Single(proposed.LeftOut);
+        using var executor = new ActionExecutor([_handler, remove], _store);
+        ActionRun run = await executor.RunAsync(proposed.Plan.Approve(proposed.Plan.Fingerprint), null, default);
+        Assert.Equal([StepStatus.Unverified, StepStatus.Succeeded, StepStatus.Succeeded], run.Steps.Select(s => s.Result.Status));
+        Assert.Equal([false, false, true], run.Steps.Select(s => s.Result.CanRestore));
+    }
+
     private sealed class FakeDesktop : IDesktopApps
     {
         public DesktopApp? App { get; set; } = new("Tool", "1.0", null);

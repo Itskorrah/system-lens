@@ -264,12 +264,16 @@ internal sealed class DemoApps(DemoStorePackages packages) : IAppSource, IDeskto
         return null;
     }
 
+    private static readonly PublisherAgreement[] Terms = [new("Terms of use", "", "https://example.com/terms")];
+
+    private static readonly AppCatalogue Catalogue = AppCatalogue.Load();
+
     private readonly Dictionary<string, AppUpdate> _available = new AppUpdate[]
     {
         new("ExampleSoftware.ArchiveTool", "Archive Tool", "Example Software", "24.9", "25.1") { License = "LGPL-2.1", ReleaseNotesUrl = "https://example.com/archive/25.1", AsksForAdmin = true },
         new("ExampleDevTools.CodeEditor", "Code Editor", "Example Dev Tools", "1.107.0", "1.108.1") { License = "MIT", ReleaseNotesUrl = "https://example.com/editor/1.108" },
         new("ExampleGames.GameLauncher", "Game Launcher", "Example Games", "3.42.1", "3.44.0") { License = "Proprietary", AsksForAdmin = true },
-        new("ExampleImaging.PhotoStudio", "Photo Studio", "Example Imaging", "15.1.0", "15.2.3") { License = "Proprietary", AsksForAdmin = true, NeedsAgreement = true },
+        new("ExampleImaging.PhotoStudio", "Photo Studio", "Example Imaging", "15.1.0", "15.2.3") { License = "Proprietary", AsksForAdmin = true, Agreements = Terms },
     }.ToDictionary(u => u.PackageId);
 
     private readonly AppOffer[] _catalogue =
@@ -277,7 +281,7 @@ internal sealed class DemoApps(DemoStorePackages packages) : IAppSource, IDeskto
         new("ExampleSoftware.NoteTaker", "Note Taker", "Example Software", "8.2.1") { License = "GPL-3.0", HomePage = "https://example.com/notes", Description = "A light text editor for notes and code, with tabs and search across files." },
         new("ExampleOffice.Notebook", "Notebook", "Example Office", "2026.11") { License = "Proprietary", HomePage = "https://example.com/notebook", Description = "Notes with drawings and pictures, shared between your devices through an account.", AsksForAdmin = true },
         new("ExampleAudio.VoiceNotes", "Voice Notes", "Example Audio", "3.0.4") { License = "MIT", HomePage = "https://example.com/voice", Description = "Records your voice and turns it into text on this PC." },
-        new("ExampleFinance.NoteReader", "Banknote Reader", "Example Finance", "1.9") { License = "Proprietary", Description = "Checks serial numbers of banknotes for shops.", AsksForAdmin = true, NeedsAgreement = true },
+        new("ExampleFinance.NoteReader", "Banknote Reader", "Example Finance", "1.9") { License = "Proprietary", Description = "Checks serial numbers of banknotes for shops.", AsksForAdmin = true, Agreements = Terms },
         new("ExampleDevTools.CodeEditor", "Code Editor", "Example Dev Tools", "1.108.1") { License = "MIT", HomePage = "https://example.com/editor", Description = "An editor for code, notes and settings files." },
         new("ExampleLab.NoteSync", "Note Sync", "Example Lab", "0.4.0") { License = "Apache-2.0", HomePage = "https://example.com/sync", Description = "Copies a folder of notes between two computers on the same network.", FitsThisPc = false },
         new("ExampleMedia.VideoPlayer", "Video Player", "Example Media", "4.0.2") { License = "GPL-2.0", HomePage = "https://example.com/player", Description = "Plays most video and music files.", AsksForAdmin = true },
@@ -295,7 +299,7 @@ internal sealed class DemoApps(DemoStorePackages packages) : IAppSource, IDeskto
 
     private readonly Dictionary<string, string> _installed = [];
 
-    public IEnumerable<AppOffer> Added() => _catalogue.Where(o => _installed.ContainsKey(o.PackageId) && !IsGone(o.Name) && !_available.ContainsKey(o.PackageId));
+    public IEnumerable<AppOffer> Added() => _installed.Keys.Where(id => !_available.ContainsKey(id)).Select(Offer).OfType<AppOffer>().Where(o => !IsGone(o.Name));
 
     public AppSearch Find(string words, CancellationToken cancellation)
     {
@@ -308,8 +312,12 @@ internal sealed class DemoApps(DemoStorePackages packages) : IAppSource, IDeskto
     {
         cancellation.WaitHandle.WaitOne(60);
         cancellation.ThrowIfCancellationRequested();
-        return _catalogue.FirstOrDefault(o => o.PackageId.Equals(packageId, StringComparison.OrdinalIgnoreCase)) ?? throw new AppSourceException("It is not in the WinGet catalogue.") { IsNotFound = true };
+        return Offer(packageId) ?? throw new AppSourceException("It is not in the WinGet catalogue.") { IsNotFound = true };
     }
+
+    /// <summary>The apps on the page Get apps are real, and what the demo says about their versions is not.</summary>
+    private AppOffer? Offer(string packageId) => _catalogue.FirstOrDefault(o => o.PackageId.Equals(packageId, StringComparison.OrdinalIgnoreCase))
+        ?? (Catalogue.Find(packageId) is { } app ? new AppOffer(app.Id, app.Name, "Demo publisher", "1.0") { Description = app.What, AsksForAdmin = app.Id.Length % 2 == 0 } : null);
 
     public UpdateCheck Check(CancellationToken cancellation)
     {
@@ -334,11 +342,11 @@ internal sealed class DemoApps(DemoStorePackages packages) : IAppSource, IDeskto
     public string? InstalledVersion(string packageId) => IsGone(NameOf(packageId)) ? null :
         _installed.GetValueOrDefault(packageId) ?? _available.GetValueOrDefault(packageId)?.InstalledVersion ?? _others.FirstOrDefault(o => o.PackageId == packageId)?.Version;
 
-    private string NameOf(string packageId) => _available.GetValueOrDefault(packageId)?.Name ?? _catalogue.FirstOrDefault(o => o.PackageId == packageId)?.Name ?? _others.FirstOrDefault(o => o.PackageId == packageId)?.Name ?? packageId;
+    private string NameOf(string packageId) => _available.GetValueOrDefault(packageId)?.Name ?? Offer(packageId)?.Name ?? _others.FirstOrDefault(o => o.PackageId == packageId)?.Name ?? packageId;
 
-    public string? Update(string packageId, string version, IProgress<string> activity, CancellationToken cancellation) => Install(packageId, version, activity, cancellation);
+    public string? Update(string packageId, string version, IReadOnlyList<PublisherAgreement> agreed, IProgress<string> activity, CancellationToken cancellation) => Install(packageId, version, agreed, activity, cancellation);
 
-    public string? Install(string packageId, string version, IProgress<string> activity, CancellationToken cancellation)
+    public string? Install(string packageId, string version, IReadOnlyList<PublisherAgreement> agreed, IProgress<string> activity, CancellationToken cancellation)
     {
         for (int part = 1; part <= 3; part++)
         {

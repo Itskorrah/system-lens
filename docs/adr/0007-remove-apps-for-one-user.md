@@ -25,7 +25,7 @@ SystemLens lets people remove apps that came with Windows or a new PC, and get t
 - **The list is matched to the PC by what is installed**, not by a table of Windows versions, because versions, regions and PC makers all differ.
 - Windows is asked again on the spot. Parts of Windows, shared parts, apps that another app depends on and packages with a problem are left out.
 - **Undo uses the copy that Windows kept.** If there is none, SystemLens says so and has a button that opens the app's page in the Microsoft Store.
-- **The Store source in WinGet is not used.** SystemLens never accepts an agreement for someone, and the kept copy covers the usual case without the internet.
+- **The Store source in WinGet is not used.** SystemLens never accepts an agreement for someone who did not ask for that ([record 24](0024-install-in-one-click.md)), and the kept copy covers the usual case without the internet.
 - Administrator rights are not requested, so SystemLens cannot stop Windows from adding an app again. The review says that this can happen.
 
 ## Consequences

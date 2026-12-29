@@ -70,6 +70,12 @@
       </StackPanel>
 
 
+      <TextBlock x:Name="InstallingPart" Text="Installing apps" Style="{StaticResource SectionTitle}" />
+      <CheckBox Content="Install and update apps in one click" IsChecked="{Binding InstallsAtOnce}" Margin="0,10,0,0" />
+      <TextBlock Style="{StaticResource Muted}" Margin="28,4,0,0" Text="Installations and updates then start right after your click, without the review, and end with one summary. You no longer see the publisher and licence first. Windows still asks for administrator approval where an installer needs it. Uninstalling and everything else keeps its confirmation." />
+      <CheckBox Content="Accept publishers' agreements for me" IsChecked="{Binding AcceptsAgreements}" Margin="0,12,0,0" />
+      <TextBlock Style="{StaticResource Muted}" Margin="28,4,0,24" Text="Some publishers want you to agree to their terms before their app is installed. When this is on, SystemLens agrees in your name, and you are bound by terms you may not have read. The step names each agreement, and History keeps which ones were accepted. When it is off, those apps are left out." />
+
       <TextBlock x:Name="EndingPart" Text="Ending tasks" Style="{StaticResource SectionTitle}" />
       <CheckBox Content="Ask before ending a task" IsChecked="{Binding AsksBeforeEnding}" Margin="0,10,0,0" />
       <TextBlock Style="{StaticResource Muted}" Margin="28,4,0,24" Text="When this is off, the Delete key on the Activity page ends a task at once. An app that seems to ask about unsaved work still stays open until you press it again, and what Windows needs to run cannot be ended." />

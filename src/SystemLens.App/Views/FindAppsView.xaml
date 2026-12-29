@@ -1,4 +1,15 @@
 <UserControl x:Class="SystemLens.App.Views.FindAppsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="clr-namespace:SystemLens.App.Controls">
+  <UserControl.Resources>
+    <ItemsPanelTemplate x:Key="PlaceRow"><WrapPanel KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Contained" /></ItemsPanelTemplate>
+    <DataTemplate x:Key="PlaceButton">
+      <RadioButton Style="{StaticResource ViewChoice}" GroupName="BrowsePlace" IsChecked="{Binding IsSelected, Mode=OneWay}" Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" AutomationProperties.Name="{Binding Name}">
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="{Binding Icon}" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,1,7,0" />
+          <TextBlock Text="{Binding Name}" />
+        </StackPanel>
+      </RadioButton>
+    </DataTemplate>
+  </UserControl.Resources>
   <DockPanel>
     <DockPanel DockPanel.Dock="Top" Margin="0,12,0,8">
       <TextBox x:Name="WordsBox" Width="280" Tag="Name of an app or publisher" Text="{Binding Words, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Search for new apps">
@@ -14,18 +25,50 @@
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0,0,0">
           <Button Content="Clear" Style="{StaticResource QuietButton}" Command="{Binding ClearChosenCommand}" />
-          <Button Content="Review installation" Style="{StaticResource PrimaryButton}" Command="{Binding ReviewCommand}" IsEnabled="{Binding CanReview}" Margin="8,0,0,0" />
+          <Button Content="{Binding UninstallLabel}" Command="{Binding UninstallCommand}" IsEnabled="{Binding CanReview}" Margin="8,0,0,0" Visibility="{Binding HasOld, Converter={StaticResource Visible}}" ToolTip="Shows what will happen first" />
+          <Button Content="{Binding UpdateLabel}" Command="{Binding UpdateCommand}" IsEnabled="{Binding CanReview}" Margin="8,0,0,0" Visibility="{Binding HasOld, Converter={StaticResource Visible}}" ToolTip="Asks WinGet for newer versions, over the internet" />
+          <Button Content="{Binding InstallLabel}" Style="{StaticResource PrimaryButton}" Command="{Binding ReviewCommand}" IsEnabled="{Binding CanReview}" Margin="8,0,0,0" Visibility="{Binding HasNew, Converter={StaticResource Visible}}" />
         </StackPanel>
         <TextBlock Text="{Binding ChosenText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding ChosenText}" />
       </DockPanel>
     </Border>
 
     <Grid>
-      <StackPanel Visibility="{Binding Phase, Converter={StaticResource Matches}, ConverterParameter=Ask}" MaxWidth="600" HorizontalAlignment="Left" Margin="0,8,0,0">
-        <TextBlock Text="Find an app and install it from its publisher" Style="{StaticResource SectionTitle}" />
-        <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" Text="Searching uses the internet. WinGet, the package manager in Windows, downloads its catalogue from Microsoft and searches it on this PC. When you select an app, its description is downloaded too." />
-        <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0" Text="Nothing is installed until you have reviewed and confirmed it." />
-      </StackPanel>
+      <ScrollViewer x:Name="CardScroll" VerticalScrollBarVisibility="Auto" Focusable="False" Visibility="{Binding Phase, Converter={StaticResource Matches}, ConverterParameter=Ask}">
+        <StackPanel Margin="0,0,10,16">
+          <StackPanel Margin="0,2,0,8">
+            <ItemsControl ItemsSource="{Binding Categories}" Focusable="False" Margin="-9,0,0,0" AutomationProperties.Name="Categories" ItemTemplate="{StaticResource PlaceButton}" ItemsPanel="{StaticResource PlaceRow}" />
+            <DockPanel Margin="0,4,0,0">
+              <TextBlock Text="Starter sets" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" />
+              <ItemsControl ItemsSource="{Binding Sets}" Focusable="False" AutomationProperties.Name="Starter sets" ItemTemplate="{StaticResource PlaceButton}" ItemsPanel="{StaticResource PlaceRow}" />
+            </DockPanel>
+            <c:LiveText Text="{Binding BrowseText}" Style="{StaticResource Muted}" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" />
+          </StackPanel>
+          <StackPanel Margin="0,2,0,0" Visibility="{Binding HasCards, Converter={StaticResource Visible}}">
+            <ItemsControl x:Name="CardList" ItemsSource="{Binding Cards}" Focusable="False" AutomationProperties.Name="Apps">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardPanel KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Contained" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <CheckBox Style="{StaticResource CardBox}" IsChecked="{Binding IsChosen}" AutomationProperties.Name="{Binding Spoken}">
+                    <StackPanel>
+                      <DockPanel Margin="0,0,26,0">
+                        <TextBlock Text="{Binding Icon}" Style="{StaticResource Icon}" Margin="0,1,9,0" />
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                      </DockPanel>
+                      <TextBlock Text="{Binding What}" Style="{StaticResource Muted}" Margin="0,6,0,0" />
+                      <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <TextBlock Text="Installed" FontSize="12" FontWeight="SemiBold" Margin="0,0,12,0" Visibility="{Binding IsHere, Converter={StaticResource Visible}}" />
+                        <TextBlock Text="Open source" Style="{StaticResource Small}" Visibility="{Binding IsOpen, Converter={StaticResource Visible}}" />
+                      </StackPanel>
+                    </StackPanel>
+                  </CheckBox>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Style="{StaticResource Muted}" Margin="0,16,0,0" MaxWidth="680" HorizontalAlignment="Left" Text="Looking through this list needs no internet. Being on it is no recommendation. Searching, updating and installing use the internet: WinGet, the package manager in Windows, downloads its catalogue from Microsoft and each app from its publisher." />
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
 
       <StackPanel Visibility="{Binding Phase, Converter={StaticResource Matches}, ConverterParameter=Searching}" Width="600" HorizontalAlignment="Left" Margin="0,8,0,0">
         <TextBlock Text="Searching. The first search can take a minute while WinGet gets its catalogue." TextWrapping="Wrap" />
@@ -34,7 +77,10 @@
       </StackPanel>
 
       <DockPanel Visibility="{Binding Phase, Converter={StaticResource Matches}, ConverterParameter=Ready}">
-        <c:LiveText DockPanel.Dock="Top" Text="{Binding Summary}" Style="{StaticResource Muted}" Margin="0,0,0,8" Visibility="{Binding HasRows, Converter={StaticResource Visible}}" AutomationProperties.LiveSetting="Polite" />
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+          <Button DockPanel.Dock="Right" Content="Back to the categories" Style="{StaticResource QuietButton}" Command="{Binding BrowseCommand}" />
+          <c:LiveText Text="{Binding Summary}" Style="{StaticResource Muted}" VerticalAlignment="Center" Visibility="{Binding HasRows, Converter={StaticResource Visible}}" AutomationProperties.LiveSetting="Polite" />
+        </DockPanel>
         <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,12" Visibility="{Binding HasCurrent, Converter={StaticResource Visible}}">
           <Button DockPanel.Dock="Right" Content="Publisher's website" Command="{Binding OpenHomePageCommand}" Margin="16,0,0,0" VerticalAlignment="Top" Visibility="{Binding HasHomePage, Converter={StaticResource Visible}}" ToolTip="{Binding Offer.HomePage}" />
           <StackPanel MinHeight="60">

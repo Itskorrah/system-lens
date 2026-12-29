@@ -1,6 +1,6 @@
 # 23. Uninstall apps through WinGet, by the entry of the app
 
-Accepted, December 2026. It adds to [record 7](0007-remove-apps-for-one-user.md), which stays as it is for the list of preinstalled apps.
+Accepted, December 2026. It adds to [record 7](0007-remove-apps-for-one-user.md), which stays as it is for the list of preinstalled apps. [Record 25](0025-uninstall-several-apps.md) allows several apps in one review.
 
 ## Context
 

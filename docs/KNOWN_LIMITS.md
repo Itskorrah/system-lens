@@ -23,6 +23,8 @@ Everything SystemLens cannot do, cannot know or has not been tried with. The [fe
 
 - Uninstalling an app cannot be undone, except for the preinstalled apps that Windows can bring back. It needs WinGet, and what the uninstaller leaves behind is up to its publisher.
 - Installing or updating an app cannot be undone. Large installers and long lists of large apps have not been tried.
+- The list of apps to browse is made by hand. Being on it is no recommendation, and "Installed" there goes by the name Windows shows, so a renamed app can be missed. WinGet looks again before anything is installed.
+- With several installers, Windows asks for approval once for each one that needs it.
 - An app list does not move settings, files, accounts or licence keys, and it installs current versions, not the ones you had.
 - WinGet decides which catalogue entry an installed app belongs to. If it misses one, an app on a list can be offered although it is already here.
 - A removed app comes back as new, without its earlier data, and can be older than the one you had. Undo works while Windows keeps a copy. After that only the Microsoft Store can bring it back, and whether it still offers the app is Microsoft's decision.

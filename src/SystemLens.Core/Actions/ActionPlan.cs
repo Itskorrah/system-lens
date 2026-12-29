@@ -102,6 +102,10 @@ public sealed record StartupStep(string Name, Machine.StartupSource Source, bool
 
 public sealed record UpdateStep(string PackageId, string Name, string NewVersion) : PlanStep
 {
+    /// <summary>What SystemLens accepts for the user, because the user allowed that. Null when there is nothing to accept.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<Apps.PublisherAgreement>? Agreements { get; init; }
+
     public override string Title => "Update";
     public override string Target => Name + " (" + PackageId + ")";
     public override string ProposedState => NewVersion;
@@ -110,6 +114,10 @@ public sealed record UpdateStep(string PackageId, string Name, string NewVersion
 public sealed record InstallStep(string PackageId, string Name, string Publisher, string Version) : PlanStep
 {
     public string? License { get; init; }
+
+    /// <inheritdoc cref="UpdateStep.Agreements" />
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<Apps.PublisherAgreement>? Agreements { get; init; }
 
     public override string Title => "Install";
     public override string Target => Name + " (" + PackageId + ")";

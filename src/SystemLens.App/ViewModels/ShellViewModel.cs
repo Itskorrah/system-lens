@@ -1,6 +1,8 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SystemLens.App.Services;
+using SystemLens.Core.Actions;
+using SystemLens.Core.Formatting;
 using SystemLens.Core.Knowledge;
 
 namespace SystemLens.App.ViewModels;
@@ -156,6 +158,21 @@ public sealed partial class ShellViewModel : ObservableObject
     }
 
     /// <summary>True while the page behind must wait for an answer.</summary>
+    /// <summary>
+    /// Shows what will be installed or updated, or starts it at once if the user switched the review off for that. Any other
+    /// kind of change always waits for the confirmation. See ADR 24.
+    /// </summary>
+    internal void ReviewApps(ProposedPlan plan, string verb, Action<ActionRun?> closed)
+    {
+        int count = plan.Plan.Steps.Count;
+        bool atOnce = _services.AppChoices.MayStart(plan.Plan);
+        Dialog = new PlanDialogViewModel(_services, plan, count == 1 ? verb : $"{verb} {Format.Count(count)} apps", closed) { StartsAtOnce = atOnce };
+        if (atOnce)
+        {
+            _ = Dialog.ConfirmAsync();
+        }
+    }
+
     public bool HasLayer => Dialog is not null || Prompt is not null || Confirm is not null || Details is not null || Tune is not null;
 
     /// <summary>How Windows runs one app.</summary>
