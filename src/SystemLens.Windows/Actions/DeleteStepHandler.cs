@@ -30,7 +30,7 @@ public sealed class DeleteStepHandler(PathGuard guard, Func<IReadOnlyList<AppFol
     {
         string path = ((DeleteStep)step).Path;
         string? reason = guard.Check(path)
-            ?? (MoveRules.AppAt(path, guard, apps()) is { } app ? $"{app} is installed here and could stop working. Uninstall it in Windows Settings instead." : null)
+            ?? (MoveRules.AppAt(path, guard, apps()) is { } app ? $"{app} is installed here and could stop working. Uninstall it on the page Apps instead." : null)
             ?? Links.Find(path)
             ?? RecycleStepHandler.CheckRealPlace(path, guard)
             ?? (Kernel32.IsNetworkDrive(path) ? "Network drives are not supported." : null);

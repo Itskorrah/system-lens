@@ -435,7 +435,7 @@
       "title": "Installed apps",
       "summary": "Apps reach your PC as traditional desktop programs or as Microsoft Store packages, and Windows tracks the two separately.",
       "normal": "Several entries for Visual C++ or .NET are expected. Other apps depend on them, so leave them installed.",
-      "options": ["Uninstall what you do not use in Windows Settings."],
+      "options": ["Select an app you do not use and press Uninstall."],
       "technical": "Desktop apps register themselves in the registry and report their own size, so sizes can be missing or wrong. SystemLens hides entries that mark themselves as system components unless you ask for them.",
       "sources": [{ "title": "Uninstall registry key", "url": "https://learn.microsoft.com/windows/win32/msi/uninstall-registry-key" }],
       "related": ["app-updates", "free-space", "startup-apps"]

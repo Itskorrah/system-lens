@@ -110,4 +110,10 @@ public sealed record InstalledApp(string Id, string Name, string? Publisher, str
 {
     /// <summary>The moment, where Windows keeps more than a date. That is only so for Store apps, and an update replaces it.</summary>
     public DateTimeOffset? InstalledAt { get; init; }
+
+    /// <summary>
+    /// Names the entry that uninstalls it: the family name of a Store app, or for a desktop app "machine", "machine32" or "user",
+    /// a backslash and the name of its registry key. Null when unknown.
+    /// </summary>
+    public string? Entry { get; init; }
 }

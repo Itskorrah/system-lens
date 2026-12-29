@@ -249,6 +249,7 @@ public sealed partial class SearchViewModel : ObservableObject
         AppsViewModel apps = Page<AppsViewModel>();
         void Apps(AppsTab tab, string title, string words) => Place(apps, title, words, () => apps.Tab = tab);
         Apps(AppsTab.Installed, "Installed apps", "programs software list applications size version publisher");
+        Apps(AppsTab.Installed, "Uninstall apps", "remove programs delete software");
         Apps(AppsTab.Updates, "App updates", "update upgrade newer new version winget outdated latest");
         Apps(AppsTab.Find, "Get new apps", "install download find software programs winget store");
         Apps(AppsTab.Preinstalled, "Remove preinstalled apps", "debloat bloatware uninstall unwanted built-in store come with windows get back");
@@ -315,7 +316,6 @@ public sealed partial class SearchViewModel : ObservableObject
             ("Display settings", "ms-settings:display", "screen resolution scale monitor brightness"),
             ("Refresh rate", "ms-settings:display-advanced", "hz hertz screen monitor 144"),
             ("Power and battery", "ms-settings:powersleep", "sleep energy"),
-            ("Uninstall apps", "ms-settings:appsfeatures", "remove programs delete"),
             ("Startup settings", "ms-settings:startupapps", "boot sign in"),
             ("Privacy settings", "ms-settings:privacy", "permissions advertising telemetry"),
             ("Game Mode", "ms-settings:gaming-gamemode", "gaming"),

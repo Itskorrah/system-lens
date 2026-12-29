@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Uninstall apps on the page Apps, without going through Windows Settings. Select an app, press Uninstall and read the review. The app's own uninstaller does the work, and SystemLens checks afterwards that the app is gone. Version 1.1.0 and older cannot read the history entry of such a change.
+
 ## [1.1.0] - 2026-12-29
 
 The same program as 1.1.0-alpha.10. The sections from alpha.1 to alpha.10 list everything that is new since 1.0.0.

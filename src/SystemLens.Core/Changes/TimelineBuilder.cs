@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using SystemLens.Core.Actions;
+using SystemLens.Core.Apps;
 using SystemLens.Core.Diagnostics;
 using SystemLens.Core.Formatting;
 using SystemLens.Core.Machine;
@@ -375,6 +376,7 @@ public static partial class TimelineBuilder
         UpdateStep update => [update.Name],
         InstallStep install => [install.Name],
         RemoveAppStep remove => [remove.Name, remove.FamilyName],
+        UninstallStep uninstall => [uninstall.Name, uninstall.Entry],
         StartupStep startup => [startup.Name],
         _ => [],
     });
@@ -390,6 +392,7 @@ public static partial class TimelineBuilder
             UpdateStep update => ([update.Name], false),
             InstallStep install => ([install.Name], false),
             RemoveAppStep remove => ([remove.Name, remove.FamilyName], true),
+            UninstallStep uninstall => ([uninstall.Name, uninstall.Entry], true),
             _ => (Array.Empty<string>(), false),
         };
         return Took(step) && removes == (fact.Act == AppAct.Removed) && names.Any(n => ChangeNames.AppKey(n) == fact.Key);

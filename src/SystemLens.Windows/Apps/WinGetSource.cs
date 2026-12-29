@@ -153,6 +153,61 @@ public sealed class WinGetSource(TimeProvider? time = null) : IAppSource
             : throw new AppSourceException(Explain(result));
     }
 
+    /// <summary>Looks only at what is installed, so it needs no internet.</summary>
+    /// <param name="isGone">Some uninstallers report a problem although they did their work.</param>
+    internal static string? Uninstall(string entry, Func<bool> isGone, IProgress<string> activity, CancellationToken cancellation) => Guard(() =>
+    {
+        activity.Report("Preparing");
+        var manager = new PackageManager();
+        CatalogPackage package = Array.Find(OnThisPc(manager), p => IsEntry(p.Id, entry))
+            ?? throw new AppSourceException("WinGet does not find this app. Uninstall it in Windows Settings.");
+        cancellation.ThrowIfCancellationRequested();
+        activity.Report("Uninstalling. If its uninstaller opens a window, answer it there");
+        IAsyncOperationWithProgress<UninstallResult, UninstallProgress> operation = manager.UninstallPackageAsync(package, new UninstallOptions { PackageUninstallMode = PackageUninstallMode.Default });
+        Task<UninstallResult> work = operation.AsTask(CancellationToken.None);
+        try
+        {
+            work.Wait(cancellation);
+        }
+        catch (OperationCanceledException) when (!work.IsCompleted)
+        {
+            return null; // The uninstaller goes on by itself. Whoever asked looks at what is there now.
+        }
+
+        GC.KeepAlive(operation); // The task does not hold on to it. Without it, the answer might never arrive.
+        UninstallResult result = work.Result;
+        return result.Status == UninstallResultStatus.Ok || isGone()
+            ? result.RebootRequired ? "Restart Windows to finish." : null
+            : throw new AppSourceException(Explain(result));
+    });
+
+    /// <summary>Which of these entries WinGet finds as well. Read-only and without the internet.</summary>
+    public static IReadOnlyList<string> Knows(IEnumerable<string> entries) => Guard(() =>
+    {
+        string[] ids = [.. OnThisPc(new PackageManager()).Select(p => p.Id)];
+        return (IReadOnlyList<string>)[.. entries.Where(e => ids.Any(id => IsEntry(id, e)))];
+    });
+
+    private static CatalogPackage[] OnThisPc(PackageManager manager) =>
+        manager.GetLocalPackageCatalog(LocalPackageCatalog.InstalledPackages).Connect() is { Status: ConnectResultStatus.Ok } connection
+            ? Packages(Query(connection.PackageCatalog, new FindPackagesOptions()))
+            : throw new AppSourceException("WinGet could not read the installed apps. Try again in a moment.");
+
+    /// <summary>WinGet writes the same entry as ARP, Machine or User, the kind of processor, and the name of the key.</summary>
+    internal static bool IsEntry(string packageId, string entry) =>
+        packageId.Split('\\') is ["ARP", var scope, var processor, var id]
+        && entry.Split('\\') is [var place, var key]
+        && id.Equals(key, StringComparison.OrdinalIgnoreCase)
+        && scope.Equals(place == "user" ? "User" : "Machine", StringComparison.OrdinalIgnoreCase)
+        && (place == "user" || processor.Equals("X86", StringComparison.OrdinalIgnoreCase) == (place == "machine32"));
+
+    private static string Explain(UninstallResult result) => result.Status switch
+    {
+        UninstallResultStatus.UninstallError => $"Its uninstaller stopped with code {result.UninstallerErrorCode}. The app may be open, or the uninstaller or the request for administrator approval may have been cancelled.",
+        UninstallResultStatus.BlockedByPolicy => "A policy on this PC does not allow it.",
+        _ => $"WinGet stopped ({result.Status}).",
+    };
+
     private static AppUpdate Describe(CatalogPackage package)
     {
         PackageVersionInfo version = package.DefaultInstallVersion;

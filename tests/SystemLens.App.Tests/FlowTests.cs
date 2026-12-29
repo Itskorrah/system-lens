@@ -397,6 +397,42 @@ public class FlowTests
     });
 
     [Fact]
+    public Task An_app_is_uninstalled_from_the_list_after_a_review() => Ui.WithDemo(async (shell, services) =>
+    {
+        AppsViewModel apps = shell.Pages.OfType<AppsViewModel>().Single();
+        await apps.ReloadAsync();
+        Assert.False(apps.CanUninstall);
+
+        async Task<PlanDialogViewModel> Review(string name)
+        {
+            apps.Current = apps.Rows.Single(r => r.Name == name);
+            await apps.ReviewUninstallAsync();
+            return shell.Dialog!;
+        }
+
+        PlanDialogViewModel review = await Review("Star Courier");
+        Assert.Equal(("Uninstall Star Courier", "Stop waiting", Reversibility.None), (review.Title, review.StopLabel, review.Plan.Reversibility));
+        review.Cancel();
+        Assert.Contains(services.Machine.ReadApps(), a => a.Name == "Star Courier");
+
+        review = await Review("Star Courier");
+        await review.ConfirmAsync();
+        Assert.Equal("Done", review.Steps[0].Outcome);
+        Assert.False(review.CanUndo);
+        review.Cancel();
+        await Ui.Until(() => apps.Rows.All(r => r.Name != "Star Courier"));
+        Assert.Null(apps.Current);
+
+        // An app that Windows can bring back takes the way that has an undo, and an unknown Store app the other one.
+        Assert.IsType<RemoveAppStep>((await Review("Weather")).Plan.Steps[0]);
+        shell.Dialog!.Cancel();
+        Assert.IsType<SystemLens.Core.Apps.UninstallStep>((await Review("Music")).Plan.Steps[0]);
+        shell.Dialog!.Cancel();
+        Assert.False((await Review("Microsoft Store")).CanConfirm);
+        Assert.NotEmpty(shell.Dialog!.LeftOut);
+    });
+
+    [Fact]
     public Task An_app_that_is_gone_before_the_review_is_left_out() => Ui.WithDemo(async (shell, services) =>
     {
         PreinstalledViewModel view = shell.Pages.OfType<AppsViewModel>().Single().Preinstalled;

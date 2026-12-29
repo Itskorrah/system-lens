@@ -21,6 +21,7 @@ Everything SystemLens cannot do, cannot know or has not been tried with. The [fe
 
 ## Apps
 
+- Uninstalling an app cannot be undone, except for the preinstalled apps that Windows can bring back. It needs WinGet, and what the uninstaller leaves behind is up to its publisher.
 - Installing or updating an app cannot be undone. Large installers and long lists of large apps have not been tried.
 - An app list does not move settings, files, accounts or licence keys, and it installs current versions, not the ones you had.
 - WinGet decides which catalogue entry an installed app belongs to. If it misses one, an app on a list can be offered although it is already here.
@@ -62,7 +63,7 @@ Everything SystemLens cannot do, cannot know or has not been tried with. The [fe
 ## Administrator rights
 
 - **Nobody has agreed to the question of Windows for this version yet.** What happens before and after it was tested, but not the step itself.
-- Finding, installing and updating apps may fail while SystemLens has the rights. WinGet has a [known fault](https://github.com/microsoft/winget-cli/issues/4377) there.
+- Finding, installing, updating and uninstalling apps may fail while SystemLens has the rights. WinGet has a [known fault](https://github.com/microsoft/winget-cli/issues/4377) there.
 - A harmful program that already runs as you could change the files of SystemLens and wait for you to agree. Say yes only right after you pressed the button or opened SystemLens.
 
 ## Windows settings and profiles

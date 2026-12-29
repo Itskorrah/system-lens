@@ -642,6 +642,13 @@ internal static class Capture
                 await ShootTasks("", suffix, 1280, 820, 1);
                 AppsViewModel apps = shell.Pages.OfType<AppsViewModel>().Single();
                 shell.SelectedPage = apps;
+                await apps.ReloadAsync();
+                apps.Current = apps.Rows.First(r => r.Name == "Star Courier");
+                await Shoot("uninstall" + suffix, 1280, 820);
+                await apps.ReviewUninstallAsync();
+                await Shoot("uninstall-review" + suffix, 1280, 820);
+                shell.Dialog!.Cancel();
+                apps.Current = null;
                 apps.Tab = AppsTab.Updates;
                 await Shoot("updates-ask" + suffix, 1280, 820);
                 await apps.CheckForUpdatesAsync();

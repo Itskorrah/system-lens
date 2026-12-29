@@ -531,7 +531,7 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
                     "Each publisher licenses its app to you under the licence shown above. SystemLens has no part in that.",
                 ],
                 Reversibility = Reversibility.None,
-                HowToReverse = "Uninstall it in Windows Settings, under Installed apps. Files and settings it made may stay behind.",
+                HowToReverse = "Uninstall it under Apps, Installed. Files and settings it made may stay behind.",
                 RequiresAdmin = offers.Any(o => o.AsksForAdmin && steps.Any(s => ((InstallStep)s).PackageId == o.PackageId)),
                 UsesInternet = true,
             },
@@ -577,6 +577,42 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
                 HowToReverse = "Undo it here or in History. Windows then sets the app up as new from its own copy, without the internet. If it kept none, get the app from the Microsoft Store, which uses the internet and may ask you to sign in.",
             },
             leftOut);
+    }
+
+    /// <summary>One app at a time, because its uninstaller may ask questions of its own.</summary>
+    public ProposedPlan Uninstall(InstalledApp app)
+    {
+        IStepHandler handler = _handlers[typeof(UninstallStep)];
+        var draft = new UninstallStep(app.Entry ?? "", app.Name, app.Publisher ?? "", app.Kind) { Before = new StepState("", "") };
+        string? refusal = app.IsSystemComponent ? "It is part of Windows or of another app." : app.Entry is null ? "Windows does not say how to uninstall it." : handler.Refuse(draft);
+        bool store = app.Kind == AppKind.Store;
+        return new ProposedPlan(
+            new ActionPlan
+            {
+                Title = "Uninstall " + app.Name,
+                Why = "You chose this app. SystemLens does not know whether another app needs it.",
+                Steps = refusal is null ? [draft with { Before = handler.Observe(draft) }] : [],
+                ExpectedBenefit = app.SizeBytes is { } bytes ? $"It no longer runs or updates. Its installer stated a size of {Format.Bytes(bytes)}, and what really becomes free can differ." : "It no longer runs or updates. How much space becomes free is not known.",
+                SideEffects = store
+                    ?
+                    [
+                        "Windows deletes what the app keeps for itself on this PC, such as settings, sign-ins and work you have not saved elsewhere.",
+                        "Files you saved in your own folders, such as Documents and Pictures, stay.",
+                        "An app that is open is closed. Save your work first.",
+                        "Only your account on this PC changes. Other people who use it keep the app.",
+                    ]
+                    :
+                    [
+                        "Windows Package Manager starts the app's own uninstaller. What it removes is up to its publisher, and that can include settings and data.",
+                        "It may work without asking anything more, or open a window of its own with questions.",
+                        "Close the app and save your work first.",
+                        "If it was installed for everyone, it is gone for everyone who uses this PC, and Windows may ask you to approve that.",
+                        "Some files and settings may stay behind.",
+                    ],
+                Reversibility = Reversibility.None,
+                HowToReverse = "SystemLens cannot undo this. Install the app again, from " + (store ? "the Microsoft Store" : "Get apps or its publisher") + ". Settings and data may not come back.",
+            },
+            refusal is null ? [] : [(app.Name, refusal)]);
     }
 
     public ProposedPlan ChangeSettings(IReadOnlyList<SettingRequest> requests)

@@ -6,6 +6,8 @@ For whoever picks this up next. Update it when you stop.
 
 The owner tried the main changes and their undo by hand with alpha.15, and all worked. [Before 1.0](BEFORE_1.0.md) says what is still untried.
 
+Merged after 1.1.0 and not released yet: uninstalling apps on the page Apps.
+
 ## Done
 
 The app, action pipeline, storage tools, findings, explanations, history, demo, tests, CI and release workflow. The [feature matrix](FEATURE_MATRIX.md) says what is verified.
@@ -22,6 +24,7 @@ Scheduled tasks have no place in this order yet.
 
 ## Good to know
 
+- `SystemLens.Bench -- --uninstall` compares the desktop apps of a real PC with what WinGet could uninstall and prints counts only. Run it after touching `InstalledAppsReader` or `WinGetSource`. [ADR 23](adr/0023-uninstall-through-winget.md) says how uninstalling works.
 - Task Manager can also do a few things that SystemLens leaves out on purpose. [Known limits](KNOWN_LIMITS.md#compared-with-task-manager) lists them with the reasons.
 - `DemoMachine` fills its history inside one `HistoryStore.Batch`. A second batch inside it fails, and the program then stops with a message before its window opens.
 - `services.json` holds what each service does in plain words. Which services are never stopped is in `ServiceRules`. Windows gives the network events of `NetworkTrace` to administrators only, so its test is skipped without those rights and runs on GitHub's machines.
