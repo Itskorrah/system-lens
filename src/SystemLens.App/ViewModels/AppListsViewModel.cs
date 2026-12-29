@@ -119,11 +119,11 @@ public sealed partial class AppListsViewModel(ShellViewModel shell, AppServices 
     public bool HasCurrent => Current is not null;
     public bool CanChooseAny => Rows.Any(r => r.CanChoose);
     public bool CanFinish => Phase == ListPhase.Ready && !IsPreparing && Rows.Any(r => r.IsChosen);
-    public string FinishLabel => IsSaving ? "Save the list" : "Review installation";
+    public string FinishLabel => IsSaving ? "Save the list" : services.AppChoices.StartsAtOnce ? "Install now" : "Review installation";
 
     public string ChosenText => Rows.Count(r => r.IsChosen) is var count and > 0
         ? Format.Plural(count, "app", "apps") + " chosen"
-        : CanChooseAny ? IsSaving ? "Choose the apps for the list." : "Choose the apps to install. Nothing changes until you confirm."
+        : CanChooseAny ? IsSaving ? "Choose the apps for the list." : services.AppChoices.StartsAtOnce ? "Choose the apps to install. They start right after your click." : "Choose the apps to install. Nothing changes until you confirm."
         : IsSaving ? "WinGet knows none of these apps, so there is nothing to save."
         : Rows.All(r => r.Listed?.State == ListedState.Installed) ? "Every app on this list is already here."
         : "There is nothing to install from this list.";
@@ -171,7 +171,7 @@ public sealed partial class AppListsViewModel(ShellViewModel shell, AppServices 
         await ReadAsync("Reading the list. The first time can take a minute while WinGet gets its catalogue.", (stop, looked) =>
         {
             AppList list = AppListFile.Load(path);
-            IReadOnlyList<ListedApp> apps = AppListCheck.Compare(list, services.AppSource, looked, stop);
+            IReadOnlyList<ListedApp> apps = AppListCheck.Compare(list, services.AppSource, looked, stop, services.AppChoices.AcceptsAgreements);
             return () =>
             {
                 IsSaving = false;
@@ -280,9 +280,8 @@ public sealed partial class AppListsViewModel(ShellViewModel shell, AppServices 
         Problem = "";
         try
         {
-            ProposedPlan plan = await Task.Run(() => services.Plans.Install(chosen));
-            int count = plan.Plan.Steps.Count;
-            shell.Dialog = new PlanDialogViewModel(services, plan, count == 1 ? "Install" : $"Install {Format.Count(count)} apps", OnReviewClosed);
+            ProposedPlan plan = await Task.Run(() => services.Plans.Install(chosen, services.AppChoices.AcceptsAgreements));
+            shell.ReviewApps(plan, "Install", OnReviewClosed);
         }
         catch (AppSourceException ex)
         {
@@ -331,8 +330,9 @@ public sealed partial class AppListsViewModel(ShellViewModel shell, AppServices 
             + (_unreadable > 0 ? $" {Format.Plural(_unreadable, "entry has", "entries have")} no valid package name and {(_unreadable == 1 ? "is" : "are")} not shown." : "");
     }
 
-    private void ReportChosen()
+    internal void ReportChosen()
     {
+        OnPropertyChanged(nameof(FinishLabel));
         OnPropertyChanged(nameof(AllChosen));
         OnPropertyChanged(nameof(CanFinish));
         OnPropertyChanged(nameof(ChosenText));

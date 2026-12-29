@@ -35,8 +35,9 @@ public sealed class UpdateTests : IDisposable
     {
         _source.Versions["done"] = "2.0";
         _source.Versions["moved"] = "1.5";
-        ProposedPlan plan = Plan(App("a"), App("done"), App("moved"), App("gone"), App("agree") with { NeedsAgreement = true }, App("b") with { AsksForAdmin = true });
-        Assert.Equal(["a (a)", "b (b)"], plan.Plan.Steps.Select(s => s.Target));
+        ProposedPlan plan = Plan(App("a"), App("done"), App("moved"), App("gone"), App("agree") with { Agreements = Terms }, App("b") with { AsksForAdmin = true });
+        Assert.Equal(["b (b)", "a (a)"], plan.Plan.Steps.Select(s => s.Target)); // What asks for approval comes first.
+        Assert.Contains(plan.Plan.SideEffects, e => e.Contains("One installer may ask", StringComparison.Ordinal));
         Assert.Equal(["done", "moved", "gone", "agree"], plan.LeftOut.Select(l => l.Target));
         Assert.True(plan.Plan is { RequiresAdmin: true, UsesInternet: true, Reversibility: Reversibility.None });
         Assert.False(Plan(App("a")).Plan.RequiresAdmin);
@@ -98,13 +99,47 @@ public sealed class UpdateTests : IDisposable
         Assert.Single(_source.Requests);
     }
 
+    private static readonly PublisherAgreement[] Terms = [new("Terms", "", "https://example.com/terms")];
+
+    [Fact]
+    public async Task An_agreement_is_accepted_only_when_allowed_and_then_history_names_it()
+    {
+        var handler = new InstallStepHandler(_source);
+        var factory = new PlanFactory([handler, _handler]);
+        AppOffer offer = Offer("new") with { Agreements = Terms };
+        Assert.Empty(factory.Install([offer]).Plan.Steps);
+        ActionPlan plan = factory.Install([offer, Offer("other")], acceptAgreements: true).Plan;
+        using var executor = new ActionExecutor([handler], _store);
+        ActionRun run = await executor.RunAsync(plan.Approve(plan.Fingerprint), null, default);
+        Assert.Equal(RunStatus.Completed, run.Status);
+        Assert.Equal([1, 0], _source.Agreed.Select(a => a.Count));
+        Assert.Equal(Terms, ((InstallStep)_store.Recent(1)[0].Plan.Steps[0]).Agreements);
+        Assert.Null(((InstallStep)_store.Recent(1)[0].Plan.Steps[1]).Agreements);
+        Assert.Contains(plan.SideEffects, e => e.Contains("accepts the agreements", StringComparison.Ordinal));
+        Assert.Equal(Terms, ((UpdateStep)Assert.Single(factory.Update([App("agree") with { Agreements = Terms }], acceptAgreements: true).Plan.Steps)).Agreements);
+    }
+
+    [Fact]
+    public void Only_installing_and_updating_may_start_without_a_review()
+    {
+        var on = new AppChoices(true, false);
+        ActionPlan install = new PlanFactory([new InstallStepHandler(_source)]).Install([Offer("new")]).Plan;
+        Assert.True(on.MayStart(install));
+        Assert.True(on.MayStart(Plan(App("a")).Plan));
+        Assert.False(new AppChoices(false, true).MayStart(install));
+        Assert.False(on.MayStart(install with { Steps = [] }));
+        Assert.False(on.MayStart(install with { Steps = [.. install.Steps, new RecycleStep("x", false, 1) { Before = new StepState("", "") }] }));
+        Assert.Equal(new AppChoices(false, false), AppChoices.Read(_ => null));
+        Assert.Equal(new AppChoices(true, true), AppChoices.Read(_ => "on"));
+    }
+
     private static AppOffer Offer(string id) => new(id, id, "P", "2.0");
 
     [Fact]
     public void Installing_leaves_out_what_is_there_does_not_fit_or_needs_an_agreement()
     {
         ProposedPlan plan = new PlanFactory([new InstallStepHandler(_source)]).Install(
-            [Offer("new") with { AsksForAdmin = true }, Offer("NEW"), Offer("a"), Offer("agree2") with { NeedsAgreement = true, AsksForAdmin = true }, Offer("arm") with { FitsThisPc = false }]);
+            [Offer("new") with { AsksForAdmin = true }, Offer("NEW"), Offer("a"), Offer("agree2") with { Agreements = Terms }, Offer("arm") with { FitsThisPc = false }]);
         Assert.Equal(["new (new)"], plan.Plan.Steps.Select(s => s.Target));
         Assert.Equal(["a", "agree2", "arm"], plan.LeftOut.Select(l => l.Target));
         Assert.True(plan.Plan is { RequiresAdmin: true, UsesInternet: true, Reversibility: Reversibility.None });
@@ -171,6 +206,7 @@ public sealed class UpdateTests : IDisposable
     {
         public Dictionary<string, string> Versions { get; } = new() { ["a"] = "1.0", ["b"] = "1.0", ["agree"] = "1.0" };
         public List<(string, string)> Requests { get; } = [];
+        public List<IReadOnlyList<PublisherAgreement>> Agreed { get; } = [];
         public Action? OnInstall { get; set; }
         public bool Ignore { get; set; }
         public string? Note { get; set; }
@@ -181,14 +217,15 @@ public sealed class UpdateTests : IDisposable
         public AppOffer Describe(string packageId, CancellationToken cancellation) => throw new InvalidOperationException("Nothing here may look online.");
         public string? InstalledVersion(string packageId) => Versions.GetValueOrDefault(packageId);
 
-        public string? Install(string packageId, string version, IProgress<string> activity, CancellationToken cancellation)
+        public string? Install(string packageId, string version, IReadOnlyList<PublisherAgreement> agreed, IProgress<string> activity, CancellationToken cancellation)
         {
             Requests.Add((packageId, version));
+            Agreed.Add(agreed);
             Versions.Add(packageId, Brings ?? version);
             return Note;
         }
 
-        public string? Update(string packageId, string version, IProgress<string> activity, CancellationToken cancellation)
+        public string? Update(string packageId, string version, IReadOnlyList<PublisherAgreement> agreed, IProgress<string> activity, CancellationToken cancellation)
         {
             Requests.Add((packageId, version));
             activity.Report("Downloading");

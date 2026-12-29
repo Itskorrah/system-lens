@@ -4,6 +4,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Browse 234 apps by category in Get apps, each with a short description, without searching and without internet. The search through the whole WinGet catalogue is still there.
+- Starter sets for gaming, school and work, coding and media. Untick what you do not want.
+- Tick several apps and install, update or uninstall them in one go. Uninstallers run one after another.
+- Install and update apps in one click, a new switch in Settings. It leaves out the review and ends with one summary. Off until you want it.
+- Accept publishers' agreements for me, a second switch. History keeps which agreements were accepted. Off until you want it.
+
+### Changed
+
+- Apps that ask for administrator approval are installed first, so you do not have to wait for the questions.
+
 ## [1.2.0-alpha.1] - 2026-12-30
 
 ### Added

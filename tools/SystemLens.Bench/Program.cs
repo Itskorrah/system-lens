@@ -5,6 +5,7 @@
 // "--repositories [folder]" reads the Git repositories and package caches that a scan finds, and prints counts only.
 // "--preinstalled" reads the packages of this account and prints how many would be offered, without names. It removes nothing.
 // "--uninstall" compares the desktop apps on the page Apps with what WinGet could uninstall, and prints counts only. It uninstalls nothing.
+// "--catalogue" asks WinGet whether it still has every app on the page Get apps, and compares how SystemLens and WinGet recognise those that are installed here. It installs nothing.
 // "--settings" reads the Windows settings of this account and prints how many can be changed, without names or values. It changes nothing.
 // "--profiles" reads how each profile would find this account and prints counts only. It never switches one on.
 // "--changes" reads what Windows recorded about changes and problems, and prints counts only, without names or dates.
@@ -123,6 +124,23 @@ if (args is ["--watch"])
     start = Stopwatch.GetTimestamp();
     double use = watch.GraphicsUse(Environment.ProcessId);
     Console.WriteLine($"graphics use of one program: {(use >= 0 ? "read" : "MISSING")}, {Stopwatch.GetElapsedTime(start).TotalMilliseconds:N0} ms");
+    return;
+}
+
+if (args is ["--catalogue", .. var show])
+{
+    var apps = AppCatalogue.Load();
+    IReadOnlyList<string> missing = WinGetSource.Missing(apps.Apps.Select(a => a.Id));
+    Console.WriteLine($"catalogue: {apps.Apps.Count} apps, {missing.Count} missing" + (missing.Count == 0 ? "" : ": " + string.Join(", ", missing)));
+    HashSet<string> byName = [.. apps.On(InstalledAppsReader.Read()).Keys];
+    HashSet<string> byWinGet = [.. new WinGetSource().Installed(default).Select(p => apps.Find(p.PackageId)?.Id).OfType<string>()];
+    Console.WriteLine($"installed here: {byName.Count} by name, {byWinGet.Count} by WinGet, {byName.Intersect(byWinGet).Count()} by both");
+    if (show is ["names"])
+    {
+        Console.WriteLine($"  only by name: {string.Join(", ", byName.Except(byWinGet))}. Only by WinGet: {string.Join(", ", byWinGet.Except(byName))}."); // For your own eyes: it says what is installed.
+    }
+
+    Environment.ExitCode = missing.Count == 0 ? 0 : 1;
     return;
 }
 

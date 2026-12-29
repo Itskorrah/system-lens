@@ -8,8 +8,9 @@ public sealed record AppUpdate(string PackageId, string Name, string Publisher, 
     /// <summary>The installer changes files shared by all users, so Windows asks for administrator approval.</summary>
     public bool AsksForAdmin { get; init; }
 
-    /// <summary>The publisher wants an agreement accepted first. SystemLens never accepts one for the user.</summary>
-    public bool NeedsAgreement { get; init; }
+    /// <summary>What the publisher wants accepted first. SystemLens accepts it only if the user switched that on.</summary>
+    public IReadOnlyList<PublisherAgreement> Agreements { get; init; } = [];
+    public bool NeedsAgreement => Agreements.Count > 0;
 
     public string? License { get; init; }
     public string? ReleaseNotesUrl { get; init; }
@@ -31,7 +32,7 @@ public sealed class UpdateStepHandler(IAppSource source) : IStepHandler
     public StepOutcome Execute(PlanStep step, IProgress<string> activity, CancellationToken cancellation)
     {
         var update = (UpdateStep)step;
-        return new StepOutcome(null, source.Update(update.PackageId, update.NewVersion, activity, cancellation));
+        return new StepOutcome(null, source.Update(update.PackageId, update.NewVersion, update.Agreements ?? [], activity, cancellation));
     }
 
     public void Restore(PlanStep step, string restoreData, IProgress<string> activity, CancellationToken cancellation) => throw new NotSupportedException("An app update cannot be undone here.");

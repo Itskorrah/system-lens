@@ -456,16 +456,17 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
         },
         refusal is null ? [] : [(service.DisplayName, refusal)]);
 
-    public ProposedPlan Update(IReadOnlyList<AppUpdate> updates)
+    /// <param name="acceptAgreements">The user allowed SystemLens to accept what publishers ask for. The steps then name each agreement.</param>
+    public ProposedPlan Update(IReadOnlyList<AppUpdate> updates, bool acceptAgreements = false)
     {
         IStepHandler handler = _handlers[typeof(UpdateStep)];
         var steps = new List<PlanStep>();
         var leftOut = new List<(string, string)>();
-        foreach (AppUpdate update in updates)
+        foreach (AppUpdate update in updates.OrderByDescending(u => u.AsksForAdmin))
         {
-            var draft = new UpdateStep(update.PackageId, update.Name, update.NewVersion) { Before = new StepState("", "") };
+            var draft = new UpdateStep(update.PackageId, update.Name, update.NewVersion) { Before = new StepState("", ""), Agreements = update.NeedsAgreement ? update.Agreements : null };
             StepState now = handler.Observe(draft);
-            string? reason = update.NeedsAgreement ? "Its publisher wants you to accept an agreement first. Update it from the app itself."
+            string? reason = update.NeedsAgreement && !acceptAgreements ? "Its publisher wants you to accept an agreement first. Update it from the app itself, or let SystemLens accept agreements in its settings."
                 : handler.IsSatisfied(draft, now) ? "It is already up to date."
                 : now.Token != update.InstalledVersion ? "It changed since the last check. Check for updates again."
                 : handler.Refuse(draft);
@@ -486,7 +487,7 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
                 Why = "Newer versions often fix faults and security problems.",
                 Steps = steps,
                 ExpectedBenefit = "You get the current version from the publisher. SystemLens has not judged what changed in it.",
-                SideEffects = ["An app that is open may close or fail to update. Save your work and close it first.", "WinGet downloads each installer and checks it against the fingerprint in its catalogue.", "The installer comes from the publisher, so what it does beyond updating the app is up to them."],
+                SideEffects = ["An app that is open may close or fail to update. Save your work and close it first.", "WinGet downloads each installer and checks it against the fingerprint in its catalogue.", "The installer comes from the publisher, so what it does beyond updating the app is up to them.", .. AboutApproval(steps.Count, updates.Count(u => u.AsksForAdmin && steps.Any(s => ((UpdateStep)s).PackageId == u.PackageId))), .. AboutAgreements(steps.Any(s => ((UpdateStep)s).Agreements is not null))],
                 Reversibility = Reversibility.None,
                 HowToReverse = "SystemLens cannot undo an update. To go back, uninstall the app and install the older version from its publisher.",
                 RequiresAdmin = updates.Any(u => u.AsksForAdmin && steps.Any(s => ((UpdateStep)s).PackageId == u.PackageId)),
@@ -495,17 +496,24 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
             leftOut);
     }
 
-    public ProposedPlan Install(IReadOnlyList<AppOffer> offers)
+    /// <summary>Said only when it matters: with several apps, those that need an approval come first.</summary>
+    private static string[] AboutApproval(int steps, int asking) => steps < 2 || asking == 0 ? []
+        : [$"{(asking == 1 ? "One installer" : Format.Count(asking) + " installers")} may ask Windows for your approval, each by itself. {(asking == 1 ? "That one comes" : "Those come")} first, so you can leave the PC after that."];
+
+    private static string[] AboutAgreements(bool accepts) => accepts ? ["SystemLens accepts the agreements named above for you, because you allowed that in its settings. History keeps which ones."] : [];
+
+    /// <inheritdoc cref="Update" />
+    public ProposedPlan Install(IReadOnlyList<AppOffer> offers, bool acceptAgreements = false)
     {
         IStepHandler handler = _handlers[typeof(InstallStep)];
         var steps = new List<PlanStep>();
         var leftOut = new List<(string, string)>();
-        foreach (AppOffer offer in offers.DistinctBy(o => o.PackageId, StringComparer.OrdinalIgnoreCase))
+        foreach (AppOffer offer in offers.DistinctBy(o => o.PackageId, StringComparer.OrdinalIgnoreCase).OrderByDescending(o => o.AsksForAdmin))
         {
-            var draft = new InstallStep(offer.PackageId, offer.Name, offer.Publisher, offer.Version) { License = offer.License, Before = new StepState("", "") };
+            var draft = new InstallStep(offer.PackageId, offer.Name, offer.Publisher, offer.Version) { License = offer.License, Before = new StepState("", ""), Agreements = offer.NeedsAgreement ? offer.Agreements : null };
             StepState now = handler.Observe(draft);
             string? reason = now.Token != AppState.Missing ? $"It is already installed ({now.Description})."
-                : offer.Obstacle ?? handler.Refuse(draft);
+                : offer.Obstacle(acceptAgreements) ?? handler.Refuse(draft);
             if (reason is null)
             {
                 steps.Add(draft with { Before = now });
@@ -529,6 +537,8 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
                     "If an app needs another package or a Windows feature, WinGet adds that too. It is not listed here, and it stays even if you stop.",
                     "Installers run without asking questions, so their usual choices apply. An app may add shortcuts, start when you sign in or update itself.",
                     "Each publisher licenses its app to you under the licence shown above. SystemLens has no part in that.",
+                    .. AboutApproval(steps.Count, offers.Count(o => o.AsksForAdmin && steps.Any(s => ((InstallStep)s).PackageId == o.PackageId))),
+                    .. AboutAgreements(steps.Any(s => ((InstallStep)s).Agreements is not null)),
                 ],
                 Reversibility = Reversibility.None,
                 HowToReverse = "Uninstall it under Apps, Installed. Files and settings it made may stay behind.",
@@ -579,7 +589,37 @@ public sealed class PlanFactory(IEnumerable<IStepHandler> handlers)
             leftOut);
     }
 
-    /// <summary>One app at a time, because its uninstaller may ask questions of its own.</summary>
+    /// <summary>
+    /// Several apps that the user ticked, one after another, because each uninstaller may ask questions of its own. An app
+    /// that Windows can often bring back takes the step with the undo.
+    /// </summary>
+    /// <param name="known">The entry on the list of preinstalled apps, for an app that may take that way.</param>
+    public ProposedPlan Uninstall(IReadOnlyList<InstalledApp> apps, Func<InstalledApp, KnownApp?> known)
+    {
+        ProposedPlan[] each = [.. apps.Select(app => known(app) is { } preinstalled ? RemoveApps([preinstalled]) : Uninstall(app))];
+        if (each.Length == 1)
+        {
+            return each[0];
+        }
+
+        ActionPlan[] parts = [.. each.Select(e => e.Plan).Where(p => p.Steps.Count > 0)];
+        bool some = parts.Any(p => p.Reversibility != Reversibility.None);
+        return new ProposedPlan(
+            new ActionPlan
+            {
+                Title = parts.Length == 1 ? parts[0].Title : $"Uninstall {Format.Count(parts.Length)} apps",
+                Why = "You chose these apps. They go one after another, and one that fails does not stop the others. SystemLens does not know whether another app needs them.",
+                Steps = [.. parts.SelectMany(p => p.Steps)],
+                ExpectedBenefit = "They no longer run or update. How much space becomes free is not known exactly.",
+                SideEffects = [.. parts.SelectMany(p => p.SideEffects).Distinct()],
+                Reversibility = some ? Reversibility.Conditional : Reversibility.None,
+                HowToReverse = some
+                    ? "Only the apps marked \"Removed\" can be put back here or in History, as new, if Windows kept a copy. The others cannot be undone. Install them again if you want them back."
+                    : "SystemLens cannot undo this. Install the apps again, from Get apps, their publishers or the Microsoft Store. Settings and data may not come back.",
+            },
+            [.. each.SelectMany(e => e.LeftOut)]);
+    }
+
     public ProposedPlan Uninstall(InstalledApp app)
     {
         IStepHandler handler = _handlers[typeof(UninstallStep)];

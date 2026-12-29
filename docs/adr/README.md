@@ -25,3 +25,5 @@ Each record explains one decision that would be costly to reverse. Add a new rec
 21. [End a task without a review, but never without the checks](0021-end-a-task-without-a-review.md)
 22. [Administrator rights only by starting again, and only through Windows' own question](0022-administrator-rights-by-starting-again.md)
 23. [Uninstall apps through WinGet, by the entry of the app](0023-uninstall-through-winget.md)
+24. [Install and update in one click, if you ask for it](0024-install-in-one-click.md)
+25. [Uninstall several apps, one after another](0025-uninstall-several-apps.md)

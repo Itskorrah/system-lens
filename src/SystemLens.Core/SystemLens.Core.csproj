@@ -10,6 +10,7 @@
     <EmbeddedResource Include="Knowledge\topics.json" LogicalName="topics.json" />
     <EmbeddedResource Include="Storage\cleanup-catalog.json" LogicalName="cleanup-catalog.json" />
     <EmbeddedResource Include="Apps\preinstalled-apps.json" LogicalName="preinstalled-apps.json" />
+    <EmbeddedResource Include="Apps\app-catalogue.json" LogicalName="app-catalogue.json" />
     <EmbeddedResource Include="Settings\windows-settings.json" LogicalName="windows-settings.json" />
     <EmbeddedResource Include="Services\services.json" LogicalName="services.json" />
     <EmbeddedResource Include="Profiles\profiles.json" LogicalName="profiles.json" />

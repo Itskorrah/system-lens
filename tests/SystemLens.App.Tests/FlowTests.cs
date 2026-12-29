@@ -240,7 +240,7 @@ public class FlowTests
 
         await find.ReviewAsync();
         PlanDialogViewModel review = shell.Dialog!;
-        Assert.Equal(["Note Taker (ExampleSoftware.NoteTaker)", "Video Player (ExampleMedia.VideoPlayer)"], review.Steps.Select(s => s.Target));
+        Assert.Equal(["Video Player (ExampleMedia.VideoPlayer)", "Note Taker (ExampleSoftware.NoteTaker)"], review.Steps.Select(s => s.Target));
         Assert.Equal(2, review.LeftOut.Count); // One needs an agreement, one does not fit this PC.
         Assert.Empty(services.History.Recent(5));
         await review.ConfirmAsync();
@@ -255,6 +255,102 @@ public class FlowTests
         find.ClearChosen();
         Assert.False(find.HasChosen);
         Assert.DoesNotContain(find.Rows, r => r.IsChosen);
+
+        find.Words = "note";
+        Task searching = find.SearchAsync();
+        find.Words = ""; // Cleared before the answer is there, so the way back has nothing left to clear.
+        await searching;
+        Assert.Equal(FindPhase.Ready, find.Phase);
+        find.Browse();
+        Assert.Equal(FindPhase.Ask, find.Phase);
+    });
+
+    [Fact]
+    public Task Apps_are_browsed_ticked_installed_and_uninstalled_together() => Ui.WithDemo(async (shell, services) =>
+    {
+        AppsViewModel apps = shell.Pages.OfType<AppsViewModel>().Single();
+        FindAppsViewModel find = apps.Find;
+        await apps.ReloadAsync();
+        Assert.All(find.Cards, c => Assert.Equal("browsers", c.App.Category));
+        find.Open(find.Sets.Single(s => s.Name == "Media"));
+        int set = find.Cards.Count;
+        Assert.All(find.Cards, c => Assert.True(c.IsChosen));
+        find.Cards[0].IsChosen = false;
+        find.Open(find.Categories[0]);
+        find.Words = "firefox";
+        find.Cards[0].IsChosen = true;
+        Assert.StartsWith($"{set} apps chosen", find.ChosenText, StringComparison.Ordinal);
+
+        await find.ReviewAsync();
+        PlanDialogViewModel review = shell.Dialog!;
+        Assert.Equal((PlanPhase.Review, set), (review.Phase, review.Steps.Count));
+        await review.ConfirmAsync();
+        review.Cancel();
+        Assert.False(find.HasChosen);
+        await Ui.Until(() => find.Cards[0].IsHere);
+
+        // What is here can be updated or uninstalled from the same cards, and an app of each kind may be ticked.
+        find.Cards[0].IsChosen = true;
+        find.Words = "vlc";
+        find.Cards[0].IsChosen = true;
+        find.Words = "krita";
+        find.Cards[0].IsChosen = true;
+        Assert.True(find.HasOld && find.HasNew);
+        await find.UpdateAsync();
+        Assert.False(shell.Dialog!.CanConfirm);
+        Assert.Equal(2, shell.Dialog.LeftOut.Count);
+        shell.Dialog.Cancel();
+        services.History.SetSetting(SystemLens.Core.Apps.AppChoices.AtOnceSetting, "on"); // Uninstalling waits for the confirmation all the same.
+        await find.UninstallAsync();
+        Assert.Equal((PlanPhase.Review, "Uninstall 2 apps"), (shell.Dialog.Phase, shell.Dialog.Title));
+        await shell.Dialog.ConfirmAsync();
+        shell.Dialog.Cancel();
+        Assert.StartsWith("1 app chosen: Krita", find.ChosenText, StringComparison.Ordinal);
+        await Ui.Until(() => apps.Rows.All(r => r.Name != "Firefox"));
+
+        // On the page Installed, ticked apps stay ticked while the filter changes.
+        apps.Rows.Single(r => r.Name == "Star Courier").IsChosen = true;
+        apps.Filter = "weather";
+        apps.Rows.Single(r => r.Name == "Weather").IsChosen = true;
+        apps.Filter = "";
+        Assert.Equal(2, apps.Rows.Count(r => r.IsChosen));
+        await apps.ReviewUninstallAsync();
+        Assert.Equal([typeof(SystemLens.Core.Apps.UninstallStep), typeof(RemoveAppStep)], shell.Dialog.Plan.Steps.Select(s => s.GetType()));
+        await shell.Dialog.ConfirmAsync();
+        Assert.True(shell.Dialog.CanUndo);
+        shell.Dialog.Cancel();
+        await Ui.Until(() => !apps.HasChosen);
+    });
+
+    [Fact]
+    public Task One_click_installs_to_the_end_and_accepts_agreements_only_when_allowed() => Ui.WithDemo(async (shell, services) =>
+    {
+        FindAppsViewModel find = shell.Pages.OfType<AppsViewModel>().Single().Find;
+        shell.Settings.InstallsAtOnce = true;
+        async Task<PlanDialogViewModel> Click()
+        {
+            find.Words = "note";
+            await find.SearchAsync();
+            foreach (FoundAppRow row in find.Rows.Where(r => r.Name is "Note Taker" or "Banknote Reader" or "Voice Notes" && r.CanChoose))
+            {
+                row.IsChosen = true;
+            }
+
+            await find.ReviewAsync();
+            await Ui.Until(() => shell.Dialog is { Phase: PlanPhase.Done });
+            return shell.Dialog!;
+        }
+
+        PlanDialogViewModel done = await Click();
+        Assert.Equal(2, done.Steps.Count(s => s.Outcome == "Done"));
+        Assert.EndsWith("1 app was left out, for the reason above.", done.Summary, StringComparison.Ordinal);
+        done.Cancel();
+
+        shell.Settings.AcceptsAgreements = true;
+        done = await Click();
+        Assert.Contains("Accepted for you: Terms of use (https://example.com/terms)", Assert.Single(done.Steps).Detail);
+        Assert.Equal("Terms of use", Assert.Single(((InstallStep)services.History.Recent(1)[0].Plan.Steps[0]).Agreements!).Label);
+        done.Cancel();
     });
 
     [Fact]

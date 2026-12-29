@@ -13,10 +13,17 @@ public enum AppsTab { Installed, Preinstalled, Updates, Find, Lists }
 
 public enum UpdatesPhase { Ask, Checking, Ready }
 
-public sealed record AppRow(InstalledApp App)
+public sealed partial class AppRow(InstalledApp app, bool isChosen, Action<AppRow> choiceChanged) : ObservableObject
 {
     /// <summary>What a screen reader calls the row.</summary>
     public override string ToString() => Name;
+
+    public InstalledApp App { get; } = app;
+
+    [ObservableProperty]
+    public partial bool IsChosen { get; set; } = isChosen;
+
+    partial void OnIsChosenChanged(bool value) => choiceChanged(this);
 
     public string Name => App.Name;
     public string Publisher => App.Publisher ?? "";
@@ -52,6 +59,7 @@ public sealed partial class AppsViewModel : PageViewModel
 {
     private readonly ShellViewModel _shell;
     private readonly AppServices _services;
+    private readonly List<InstalledApp> _chosen = [];
     private IReadOnlyList<InstalledApp>? _all;
     private bool _outdated = true;
     private CancellationTokenSource? _check;
@@ -86,8 +94,13 @@ public sealed partial class AppsViewModel : PageViewModel
     public partial AppRow? Current { get; set; }
 
     public bool HasCurrent => Current is not null;
-    public string CurrentNote => Current is null ? "Select an app to uninstall it." : "  " + Current.Publisher;
-    public bool CanUninstall => !IsPreparing && Current is not null;
+    public string CurrentNote => Current is null ? "Tick the apps to uninstall, or select one." : "  " + Current.Publisher;
+    public bool CanUninstall => !IsPreparing && (Current is not null || HasChosen);
+
+    /// <summary>Ticked apps go before the one that is only selected. They stay ticked while the filter changes.</summary>
+    public bool HasChosen => _chosen.Count > 0;
+    public string ChosenText => $"{Format.Plural(_chosen.Count, "app", "apps")} chosen: {string.Join(", ", _chosen.Select(a => a.Name))}";
+    public string UninstallLabel => _chosen.Count > 1 ? $"Uninstall {Format.Count(_chosen.Count)} apps" : "Uninstall";
 
     /// <summary>Why the last review could not be made.</summary>
     [ObservableProperty]
@@ -129,7 +142,9 @@ public sealed partial class AppsViewModel : PageViewModel
     public bool HasUpdates => Updates.Count > 0;
     public bool HasNoUpdates => Phase == UpdatesPhase.Ready && Updates.Count == 0;
     public bool CanReview => !IsPreparing && Updates.Any(u => u.IsSelected);
-    public string SelectionSummary => Updates.Count(u => u.IsSelected) is var count and > 0 ? Format.Plural(count, "app", "apps") + " selected" : "Select the apps to update. Nothing changes until you confirm.";
+    public string SelectionSummary => Updates.Count(u => u.IsSelected) is var count and > 0 ? Format.Plural(count, "app", "apps") + " selected"
+        : _services.AppChoices.StartsAtOnce ? "Select the apps to update. They start right after your click." : "Select the apps to update. Nothing changes until you confirm.";
+    public string UpdateLabel => _services.AppChoices.StartsAtOnce ? "Update now" : "Review updates";
 
     public bool? AllSelected
     {
@@ -150,7 +165,10 @@ public sealed partial class AppsViewModel : PageViewModel
         try
         {
             _all = await Task.Run(_services.Machine.ReadApps);
+            _chosen.RemoveAll(c => _all.All(a => a.Id != c.Id));
+            Find.ShowInstalled(_all);
             Load();
+            ReportChosen();
         }
         catch (Exception ex) when (ex is not (OutOfMemoryException or StackOverflowException))
         {
@@ -164,21 +182,22 @@ public sealed partial class AppsViewModel : PageViewModel
     [RelayCommand]
     public async Task ReviewUninstallAsync()
     {
-        if (!CanUninstall || Current is not { App: { } app })
+        if (!CanUninstall)
         {
             return;
         }
 
+        InstalledApp[] apps = HasChosen ? [.. _chosen] : [Current!.App];
         UninstallProblem = "";
         IsPreparing = true;
         try
         {
-            ProposedPlan plan = await Task.Run(() => Uninstall(app));
+            ProposedPlan plan = await Task.Run(() => PlanUninstall(_services, apps));
             _shell.Dialog = new PlanDialogViewModel(_services, plan, "Uninstall", OnUninstallClosed);
         }
         catch (Exception ex) when (ex is not (OutOfMemoryException or StackOverflowException))
         {
-            UninstallProblem = $"{app.Name} could not be looked at. {ex.Message}";
+            UninstallProblem = $"{(apps.Length == 1 ? apps[0].Name : "The apps")} could not be looked at. {ex.Message}";
         }
         finally
         {
@@ -187,11 +206,41 @@ public sealed partial class AppsViewModel : PageViewModel
     }
 
     /// <summary>For an app that Windows can often bring back, the change with an undo is the better one.</summary>
-    private ProposedPlan Uninstall(InstalledApp app) =>
-        app is { Kind: AppKind.Store, Entry: { } family } && _services.Preinstalled.Find(family) is { } known
-            && _services.StorePackages.Find(family) is { } package && PreinstalledCheck.WhyNot(package, _services.Preinstalled) is null
-            ? _services.Plans.RemoveApps([known])
-            : _services.Plans.Uninstall(app);
+    internal static ProposedPlan PlanUninstall(AppServices services, IReadOnlyList<InstalledApp> apps) => services.Plans.Uninstall(apps, app =>
+        app is { Kind: AppKind.Store, Entry: { } family } && services.Preinstalled.Find(family) is { } known
+            && services.StorePackages.Find(family) is { } package && PreinstalledCheck.WhyNot(package, services.Preinstalled) is null
+            ? known : null);
+
+    [RelayCommand]
+    public void ClearChosen()
+    {
+        _chosen.Clear();
+        foreach (AppRow row in Rows)
+        {
+            row.IsChosen = false;
+        }
+
+        ReportChosen();
+    }
+
+    private void OnChoiceChanged(AppRow row)
+    {
+        _chosen.RemoveAll(a => a.Id == row.App.Id);
+        if (row.IsChosen)
+        {
+            _chosen.Add(row.App);
+        }
+
+        ReportChosen();
+    }
+
+    private void ReportChosen()
+    {
+        OnPropertyChanged(nameof(HasChosen));
+        OnPropertyChanged(nameof(ChosenText));
+        OnPropertyChanged(nameof(CanUninstall));
+        OnPropertyChanged(nameof(UninstallLabel));
+    }
 
     private void OnUninstallClosed(ActionRun? run)
     {
@@ -257,9 +306,8 @@ public sealed partial class AppsViewModel : PageViewModel
         IsPreparing = true;
         try
         {
-            ProposedPlan plan = await Task.Run(() => _services.Plans.Update(chosen));
-            int count = plan.Plan.Steps.Count;
-            _shell.Dialog = new PlanDialogViewModel(_services, plan, count == 1 ? "Update" : $"Update {Format.Count(count)} apps", OnReviewClosed);
+            ProposedPlan plan = await Task.Run(() => _services.Plans.Update(chosen, _services.AppChoices.AcceptsAgreements));
+            _shell.ReviewApps(plan, "Update", OnReviewClosed);
         }
         catch (AppSourceException ex)
         {
@@ -283,6 +331,10 @@ public sealed partial class AppsViewModel : PageViewModel
 
     protected override void OnShown()
     {
+        OnPropertyChanged(nameof(UpdateLabel)); // The settings may have changed meanwhile.
+        OnPropertyChanged(nameof(SelectionSummary));
+        Find.ReportChosen();
+        Lists.ReportChosen();
         OnShownOrChanged();
         OnTabChanged(Tab);
     }
@@ -356,7 +408,7 @@ public sealed partial class AppsViewModel : PageViewModel
 
         string[] words = Filter.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         InstalledApp[] visible = [.. _all.Where(a => ShowSystem || !a.IsSystemComponent)];
-        Rows = [.. visible.Where(a => words.All(w => a.Name.Contains(w, StringComparison.CurrentCultureIgnoreCase) || (a.Publisher?.Contains(w, StringComparison.CurrentCultureIgnoreCase) ?? false))).Select(a => new AppRow(a))];
+        Rows = [.. visible.Where(a => words.All(w => a.Name.Contains(w, StringComparison.CurrentCultureIgnoreCase) || (a.Publisher?.Contains(w, StringComparison.CurrentCultureIgnoreCase) ?? false))).Select(a => new AppRow(a, _chosen.Any(c => c.Id == a.Id), OnChoiceChanged))];
         int hidden = _all.Count - visible.Length;
         Summary = Filter.Trim().Length > 0
             ? $"{Format.Plural(Rows.Count, "match", "matches")} in {Format.Plural(visible.Length, "app", "apps")}"

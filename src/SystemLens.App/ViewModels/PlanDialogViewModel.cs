@@ -33,13 +33,15 @@ public sealed partial class PlanStepViewModel(int index, PlanStep step, string b
         MoveStep move => isUndo ? "Back from " + move.Destination : move.IsRename ? "New name: " + Path.GetFileName(move.Destination) : "To " + move.Destination,
         StartupStep startup => startup.Command,
         AutoStartStep own => own.Command,
-        UpdateStep => "From the WinGet catalogue",
+        UpdateStep update => "From the WinGet catalogue" + Accepts(update.Agreements),
         UninstallStep uninstall => uninstall.Publisher.Length > 0 ? "By " + uninstall.Publisher : null,
         RemoveAppStep remove => isUndo ? "Without the settings and data it had" : "By " + remove.Maker + ". " + remove.Consequence,
         SettingStep setting => isUndo ? note : setting.Effect,
-        InstallStep install => $"By {install.Publisher}, from the WinGet catalogue. Licence: {install.License ?? "not stated"}",
+        InstallStep install => $"By {install.Publisher}, from the WinGet catalogue. Licence: {install.License ?? "not stated"}" + Accepts(install.Agreements),
         _ => null,
     };
+
+    internal static string Accepts(IReadOnlyList<PublisherAgreement>? agreements) => agreements is null ? "" : ". Accepted for you: " + string.Join(", ", agreements);
 
     [ObservableProperty]
     public partial StepResult? Result { get; set; }
@@ -177,7 +179,10 @@ public sealed partial class PlanDialogViewModel : ObservableObject
 
     public ActionPlan Plan { get; }
     public string Title { get; }
-    public string Why { get; }
+    public string Why => StartsAtOnce ? "It started right after your click, as you chose in the settings. One app that fails does not stop the others." : field;
+
+    /// <summary>The user allowed installations and updates to start without this review.</summary>
+    public bool StartsAtOnce { get; init; }
     public string ConfirmLabel { get; }
     public IReadOnlyList<string> LeftOut { get; } = [];
 
@@ -379,6 +384,7 @@ public sealed partial class PlanDialogViewModel : ObservableObject
             RunStatus.Failed when _profileName is not null => $"{_profileName} was not switched on. The reason is above.",
             RunStatus.Failed => "Nothing was changed. The reason is above.",
             _ => $"{Format.Count(done)} of {Format.Count(run.Steps.Count)} changes were made and checked. The others explain why above.",
-        };
+        }
+        + (StartsAtOnce && LeftOut.Count > 0 ? $" {Format.Plural(LeftOut.Count, "app was", "apps were")} left out, for the reason above." : "");
     }
 }

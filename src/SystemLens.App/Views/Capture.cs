@@ -18,13 +18,15 @@ namespace SystemLens.App.Views;
 /// <summary>
 /// Draws each screen to a PNG for design review and documentation. Only the --capture argument starts it.
 /// Followed by light, dark, custom, small, large, highdpi or contrast it draws only those pictures, so that several copies can share the work.
+/// A word after a colon, as in small:find, draws only the pictures with that word in their name.
 /// The window is placed off screen, so what is captured never includes anything else on the desktop.
 /// </summary>
 internal static class Capture
 {
     public static async Task RunAsync(MainWindow window, ShellViewModel shell, AppServices services, string folder, string? only)
     {
-        string part = "";
+        string part = "", word = only?.Split(':', 2).ElementAtOrDefault(1) ?? "";
+        only = only?.Split(':', 2)[0];
         Directory.CreateDirectory(folder);
         window.ShowInTaskbar = false;
         window.ShowActivated = false;
@@ -43,7 +45,7 @@ internal static class Capture
         string root = services.IsDemo ? @"C:\" : Path.GetDirectoryName(Environment.ProcessPath)!;
         async Task Shoot(string name, double width, double height, double scale = 1)
         {
-            if (only is not null && only != part)
+            if ((only is not null && only != part) || !name.Contains(word, StringComparison.Ordinal))
             {
                 return;
             }
@@ -661,7 +663,11 @@ internal static class Capture
                 apps.Tab = AppsTab.Find;
                 if (apps.Find.Phase == FindPhase.Ask)
                 {
+                    apps.Find.Open(apps.Find.Categories[1]);
                     await Shoot("find-ask" + suffix, 1280, 820);
+                    apps.Find.Open(apps.Find.Sets[0]);
+                    await Shoot("find-set" + suffix, 1280, 820);
+                    apps.Find.ClearChosen();
                     apps.Find.Words = "note";
                     await apps.Find.SearchAsync();
                     apps.Find.Rows[0].IsChosen = true;
@@ -757,6 +763,11 @@ internal static class Capture
                 await Shoot(label + "-updates", width, height, scale);
                 apps.Tab = AppsTab.Find;
                 await Shoot(label + "-find", width, height, scale);
+                apps.Find.Open(apps.Find.Sets[0]);
+                await Shoot(label + "-find-set", width, height, scale);
+                apps.Find.ClearChosen();
+                apps.Find.Words = "note";
+                await apps.Find.SearchAsync();
                 apps.Tab = AppsTab.Lists;
                 await Shoot(label + "-lists-open", width, height, scale);
                 await apps.Lists.ChooseAppsAsync();

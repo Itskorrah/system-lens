@@ -189,14 +189,14 @@ public class AppListTests
             {
                 "Gone.App" => throw new AppSourceException("It is not in the WinGet catalogue.") { IsNotFound = true },
                 "Offline.App" => throw new AppSourceException("No connection."),
-                _ => new AppOffer(packageId, "Name of " + packageId, "P", "2.0") { NeedsAgreement = packageId == "Agree.App", FitsThisPc = packageId != "Arm.App" },
+                _ => new AppOffer(packageId, "Name of " + packageId, "P", "2.0") { Agreements = packageId == "Agree.App" ? [new PublisherAgreement("Terms", "", "")] : [], FitsThisPc = packageId != "Arm.App" },
             };
         }
 
         public UpdateCheck Check(CancellationToken cancellation) => throw new NotSupportedException();
         public AppSearch Find(string words, CancellationToken cancellation) => throw new NotSupportedException();
         public string? InstalledVersion(string packageId) => throw new NotSupportedException();
-        public string? Update(string packageId, string version, IProgress<string> activity, CancellationToken cancellation) => throw new NotSupportedException();
-        public string? Install(string packageId, string version, IProgress<string> activity, CancellationToken cancellation) => throw new NotSupportedException();
+        public string? Update(string packageId, string version, IReadOnlyList<PublisherAgreement> agreed, IProgress<string> activity, CancellationToken cancellation) => throw new NotSupportedException();
+        public string? Install(string packageId, string version, IReadOnlyList<PublisherAgreement> agreed, IProgress<string> activity, CancellationToken cancellation) => throw new NotSupportedException();
     }
 }

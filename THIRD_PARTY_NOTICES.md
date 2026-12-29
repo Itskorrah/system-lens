@@ -14,6 +14,8 @@ SystemLens includes these components in its release builds.
 | [SQLite](https://www.sqlite.org/copyright.html) | bundled with SQLitePCLRaw | Public domain | |
 | [Geist Mono](https://github.com/vercel/geist-font) font: Regular | 1.10.0 | [SIL Open Font License 1.1](src/SystemLens.App/Theme/Fonts/GeistMono-LICENSE.txt) | The Geist Project Authors |
 
+The list of apps to browse started from the one in [WinUtil](https://github.com/ChrisTitusTech/winutil) (MIT, Copyright (c) 2022 CT Tech Group LLC). The choice, categories and descriptions are our own.
+
 Tests also use [xUnit.net](https://github.com/xunit/xunit) (Apache-2.0). It is not part of a release.
 
 The font file is an unchanged copy from the official release. In a download its licence is `GeistMono-LICENSE.txt`.

@@ -18,7 +18,7 @@ public static class AppListCheck
     private const int AtOnce = 4;
 
     /// <summary>Uses the internet. Reads details only for apps that are not here yet, and one that fails does not stop the others.</summary>
-    public static IReadOnlyList<ListedApp> Compare(AppList list, IAppSource source, IProgress<LookedUp>? progress, CancellationToken cancellation)
+    public static IReadOnlyList<ListedApp> Compare(AppList list, IAppSource source, IProgress<LookedUp>? progress, CancellationToken cancellation, bool acceptsAgreements = false)
     {
         Dictionary<string, InstalledPackage> installed = source.Installed(cancellation)
             .Where(p => p.IsInCatalogue)
@@ -31,7 +31,7 @@ public static class AppListCheck
             string id = list.PackageIds[i];
             apps[i] = installed.TryGetValue(id, out InstalledPackage? here)
                 ? new ListedApp(here.PackageId, here.Name, ListedState.Installed, null) { InstalledVersion = here.Version }
-                : Look(id, source, cancellation);
+                : Look(id, source, acceptsAgreements, cancellation);
             progress?.Report(new LookedUp(Interlocked.Increment(ref finished), apps.Length));
         });
         return
@@ -42,13 +42,13 @@ public static class AppListCheck
         ];
     }
 
-    private static ListedApp Look(string id, IAppSource source, CancellationToken cancellation)
+    private static ListedApp Look(string id, IAppSource source, bool acceptsAgreements, CancellationToken cancellation)
     {
         try
         {
             AppOffer offer = source.Describe(id, cancellation);
-            ListedState state = offer.NeedsAgreement ? ListedState.NeedsAgreement : offer.FitsThisPc ? ListedState.CanInstall : ListedState.DoesNotFit;
-            return new ListedApp(offer.PackageId, offer.Name, state, offer.Obstacle) { Offer = offer };
+            ListedState state = offer.NeedsAgreement && !acceptsAgreements ? ListedState.NeedsAgreement : offer.FitsThisPc ? ListedState.CanInstall : ListedState.DoesNotFit;
+            return new ListedApp(offer.PackageId, offer.Name, state, offer.Obstacle(acceptsAgreements)) { Offer = offer };
         }
         catch (AppSourceException ex)
         {

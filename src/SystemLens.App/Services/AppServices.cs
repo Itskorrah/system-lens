@@ -129,6 +129,10 @@ public sealed class AppServices : IDisposable
     public ChangeMemory Memory => field ??= new ChangeMemory(History);
     public ProfileSwitch Profiles => field ??= new ProfileSwitch(History, Executor, Settings, WindowsSettings);
     public KnowledgeBase Knowledge { get; } = KnowledgeBase.Load();
+    public AppCatalogue Apps { get; } = AppCatalogue.Load();
+
+    /// <summary>Read each time, because the settings can change while a page is open.</summary>
+    public AppChoices AppChoices => AppChoices.Read(History.GetSetting);
     public CleanupCatalog Cleanup { get; } = CleanupCatalog.Load();
     public PreinstalledCatalog Preinstalled { get; } = PreinstalledCatalog.Load();
     public ServiceCatalog ServiceList { get; } = ServiceCatalog.Load();

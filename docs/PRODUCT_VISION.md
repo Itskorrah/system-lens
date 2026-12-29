@@ -22,7 +22,7 @@ Everyday users, gamers, developers and power users. A beginner should be able to
 ## Principles
 
 - **Evidence before advice.** Every recommendation shows what was measured, how sure it is and how to check the result. Normal behaviour is not a problem. There is no health score.
-- **Nothing hidden.** Discover, explain, preview, confirm, execute, verify, record, and restore where possible.
+- **Nothing hidden.** Discover, explain, preview, confirm, execute, verify, record, and restore where possible. Someone who installs many apps can switch off the preview for that, and only for that.
 - **Local first.** No account, no telemetry, no cloud service and no AI service that you must use.
 - **Explain in place.** Explanations sit next to the reading they explain and use values from your own PC.
 - **Depth over breadth.** A page ships when it works from end to end. Unfinished features stay out of the navigation.

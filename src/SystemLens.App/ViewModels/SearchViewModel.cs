@@ -252,6 +252,15 @@ public sealed partial class SearchViewModel : ObservableObject
         Apps(AppsTab.Installed, "Uninstall apps", "remove programs delete software");
         Apps(AppsTab.Updates, "App updates", "update upgrade newer new version winget outdated latest");
         Apps(AppsTab.Find, "Get new apps", "install download find software programs winget store");
+        foreach (BrowsePlace place in apps.Find.Categories.Concat(apps.Find.Sets))
+        {
+            Place(apps, place.IsSet ? $"Starter set: {place.Name}" : $"Get apps: {place.Name}", "install download browse category new software programs " + (place.IsSet ? "bundle several many at once setup new pc" : ""), () =>
+            {
+                apps.Tab = AppsTab.Find;
+                apps.Find.Open(place);
+            });
+        }
+
         Apps(AppsTab.Preinstalled, "Remove preinstalled apps", "debloat bloatware uninstall unwanted built-in store come with windows get back");
         Apps(AppsTab.Lists, "App lists", "save export import restore move new pc computer setup reinstall backup apps winget");
 
@@ -292,6 +301,8 @@ public sealed partial class SearchViewModel : ObservableObject
         Setting(SettingsPart.Look, "Light or dark look", "appearance theme mode colours colors black white night bright");
         Setting(SettingsPart.Look, "Custom look", "own colours colors colour color accent background text font size bigger larger zoom contrast readable appearance theme");
         Setting(SettingsPart.Look, "Text size", "bigger larger smaller font letters zoom scale custom look readable");
+        Setting(SettingsPart.Installing, "Install and update apps in one click", "without review confirmation at once immediately quick skip");
+        Setting(SettingsPart.Installing, "Accept publishers' agreements", "terms licence license eula accept for me");
         Setting(SettingsPart.Ending, "Ask before ending a task", "confirmation question dont show again end task kill immediately quick delete key");
         Setting(SettingsPart.Rights, "Administrator rights", "admin run as administrator elevated uac permission privileges user account control");
         Setting(SettingsPart.Measurements, "Keep a history of activity", "record measurements free space folder sizes stop recording");

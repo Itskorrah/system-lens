@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 using SystemLens.App.Controls;
 using SystemLens.App.Services;
 using SystemLens.Core.Actions;
+using SystemLens.Core.Apps;
 using SystemLens.Core.Changes;
 using SystemLens.Core.Formatting;
 using SystemLens.Core.History;
@@ -392,7 +393,7 @@ public sealed partial class HistoryViewModel : PageViewModel
 public enum ThemeChoice { System, Light, Dark, Custom }
 
 /// <summary>The parts of the page, in its order.</summary>
-public enum SettingsPart { Look, Ending, Rights, Measurements, Noticing, Recording, Sessions, Privacy, About }
+public enum SettingsPart { Look, Installing, Ending, Rights, Measurements, Noticing, Recording, Sessions, Privacy, About }
 
 public sealed partial class SettingsViewModel : PageViewModel
 {
@@ -453,6 +454,24 @@ public sealed partial class SettingsViewModel : PageViewModel
             _services.History.SetSetting(ActivityViewModel.AskSetting, value ? "on" : "off");
             OnPropertyChanged();
         }
+    }
+
+    public bool InstallsAtOnce
+    {
+        get => _services.AppChoices.StartsAtOnce;
+        set => Choose(AppChoices.AtOnceSetting, value, nameof(InstallsAtOnce));
+    }
+
+    public bool AcceptsAgreements
+    {
+        get => _services.AppChoices.AcceptsAgreements;
+        set => Choose(AppChoices.AgreementsSetting, value, nameof(AcceptsAgreements));
+    }
+
+    private void Choose(string setting, bool on, string property)
+    {
+        _services.History.SetSetting(setting, on ? "on" : "off");
+        OnPropertyChanged(property);
     }
 
     [ObservableProperty]
