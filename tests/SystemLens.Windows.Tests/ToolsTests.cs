@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.NetworkInformation;
 using SystemLens.Core.Actions;
+using SystemLens.Core.Apps;
 using SystemLens.Core.Connection;
 using SystemLens.Core.Features;
 using SystemLens.Core.Repair;
@@ -12,7 +13,15 @@ using SystemLens.Windows.Repair;
 
 namespace SystemLens.Windows.Tests;
 
+/// <summary>These tests interrupt the network and keep the machine busy, so they run by themselves.</summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class WholeMachine
+{
+    public const string Name = "Whole machine";
+}
+
 /// <summary>Windows features, repairs and name servers. Everything that changes something runs only on disposable machines.</summary>
+[Collection(WholeMachine.Name)]
 public class ToolsTests
 {
     private static readonly FeatureCatalog Features = FeatureCatalog.Load();
@@ -144,6 +153,64 @@ public class ToolsTests
         }
     }
 
+    /// <summary>Like Windows Update right after a reset: it starts, takes no orders at first, and then runs.</summary>
+    private sealed class StartingService : IServiceControl
+    {
+        private int _looks;
+        private bool _stopped;
+        public bool MayChange => true;
+        public IReadOnlyList<ServiceEntry> Read() => [];
+        public ServiceEntry? Read(string name) => name != "wuauserv" ? null
+            : _stopped ? new ServiceEntry(name, name, ServiceState.Stopped, 0, false)
+            : ++_looks < 4 ? new ServiceEntry(name, name, ServiceState.Starting, 1, false) : new ServiceEntry(name, name, ServiceState.Running, 1, true);
+        public void Start(string name) => _stopped = false;
+        public void Stop(string name) => _stopped = _looks >= 4 ? true : throw new System.ComponentModel.Win32Exception(1061);
+    }
+
+    [Fact]
+    public void A_service_that_is_still_starting_is_stopped_once_it_runs()
+    {
+        string windows = Directory.CreateTempSubdirectory("systemlens-update-").FullName;
+        try
+        {
+            string download = Path.Combine(windows, @"SoftwareDistribution\Download");
+            Directory.CreateDirectory(download);
+            Directory.CreateDirectory(Path.Combine(windows, "System32"));
+            _ = new UpdateRepair(new StartingService(), windows, () => true).Run("20260102030405", new Progress<string>(), CancellationToken.None);
+            Assert.True(Directory.Exists(download + ".before-reset-20260102030405"));
+        }
+        finally
+        {
+            Directory.Delete(windows, true);
+        }
+    }
+
+    private sealed class NoPackages : IStorePackages
+    {
+        public IReadOnlyList<StorePackage> Read() => [];
+        public StorePackage? Find(string familyName) => null;
+        public StoreVersion? Installed(string familyName) => null;
+        public void Remove(string fullName, IProgress<string> activity) => throw new InvalidOperationException();
+        public void PutBack(string familyName, IProgress<string> activity) => activity.Report("Setting up");
+    }
+
+    [Theory]
+    [InlineData(2, true)]
+    [InlineData(int.MaxValue, false)]
+    public void WinGet_gets_a_moment_to_answer_and_silence_is_not_called_a_success(int silentFor, bool works)
+    {
+        int asked = 0;
+        var repair = new WinGetRepair(new NoPackages(), () => _ = ++asked > silentFor ? 0 : throw new AppSourceException("No answer."), TimeSpan.FromSeconds(works ? 20 : 1));
+        if (works)
+        {
+            Assert.Contains("answers", repair.Run(null, new Progress<string>(), CancellationToken.None).Note, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.Contains("still does not answer. No answer.", Assert.Throws<InvalidOperationException>(() => repair.Run(null, new Progress<string>(), CancellationToken.None)).Message, StringComparison.Ordinal);
+        }
+    }
+
     [DisposableMachineFact]
     public async Task A_real_feature_goes_on_and_off()
     {
@@ -236,7 +303,7 @@ public class ToolsTests
             Assert.Skip("This machine comes without App Installer.");
         }
 
-        IStepHandler[] handlers = [new RepairStepHandler([new WinGetRepair(packages, new WinGetSource())])];
+        IStepHandler[] handlers = [new RepairStepHandler([new WinGetRepair(packages, WinGetSource.Ask)])];
         using var executor = new ActionExecutor(handlers, new NoJournal());
         await Run(executor, new PlanFactory(handlers).Repair(RepairKind.WinGet));
     }

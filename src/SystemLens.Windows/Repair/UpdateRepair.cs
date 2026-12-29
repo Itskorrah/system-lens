@@ -153,22 +153,26 @@ public sealed class UpdateRepair : IRepair
 
     private void Stop(string name)
     {
-        if (_services.Read(name)?.State is ServiceState.Running)
+        for (long start = Environment.TickCount64; _services.Read(name) is { State: not ServiceState.Stopped } service; Thread.Sleep(100))
         {
-            _services.Stop(name);
-        }
+            if (Environment.TickCount64 - start > Patience.TotalMilliseconds)
+            {
+                throw new InvalidOperationException($"The service {name} did not stop, so nothing was changed. An update may be running. Try again later.");
+            }
 
-        _ = SpinWait.SpinUntil(() => IsStopped(name), Patience);
-        if (!IsStopped(name))
-        {
-            throw new InvalidOperationException($"The service {name} did not stop, so nothing was changed. An update may be running. Try again later.");
+            // One that is still starting takes no orders yet, so it is asked as soon as it runs.
+            if (service is { State: ServiceState.Running, AcceptsStop: true })
+            {
+                try
+                {
+                    _services.Stop(name);
+                }
+                catch (System.ComponentModel.Win32Exception)
+                {
+                    // It changed its mind in between. The next look decides.
+                }
+            }
         }
-    }
-
-    private bool IsStopped(string name)
-    {
-        Thread.Sleep(100); // Each look opens the service manager, so not as often as possible.
-        return _services.Read(name)?.State is ServiceState.Stopped or null;
     }
 
     /// <summary>Windows starts these services again whenever something asks for them, so one that came back is stopped again.</summary>

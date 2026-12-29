@@ -174,7 +174,7 @@ public sealed class NetworkRepair : IRepair
             input![name] = value is int[] costs ? Array.ConvertAll(costs, c => (ushort)c) : value;
         }
 
-        using ManagementBaseObject answer = row.InvokeMethod(method, input, null);
+        using ManagementBaseObject answer = row.InvokeMethod(method, input, null) ?? throw new InvalidOperationException("Windows gave no answer about the adapter.");
         return Convert.ToUInt32(answer["ReturnValue"], CultureInfo.InvariantCulture) switch
         {
             0 => false,
@@ -201,7 +201,7 @@ public sealed class NetworkRepair : IRepair
         try
         {
             using var cache = new ManagementClass(@"\\.\root\StandardCimv2", "MSFT_DNSClientCache", null);
-            _ = cache.InvokeMethod("Clear", null);
+            using ManagementBaseObject? nothing = cache.InvokeMethod("Clear", (ManagementBaseObject?)null, null); // Windows answers with nothing at all, which the shorter call cannot take.
         }
         catch (Exception ex) when (ex is ManagementException or COMException)
         {

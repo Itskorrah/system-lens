@@ -5,8 +5,10 @@ using SystemLens.Core.Repair;
 namespace SystemLens.Windows.Repair;
 
 /// <summary>Registers App Installer again, from the copy that Windows keeps.</summary>
-public sealed class WinGetRepair(IStorePackages packages, IAppSource source) : IRepair
+/// <param name="ask">Fails with an <see cref="AppSourceException"/> while WinGet does not answer. It must not need the internet.</param>
+public sealed class WinGetRepair(IStorePackages packages, Action ask, TimeSpan? patience = null) : IRepair
 {
+    private readonly TimeSpan _patience = patience ?? TimeSpan.FromSeconds(20);
     private const string Family = "Microsoft.DesktopAppInstaller_8wekyb3d8bbwe";
     private const string Works = "answers";
 
@@ -16,7 +18,7 @@ public sealed class WinGetRepair(IStorePackages packages, IAppSource source) : I
     {
         try
         {
-            _ = source.InstalledVersion("Microsoft.AppInstaller"); // Asks only for what is on this PC.
+            ask();
             return new StepState(Works, "Answers");
         }
         catch (AppSourceException)
@@ -34,7 +36,23 @@ public sealed class WinGetRepair(IStorePackages packages, IAppSource source) : I
     public StepOutcome Run(string? saved, IProgress<string> activity, CancellationToken cancellation)
     {
         packages.PutBack(Family, activity);
-        return new StepOutcome(null, "App Installer is set up again, and WinGet answers.");
+        activity.Report("Asking WinGet");
+        for (long start = Environment.TickCount64; ; Thread.Sleep(500)) // It needs a moment after it was set up.
+        {
+            try
+            {
+                ask();
+                return new StepOutcome(null, "App Installer is set up again, and WinGet answers.");
+            }
+            catch (AppSourceException ex) when (Environment.TickCount64 - start >= _patience.TotalMilliseconds)
+            {
+                throw new InvalidOperationException("App Installer is set up again, but WinGet still does not answer. " + ex.Message, ex);
+            }
+            catch (AppSourceException) when (!cancellation.IsCancellationRequested)
+            {
+                // Not yet.
+            }
+        }
     }
 
     public void PutBack(string saved, IProgress<string> activity, CancellationToken cancellation) => throw new InvalidOperationException("There is nothing to undo.");
