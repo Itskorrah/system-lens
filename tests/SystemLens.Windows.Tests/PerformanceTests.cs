@@ -26,7 +26,7 @@ public class PerformanceTests
         Assert.True(now.Megahertz is null or > 100);
         Assert.All(now.Drives, d => Assert.True(d.ActivePercent is null or (>= 0 and <= 100)));
         Assert.All(now.Adapters, a => Assert.True(a.Name.Length > 0 && a.Device.Length > 0 && a.ReceivedBytesPerSecond >= 0));
-        Assert.All(now.Cards, c => Assert.True(c.Name.Length > 0 && c.BusyPercent is >= 0 and <= 100));
+        Assert.All(now.Cards, c => Assert.True(c.Name.Length > 0 && c.BusyPercent is null or (>= 0 and <= 100)));
 
         source.Dispose();
         Assert.Empty(source.Read().Drives); // SystemLens closes while a reading waits.

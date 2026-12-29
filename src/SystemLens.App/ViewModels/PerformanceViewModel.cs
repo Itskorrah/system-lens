@@ -304,8 +304,8 @@ public sealed partial class PerformanceViewModel(AppServices services, SystemSta
         part.Device = card.Name;
         CardLoad? Of(PerformanceReading r) => r.Cards.FirstOrDefault(c => c.Id == card.Id);
         part.Main.Chart = Line(now.At, r => Of(r)?.BusyPercent, 100, ValueKind.Percent);
-        part.Main.Value = Format.Percent(card.BusyPercent);
-        part.Value = Join(Format.Percent(card.BusyPercent), Degrees(card.Temperature));
+        part.Main.Value = Percent(card.BusyPercent);
+        part.Value = Join(Percent(card.BusyPercent), Degrees(card.Temperature));
 
         // Many cards list engines that never do anything. One that was busy once stays, so that nothing jumps.
         foreach (string engine in card.Engines.Where(e => EngineNames.IsUsual(e.Key) || e.Value >= 1 || part.More.Any(m => m.Label == EngineNames.Of(e.Key))).Select(e => e.Key).OrderByDescending(EngineNames.IsUsual).ThenBy(e => e, StringComparer.Ordinal))

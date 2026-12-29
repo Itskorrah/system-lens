@@ -37,6 +37,30 @@ public class PerformancePageTests
     });
 
     [Fact]
+    public Task Details_follow_a_process_and_keep_its_last_reading() => Ui.WithDemo(async (shell, services) =>
+    {
+        ActivityViewModel page = Open(shell);
+        await Ui.Until(() => page.Rows.Any(r => r.Name == "Photo Studio"));
+        page.Selected = page.Rows.Single(r => r.Name == "Photo Studio");
+        page.ShowDetails();
+        ProcessDetailsViewModel details = shell.Details!;
+        await details.Loading;
+        void Feed(long? megabytes) => services.Monitor.Feed(services.Monitor.Samples.Latest! with
+        {
+            Processes = [.. services.Monitor.Processes.Where(p => megabytes is not null || p.Id != details.Selected.Process.Id)
+                .Select(p => p.Id == details.Selected.Process.Id ? p with { PrivateWorkingSetBytes = megabytes!.Value << 20 } : p)],
+        });
+        string Memory() => details.Facts.Single(f => f.Label == "Memory").Value;
+
+        Feed(777);
+        Assert.StartsWith("777 MB", Memory(), StringComparison.Ordinal);
+        Feed(null);
+        Assert.StartsWith("777 MB", Memory(), StringComparison.Ordinal);
+        Assert.Equal("It has ended. These are its last readings.", details.Note);
+        Assert.Contains(details.Facts, f => f.Label == "Read and written");
+    });
+
+    [Fact]
     public Task Details_say_what_is_not_known() => Ui.WithDemo(async (shell, _) =>
     {
         ActivityViewModel page = Open(shell);
