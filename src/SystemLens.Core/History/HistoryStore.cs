@@ -322,8 +322,6 @@ public sealed class HistoryStore : IActionJournal, IDisposable
 
     public void ClearMeasurements() => Execute("DELETE FROM minute; DELETE FROM volume; DELETE FROM folder; DELETE FROM app_use;");
 
-    public void ClearAppUses() => Execute("DELETE FROM app_use");
-
     public void Begin(ActionRun run)
     {
         lock (_gate)

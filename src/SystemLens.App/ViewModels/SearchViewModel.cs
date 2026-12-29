@@ -294,6 +294,7 @@ public sealed partial class SearchViewModel : ObservableObject
         Setting(SettingsPart.Ending, "Ask before ending a task", "confirmation question dont show again end task kill immediately quick delete key");
         Setting(SettingsPart.Rights, "Administrator rights", "admin run as administrator elevated uac permission privileges user account control");
         Setting(SettingsPart.Measurements, "Keep a history of activity", "record measurements free space folder sizes stop recording");
+        Setting(SettingsPart.Measurements, "Keep what each app uses", "app history usage names record turn off stop privacy");
         Setting(SettingsPart.Measurements, "Erase recorded measurements", "delete clear remove history data activity");
         Setting(SettingsPart.Noticing, "Notice what changed", "remember how this pc looked noticing changes startup versions watch");
         Setting(SettingsPart.Noticing, "Erase what was remembered", "delete clear remove forget changes data");

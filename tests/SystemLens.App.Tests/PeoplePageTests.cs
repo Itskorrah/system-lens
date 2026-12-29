@@ -1,5 +1,9 @@
+using System.IO;
+using System.Windows.Threading;
+using SystemLens.App.Services;
 using SystemLens.App.ViewModels;
 using SystemLens.Core.Actions;
+using SystemLens.Core.History;
 using SystemLens.Core.Telemetry;
 
 namespace SystemLens.App.Tests;
@@ -80,6 +84,63 @@ public class PeoplePageTests
         Assert.Same(row, page.Selected);
     });
 
+    /// <summary>One app that is always half busy, on a clock that runs forty times too fast.</summary>
+    private sealed class Busy : ITelemetrySource
+    {
+        private readonly DateTimeOffset _start = DateTimeOffset.Now;
+        private int _reads;
+
+        public SystemSample Read(bool includeProcesses)
+        {
+            TimeSpan passed = TimeSpan.FromSeconds(40 * _reads++);
+            return new SystemSample
+            {
+                At = _start + passed,
+                Memory = new MemoryReading(8, 4, 4, 8, 1),
+                Processes = includeProcesses ? [new ProcessReading(7, 1, "busy.exe", _start.AddHours(-1), 50, 1, 1, 0, 0, 1, 1) { ProcessorTicks = TimeSpan.FromHours(1).Ticks + (passed.Ticks / 2), IoBytes = _reads }] : [],
+            };
+        }
+
+        public void Dispose()
+        {
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Only_a_wanted_app_history_is_written(bool isWanted) => Ui.Run(async () =>
+    {
+        string folder = Directory.CreateTempSubdirectory("systemlens-test-").FullName;
+        using (var history = new HistoryStore(Path.Combine(folder, "history.db")))
+        {
+            using (var monitor = new MonitorService(new Busy(), history, Dispatcher.CurrentDispatcher, all => all.ToDictionary(p => p.Id, _ => new ProcessFacts(null, "Busy app", null, false, false))))
+            {
+                Assert.False(monitor.KeepsApps); // As delivered.
+                monitor.KeepsApps = isWanted;
+                monitor.Start();
+                DateTimeOffset end = DateTimeOffset.Now.AddSeconds(isWanted ? 30 : 5);
+                while (DateTimeOffset.Now < end && history.AppUses(DateOnly.MinValue).Count == 0)
+                {
+                    await Task.Delay(100);
+                }
+            }
+
+            if (isWanted)
+            {
+                AppUse use = Assert.Single(history.AppUses(DateOnly.MinValue));
+                Assert.Equal(("busy.exe", "Busy app"), (use.Program, use.Title));
+                Assert.InRange(use.ProcessorTime, TimeSpan.FromSeconds(39), TimeSpan.FromMinutes(20)); // Not the hour before.
+            }
+            else
+            {
+                Assert.Empty(history.AppUses(DateOnly.MinValue));
+            }
+        }
+
+        Directory.Delete(folder, recursive: true);
+    });
+
     [Fact]
     public Task App_history_is_a_choice_and_says_so() => Ui.WithDemo(async (shell, services) =>
     {
@@ -92,7 +153,7 @@ public class PeoplePageTests
         Assert.True(page.Rows[0].Time > time);
 
         shell.Settings.KeepsApps = false;
-        services.History.ClearAppUses();
+        services.History.ClearMeasurements();
         page.Load();
         Assert.True(page.IsOffered && page.Rows.Count == 0);
         page.Keep();
