@@ -147,6 +147,10 @@ public sealed record GameSession
     /// <summary>Set when the seconds are not here: in lists, and for sessions of which only the summary was kept.</summary>
     public SessionDigest? Digest { get; init; }
 
+    /// <summary>What the user wrote down about it. Stored beside the session, like its name.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public SessionNotes? Notes { get; init; }
+
     /// <summary>The user wants to keep every second of it. This is stored beside the session, not in it.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool IsKept { get; init; }
@@ -178,4 +182,13 @@ public sealed record GameSession
         double[] known = [.. Timeline.Where(s => s.Counts).Select(reading).OfType<double>()];
         return known.Length == 0 ? null : known.Count(condition) / (double)known.Length;
     }
+}
+
+/// <summary>What SystemLens cannot see and the user can write down.</summary>
+/// <param name="Resolution">Inside the game, which can differ from the window.</param>
+/// <param name="Settings">Such as "high, ray tracing off".</param>
+public sealed record SessionNotes(string Resolution = "", string Settings = "", string Text = "")
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsEmpty => (Resolution + Settings + Text).Length == 0;
 }

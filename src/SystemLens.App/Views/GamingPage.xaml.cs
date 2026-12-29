@@ -83,6 +83,16 @@ public partial class GamingPage : UserControl
         }
     }
 
+    private void OnNotesLeft(object sender, KeyboardFocusChangedEventArgs e) => (DataContext as GamingViewModel)?.SaveNotes();
+
+    /// <summary>For screenshots: opens or closes the comparison with earlier sessions and scrolls to it.</summary>
+    internal void ShowUsual(bool open)
+    {
+        UsualPart.IsExpanded = NotesPart.IsExpanded = open;
+        UpdateLayout();
+        DetailScroll.ScrollToVerticalOffset(open ? UsualPart.TranslatePoint(default, (UIElement)DetailScroll.Content).Y : 0);
+    }
+
     private void OnAccessToggled(object sender, RoutedEventArgs e) => ShareHeight();
 
     internal void ShowAccess() => AccessHelp.IsExpanded = !AccessHelp.IsExpanded;

@@ -21,6 +21,19 @@ public sealed record Metric(string Key, MetricGroup Group, string Label, MetricU
     /// <summary>With {0} for the second number.</summary>
     public string SecondText { get; init; } = "at most {0}";
 
+    /// <summary>The label with what it is about, for places that show numbers of all groups together.</summary>
+    public string FullName => Group switch
+    {
+        MetricGroup.Stutters when Key == "stutterrate" => "Stutters a minute",
+        MetricGroup.Screen => InGroup("Screen"),
+        MetricGroup.Graphics => InGroup("Graphics card"),
+        MetricGroup.Processor => InGroup("Processor"),
+        MetricGroup.Network => InGroup("Network"),
+        _ => Label,
+    };
+
+    private string InGroup(string group) => $"{group}: {char.ToLower(Label[0], CultureInfo.CurrentCulture)}{Label[1..]}";
+
     /// <summary>Null when the session has no reading for it.</summary>
     public double? Value(GameSession session) => session.Digest is { } digest ? digest.Values.GetValueOrDefault(Key)?[0] : Read(session);
 

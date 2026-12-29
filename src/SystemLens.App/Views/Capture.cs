@@ -328,6 +328,10 @@ internal static class Capture
             }
 
             GamingPage page = TableKeys.Descendants<GamingPage>(window).First();
+            view.Current = view.Rows.Where(r => r.Game == "Star Courier").OrderBy(r => r.SortedAt).First(r => r.AverageValue > 90);
+            page.ShowUsual(true);
+            await Shoot(before + "gaming-usual" + after, width, height, scale);
+            page.ShowUsual(false);
             foreach (Core.Gaming.MetricGroup kind in after.Length > 0 ? Enum.GetValues<Core.Gaming.MetricGroup>() : [Core.Gaming.MetricGroup.Frames, Core.Gaming.MetricGroup.Graphics])
             {
                 view.Current = view.Rows.First(r => kind == Core.Gaming.MetricGroup.Stutters ? r.App == "OldQuest" : r.Name == "New driver");
@@ -362,6 +366,32 @@ internal static class Capture
             view.First = view.Second;
             view.Second = view.Rows.First(r => r.Name == "Fine textures");
             await Shoot(before + "gaming-same" + after, width, height, scale);
+            view.Second = view.Rows.First(r => r.App == "OldQuest");
+            await Shoot(before + "gaming-sidebyside" + after, width, height, scale);
+            view.Trend.Way = CompareWay.Time;
+            await Shoot(before + "gaming-time" + after, width, height, scale);
+            view.Trend.Way = CompareWay.Change;
+            view.Trend.Change = view.Trend.Changes.First(c => c.Change.Kind == Core.Gaming.GameChangeKind.Driver);
+            await Shoot(before + "gaming-change" + after, width, height, scale);
+            view.Trend.Way = CompareWay.Runs;
+            await Shoot(before + "gaming-runs" + after, width, height, scale);
+            view.Trend.What = "new driver";
+            view.Trend.BeginRuns();
+            Core.Gaming.GameSession[] runs = [.. view.Trend.Of("Star Courier").Where(s => s.CountedSeconds is > 240 and < 450 && s.Name.Length == 0).OrderBy(s => s.StartedAt)];
+            await Shoot(before + "gaming-runs-first" + after, width, height, scale);
+            view.Trend.Offer(runs[0]);
+            view.Trend.Offer(runs[1]);
+            view.Trend.Offer(runs[2]);
+            await Shoot(before + "gaming-runs-change" + after, width, height, scale);
+            view.Trend.ChangeMade();
+            foreach (Core.Gaming.GameSession run in runs.Where(r => r.Context!.DriverVersion != runs[0].Context!.DriverVersion).Take(3))
+            {
+                view.Trend.Offer(run);
+            }
+
+            await Shoot(before + "gaming-runs-done" + after, width, height, scale);
+            view.Trend.EndRuns();
+            view.Trend.Way = CompareWay.Pair;
             view.Tab = GamingTab.Method;
             await Shoot(before + "gaming-method" + after, width, height, scale);
             view.Tab = GamingTab.Sessions;

@@ -104,7 +104,8 @@ public class GamingFlowTests
 
         page.Second = page.Rows.Single(r => r.App == "OldQuest");
         Assert.Empty(page.Measures);
-        Assert.Contains("different apps", page.ComparisonHeadline, StringComparison.Ordinal);
+        Assert.StartsWith("These are different games", page.ComparisonHeadline, StringComparison.Ordinal);
+        Assert.NotEmpty(page.Numbers);
     });
 
     [Fact]
@@ -236,6 +237,93 @@ public class GamingFlowTests
         page.ToggleKeep();
         services.History.ReduceSessions(DateTimeOffset.UtcNow.AddYears(1));
         Assert.Equal([page.Current!.Id], services.History.Sessions().Where(s => s.HasSeconds).Select(s => s.Id));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task A_game_is_followed_over_time_and_around_a_change() => WithPage(async (shell, _, page) =>
+    {
+        await shell.Changes.RefreshAsync();
+        page.Current = page.Rows.Where(r => r.Game == "Star Courier").OrderBy(r => r.SortedAt).First(r => r.Session.Context!.GameBuild == "1039871" && r.AverageValue > 90);
+        Assert.StartsWith("This session ran better", page.UsualHeadline, StringComparison.Ordinal);
+        Assert.Contains(page.UsualDetail.Single(d => d.Label == "Set up differently").Items, i => i.Text.StartsWith("Graphics driver: ", StringComparison.Ordinal));
+        page.Current = page.Rows.First(r => r.Name == "Vertical sync on");
+        Assert.Contains("held by the display", page.UsualHeadline, StringComparison.Ordinal);
+        page.Current = page.Rows.Single(r => r.App == "OldQuest");
+        Assert.StartsWith("Not known yet", page.UsualHeadline, StringComparison.Ordinal);
+
+        page.Tab = GamingTab.Compare;
+        TrendViewModel trend = page.Trend;
+        trend.Way = CompareWay.Time;
+        Assert.Equal("Star Courier", trend.Game);
+        Assert.Equal(13, trend.Chart!.Points.Count);
+        Assert.Contains(trend.Marks, m => m.Title.StartsWith("Graphics driver", StringComparison.Ordinal));
+        Assert.Contains(trend.Marks, m => m.Title.StartsWith("Game build", StringComparison.Ordinal));
+        trend.Metric = trend.Metrics.Single(m => m.Key == "temperature");
+        Assert.Contains("°C", trend.ChartNote, StringComparison.Ordinal);
+
+        trend.Change = trend.Changes.First(c => c.Change.Kind == GameChangeKind.Driver);
+        Assert.StartsWith("After this change, Star Courier ran better", trend.ChangeHeadline, StringComparison.Ordinal);
+        Assert.Contains("Each of these could be the reason as well.", trend.ChangeDetail.Single(d => d.Label == "Also changed").Items[^1].Text, StringComparison.Ordinal);
+        trend.Game = "Old Quest";
+        Assert.Null(trend.Chart);
+        Assert.Empty(trend.Changes);
+    });
+
+    [Fact]
+    public Task A_benchmark_leads_through_six_runs() => WithPage(async (shell, services, page) =>
+    {
+        page.Tab = GamingTab.Compare;
+        TrendViewModel trend = page.Trend;
+        trend.Way = CompareWay.Runs;
+        Assert.False(trend.BeginRunsCommand.CanExecute(null));
+        trend.What = "shadows on low";
+        trend.BeginRuns();
+        await page.StartRunAsync();
+        Assert.True(page.IsRecording);
+        await Task.Delay(500); // The demo runs thirty times as fast.
+        await page.StopAsync();
+        Assert.Contains("shorter than 30 seconds", trend.RunProblem, StringComparison.Ordinal);
+        Assert.Equal((GamingTab.Compare, "Run 1 of 3 before the change"), (page.Tab, trend.RunTitle));
+
+        GameSession[] runs = [.. trend.Of("Star Courier").Where(s => s.CountedSeconds is > 240 and < 450 && s.Name.Length == 0).OrderBy(s => s.StartedAt)];
+        GameSession[] old = [.. runs.Where(r => r.Context!.DriverVersion == runs[0].Context!.DriverVersion).Take(3)];
+        Assert.Equal("shadows on low: before", trend.Offer(old[0]));
+        trend.Offer(old[1]);
+        trend.TakeBack();
+        Assert.Equal("Run 2 of 3 before the change", trend.RunTitle);
+        trend.Offer(old[1]);
+        trend.Offer(old[2]);
+        Assert.True(trend.WaitsForChange);
+        Assert.Null(trend.Offer(old[0])); // Recorded while the change is made, so it is no run.
+
+        // A restart of the PC in between.
+        var again = new TrendViewModel(services, new ChangeState(services, shell.State));
+        again.Update(page.AllRows);
+        Assert.Equal(BenchmarkStep.Change, again.RunStep);
+        trend.ChangeMade();
+        foreach (GameSession run in runs.Where(r => r.Context!.DriverVersion != old[0].Context!.DriverVersion).Take(3))
+        {
+            Assert.Equal("shadows on low: after", trend.Offer(run));
+        }
+
+        Assert.StartsWith("With “shadows on low”, Star Courier ran better", trend.RunHeadline, StringComparison.Ordinal);
+        Assert.NotNull(trend.RunTable);
+        trend.EndRuns();
+        Assert.False(trend.IsRunning);
+        Assert.Null(services.History.GetSetting(Benchmark.Setting));
+    });
+
+    [Fact]
+    public Task Notes_stay_with_a_session() => WithPage((_, services, page) =>
+    {
+        page.Current = page.Rows.First(r => r.Name == "New driver");
+        (page.NotedResolution, page.NotedSettings, page.NotedText) = (" 1440p ", "high", "");
+        page.SaveNotes();
+        Assert.Equal("1440p, high", page.NotesSummary);
+        Assert.Equal(new SessionNotes("1440p", "high"), services.History.Session(page.Current!.Id)!.Notes);
+        page.Current = page.Rows.First(r => r.App == "OldQuest");
+        Assert.Equal("", page.NotedResolution);
         return Task.CompletedTask;
     });
 

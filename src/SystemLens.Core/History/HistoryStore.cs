@@ -221,14 +221,14 @@ public sealed class HistoryStore : IActionJournal, IDisposable
             Summarise(id);
         }
 
-        return [.. Query("SELECT id, name, summary, keep, reduced FROM session WHERE summary IS NOT NULL ORDER BY at DESC, id DESC",
-            r => SessionData.Read(r.GetFieldValue<byte[]>(2)) is { } session ? session with { Id = r.GetInt64(0), Name = r.GetString(1), IsKept = r.GetInt64(3) != 0, HasSeconds = r.GetInt64(4) == 0 && !session.IsPlayTimeOnly } : null).OfType<GameSession>()];
+        return [.. Query("SELECT id, name, summary, keep, reduced, notes FROM session WHERE summary IS NOT NULL ORDER BY at DESC, id DESC",
+            r => SessionData.Read(r.GetFieldValue<byte[]>(2)) is { } session ? session with { Id = r.GetInt64(0), Name = r.GetString(1), IsKept = r.GetInt64(3) != 0, HasSeconds = r.GetInt64(4) == 0 && !session.IsPlayTimeOnly, Notes = Notes(r, 5) } : null).OfType<GameSession>()];
     }
 
     /// <summary>One session with everything that is still kept of it. Null when it is gone or cannot be read.</summary>
     public GameSession? Session(long id) =>
-        Query("SELECT name, data, keep, reduced FROM session WHERE id = $a",
-            r => SessionData.Read(r.GetFieldValue<byte[]>(1)) is { } session ? session with { Id = id, Name = r.GetString(0), IsKept = r.GetInt64(2) != 0, HasSeconds = r.GetInt64(3) == 0 && !session.IsPlayTimeOnly } : null, id) is [{ } found] ? found : null;
+        Query("SELECT name, data, keep, reduced, notes FROM session WHERE id = $a",
+            r => SessionData.Read(r.GetFieldValue<byte[]>(1)) is { } session ? session with { Id = id, Name = r.GetString(0), IsKept = r.GetInt64(2) != 0, HasSeconds = r.GetInt64(3) == 0 && !session.IsPlayTimeOnly, Notes = Notes(r, 4) } : null, id) is [{ } found] ? found : null;
 
     /// <summary>The number of the last session that was saved, to notice a new one cheaply.</summary>
     public long NewestSession() => Query("SELECT COALESCE(MAX(id), 0) FROM session", r => r.GetInt64(0))[0];
@@ -269,6 +269,20 @@ public sealed class HistoryStore : IActionJournal, IDisposable
     public void RemoveGameChoice(string place) => Execute("DELETE FROM game WHERE place = $a", place);
 
     public void RenameSession(long id, string name) => Execute("UPDATE session SET name = $b WHERE id = $a", id, name);
+
+    public void SetNotes(long id, SessionNotes notes) => Execute("UPDATE session SET notes = $b WHERE id = $a", id, notes.IsEmpty ? null : JsonSerializer.Serialize(notes));
+
+    private static SessionNotes? Notes(SqliteDataReader row, int column)
+    {
+        try
+        {
+            return row.IsDBNull(column) ? null : JsonSerializer.Deserialize<SessionNotes>(row.GetString(column));
+        }
+        catch (JsonException)
+        {
+            return null; // The session itself is worth more than its notes.
+        }
+    }
 
     public void RemoveSession(long id) => Execute("DELETE FROM session WHERE id = $a", id);
 
@@ -419,10 +433,10 @@ public sealed class HistoryStore : IActionJournal, IDisposable
                 """);
         }
 
-        else if (Query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'game'", r => 1).Count == 0
+        else if (Query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'session' AND sql LIKE '%notes%'", r => 1).Count == 0
             && Query("PRAGMA quick_check(1)", r => r.GetString(0)) is not ["ok"])
         {
-            // Version 1.1 adds to the file once. A damaged one stays exactly as it is, so that it can be put aside whole.
+            // Version 1.1 adds columns to the file once. A damaged one stays exactly as it is, so that it can be put aside whole.
             throw new SqliteException("The history file is damaged.", Damaged);
         }
 
@@ -437,7 +451,7 @@ public sealed class HistoryStore : IActionJournal, IDisposable
         // The window and the automatic recorder can start at the same moment, so the look and the change belong together.
         Execute("BEGIN IMMEDIATE");
         var columns = new HashSet<string>(Query("SELECT name FROM pragma_table_info('session')", r => r.GetString(0)));
-        foreach ((string name, string kind) in new[] { ("summary", "BLOB"), ("keep", "INTEGER NOT NULL DEFAULT 0"), ("reduced", "INTEGER NOT NULL DEFAULT 0") })
+        foreach ((string name, string kind) in new[] { ("summary", "BLOB"), ("keep", "INTEGER NOT NULL DEFAULT 0"), ("reduced", "INTEGER NOT NULL DEFAULT 0"), ("notes", "TEXT") })
         {
             if (!columns.Contains(name))
             {

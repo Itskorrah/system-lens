@@ -21,6 +21,7 @@ public partial class App : Application
     private AppServices? _services;
     private ShellViewModel? _shell;
     private ThemeChoice _theme;
+    private string? _captureFolder;
 
     static App()
     {
@@ -61,6 +62,7 @@ public partial class App : Application
         bool demo = e.Args.Contains("--demo");
         int capture = Array.IndexOf(e.Args, "--capture");
         string? captureFolder = capture >= 0 && capture + 1 < e.Args.Length ? e.Args[capture + 1] : null;
+        _captureFolder = captureFolder;
         if (!demo && captureFolder is null)
         {
             // Two copies would record history twice and could run two changes at once.
@@ -141,6 +143,12 @@ public partial class App : Application
     /// <summary>Says what went wrong and keeps going, because a change or its undo may be on screen. Repeated failures end the app.</summary>
     private void OnUnexpected(object sender, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e)
     {
+        if (_captureFolder is { } folder)
+        {
+            System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "failed.txt"), e.Exception.ToString());
+            Environment.Exit(1); // The pictures would show the notice instead of the screen.
+        }
+
         if (_shell is null || ++_failures > 5)
         {
             MessageBox.Show("SystemLens has to close because of an error it did not expect.\n\n" + e.Exception.Message, "SystemLens", MessageBoxButton.OK, MessageBoxImage.Error);

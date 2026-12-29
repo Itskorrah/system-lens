@@ -10,6 +10,8 @@ public enum Verdict { Unknown, NoRealDifference, Better, Worse }
 /// <param name="Normal">How much two runs of the same thing may differ, in the same unit.</param>
 public sealed record ComparedMeasure(string Name, string Topic, string Before, string After, string Difference, string Normal, Verdict Verdict);
 
+public sealed record NumberPair(string Label, string First, string Second, string Explanation);
+
 /// <summary>
 /// Sets two sessions of one app side by side. No two runs of a game are the same, so a difference counts only when it is
 /// larger than what runs normally differ by.
@@ -30,6 +32,9 @@ public sealed record SessionComparison
     /// <summary>Where "normal" comes from.</summary>
     public string Basis { get; init; } = "";
 
+    /// <summary>Every number that both sessions have, without a judgement.</summary>
+    public IReadOnlyList<NumberPair> Numbers { get; init; } = [];
+
     /// <summary>What makes the comparison weaker than it looks.</summary>
     public IReadOnlyList<string> Cautions { get; init; } = [];
 
@@ -38,6 +43,16 @@ public sealed record SessionComparison
         if (Refuse(before, after) is { } refusal)
         {
             return new SessionComparison { Refusal = refusal, Headline = refusal, Verdict = Verdict.Unknown };
+        }
+
+        if (!IsSameGame(before, after))
+        {
+            return new SessionComparison
+            {
+                Headline = "These are different games, so neither session is better or worse. This only shows them side by side.",
+                Verdict = Verdict.Unknown,
+                Numbers = [.. SideBySide(before, after)],
+            };
         }
 
         FrameSummary a = before.Frames!;
@@ -61,6 +76,7 @@ public sealed record SessionComparison
                 ? "“Normal” comes from your runs with the same name and from how much each session varied within itself. The largest of these counts."
                 : $"“Normal” is at least {Percent(LeastForAverage)} for the average and {Percent(LeastForSlowest)} for the slowest frames, or more if a session varied a lot within itself. SystemLens would know it better from repeated runs: record each setup two or three times and give the runs the same name.",
             Cautions = [.. Weaknesses(before, after, LimitReport.Of(before), LimitReport.Of(after))],
+            Numbers = [.. SideBySide(before, after)],
         };
     }
 
@@ -93,9 +109,19 @@ public sealed record SessionComparison
         return (shown, between.Length - shown.Length);
     }
 
+    /// <summary>Sessions of one game can run under two program names, for example with another graphics interface.</summary>
+    public static bool IsSameGame(GameSession one, GameSession other) =>
+        one.App.Equals(other.App, StringComparison.OrdinalIgnoreCase) || (one.Game is { } game && game.Equals(other.Game, StringComparison.OrdinalIgnoreCase));
+
+    private static IEnumerable<NumberPair> SideBySide(GameSession one, GameSession other) =>
+        from metric in SessionMetrics.All
+        let first = metric.Text(one)
+        let second = metric.Text(other)
+        where first is not null && second is not null
+        select new NumberPair(metric.FullName, first, second, metric.Explanation);
+
     private static string? Refuse(GameSession before, GameSession after) =>
         before.Id == after.Id ? "Choose two different sessions."
-        : !before.App.Equals(after.App, StringComparison.OrdinalIgnoreCase) ? "These sessions are of different apps, so comparing them says nothing."
         : before.Frames is null || after.Frames is null ? "At least one of these sessions has no frame rate, so they cannot be compared."
         : before.LostRecords > 0 || after.LostRecords > 0 ? "Some records went missing in at least one of these sessions, so its numbers are not reliable enough to compare."
         : before.CountedSeconds < FewestSeconds || after.CountedSeconds < FewestSeconds ? $"At least one of these sessions counts less than {FewestSeconds:0} seconds, which is too short to compare."
@@ -167,7 +193,7 @@ public sealed record SessionComparison
             "± " + normal.ToString("0.0", CultureInfo.CurrentCulture), Math.Abs(change) <= normal ? Verdict.NoRealDifference : change < 0 ? Verdict.Better : Verdict.Worse);
     }
 
-    private static Verdict Overall(params Verdict[] verdicts) =>
+    internal static Verdict Overall(params Verdict[] verdicts) =>
         verdicts.Contains(Verdict.Better) && verdicts.Contains(Verdict.Worse) ? Verdict.Unknown
         : verdicts.Contains(Verdict.Better) ? Verdict.Better
         : verdicts.Contains(Verdict.Worse) ? Verdict.Worse
@@ -233,6 +259,11 @@ public sealed record SessionComparison
         if (before.Frames!.Source != after.Frames!.Source)
         {
             yield return "The frames were counted in different ways, for example because the game used another graphics interface.";
+        }
+
+        foreach (SetupDifference difference in GameHistory.Differences([before], [after]).Where(d => d.Label.EndsWith("in your notes", StringComparison.Ordinal)))
+        {
+            yield return $"{difference.Label}: “{difference.Usual}” in the first session and “{difference.Now}” in the second.";
         }
 
         yield return "SystemLens cannot see which scene, resolution or graphics settings you used. The comparison is fair only if they were the same.";

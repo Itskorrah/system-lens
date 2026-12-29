@@ -34,7 +34,9 @@ internal sealed class DemoGameRecorder(ITelemetrySource telemetry) : IGameRecord
         void Add(string app, string name, double daysAgo, int seconds, DemoScene scene, string? problem = null)
         {
             RawSession raw = Make(app, now.AddDays(-daysAgo), seconds, daysAgo > 14 ? scene with { Driver = "32.0.15.9117" } : scene, (int)(daysAgo * 100));
-            history.AddSession(SessionBuilder.Build(problem is null ? raw : raw with { Frames = null, FramesProblem = problem }) with { Name = name, Game = app == "StarCourier.exe" ? "Star Courier" : "Old Quest" });
+            GameSession session = SessionBuilder.Build(problem is null ? raw : raw with { Frames = null, FramesProblem = problem });
+            history.AddSession(app != "StarCourier.exe" ? session with { Name = name, Game = "Old Quest" }
+                : session with { Name = name, Game = "Star Courier", Context = session.Context! with { GameBuild = daysAgo > 8 ? "1039871" : DemoGames.All[0].Build } });
         }
 
         void AddPlayTime(double daysAgo, int minutes) => history.AddSession(new GameSession
@@ -50,6 +52,11 @@ internal sealed class DemoGameRecorder(ITelemetrySource telemetry) : IGameRecord
         });
 
         Add("StarCourier.exe", "", 52.3, 1260, new DemoScene(82.5, 98, 52, StuttersPerMinute: 2));
+        foreach ((double daysAgo, double rate) in new[] { (24.3, 83.1), (21.2, 85.0), (17.6, 84.1), (11.4, 91.6), (9.2, 90.2), (7.1, 92.1) })
+        {
+            Add("StarCourier.exe", "", daysAgo, 240 + (int)(daysAgo * 7), (daysAgo > 14 ? new DemoScene(rate, 98, 52, StuttersPerMinute: 2) : NewDriver) with { Rate = rate });
+        }
+
         AddPlayTime(17.2, 96);
         AddPlayTime(9.4, 143);
         AddPlayTime(3.1, 71);

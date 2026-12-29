@@ -73,7 +73,7 @@ public static class SessionReport
         _ => "Windows did not report it.",
     };
 
-    private static ReportGroup Setup(GameSession session)
+    internal static ReportGroup Setup(GameSession session)
     {
         SessionContext context = session.Context ?? new SessionContext();
         var lines = new List<ReportLine>();
