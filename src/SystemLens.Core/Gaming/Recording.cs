@@ -58,6 +58,9 @@ public sealed record LoadReading
     public long? VideoMemoryUsedBytes { get; init; }
     public int? RefreshHertz { get; init; }
     public LoadDetail? Detail { get; init; }
+
+    /// <summary>The other apps that were busy. Null when that could not be read, empty when there was none.</summary>
+    public IReadOnlyList<OtherUse>? Others { get; init; }
 }
 
 /// <summary>A stretch of time, in seconds since the recording began, in which the app was in front.</summary>

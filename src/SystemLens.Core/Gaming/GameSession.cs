@@ -81,7 +81,11 @@ public sealed record ScreenSummary
 /// <summary>One frame that took far longer than those around it.</summary>
 /// <param name="At">Seconds since the recording began.</param>
 /// <param name="Usual">What the slower frames around it took.</param>
-public sealed record Stutter(double At, double Milliseconds, double Usual);
+public sealed record Stutter(double At, double Milliseconds, double Usual)
+{
+    /// <summary>The seconds of the session that it touches, mostly one.</summary>
+    internal IEnumerable<int> Seconds() => Enumerable.Range((int)At, (int)(At + (Milliseconds / 1000)) - (int)At + 1);
+}
 
 /// <summary>A gap of a second or longer, such as loading.</summary>
 public sealed record Pause(double At, double Seconds);
@@ -137,6 +141,9 @@ public sealed record GameSession
     public IReadOnlyList<Stutter>? Stutters { get; init; }
     public IReadOnlyList<Pause>? Pauses { get; init; }
 
+    /// <summary>Apps that were busy during a stutter. Null when that was not read, as in sessions from before version 1.1.0-alpha.4.</summary>
+    public IReadOnlyList<OtherApp>? Others { get; init; }
+
     /// <summary>How many frames took how long. See FrameSpread.</summary>
     public IReadOnlyList<int>? Spread { get; init; }
     public SessionContext? Context { get; init; }
@@ -170,8 +177,8 @@ public sealed record GameSession
     /// </summary>
     public double? TimeUnder(double rate) => Digest is { } digest ? digest.Rates?.Count(r => r < rate * 0.985) / 101.0 : Share(s => s.Rate, r => r < rate * 0.985);
 
-    /// <summary>The session without its seconds. Every number that came from them is worked out first.</summary>
-    public GameSession Reduced() => this with { Digest = Digest ?? SessionDigest.Of(this), Timeline = [], Stutters = null, Pauses = null };
+    /// <summary>The session without its seconds and without the names of other apps. Every number that came from them is worked out first.</summary>
+    public GameSession Reduced() => this with { Digest = Digest ?? SessionDigest.Of(this), Timeline = [], Stutters = null, Pauses = null, Others = null };
 
     /// <summary>The average of one reading over the time that counts. Null when there was none.</summary>
     public double? Average(Func<SessionSecond, double?> reading) => Timeline.Where(s => s.Counts).Average(reading);

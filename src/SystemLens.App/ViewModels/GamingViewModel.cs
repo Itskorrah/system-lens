@@ -343,6 +343,11 @@ public sealed partial class GamingViewModel : PageViewModel
         [
             new DetailItem("Load, memory, temperature and speed come from Windows. Power, fan and reasons for slowing down come from the library that the graphics driver of AMD or NVIDIA installs. SystemLens only reads from it.", "It worked with an AMD card. It has not been tried with NVIDIA, and Intel cards show only what Windows knows."),
         ]),
+        new("At a stutter",
+        [
+            new DetailItem($"SystemLens looks once a second at what else goes on: apps that use {OtherUse.BusyProcessor}% of the processor, {OtherUse.BusyGraphics}% of the graphics card or {OtherUse.BusyMegabytes} MB a second, much reading from drives, full memory, and speeds more than {100 - (100 * StutterReport.Slower):0}% below what is usual in the session."),
+            new DetailItem("It then compares the seconds with a stutter with all others. What happens at the same time can be the reason, a result of the stutter, or chance. An app that ran for less than a second can be missed."),
+        ]),
         new("Not visible",
         [
             new DetailItem("The time from your mouse or keyboard to the screen. Only the part from the finished frame to the display is measured."),
@@ -357,6 +362,7 @@ public sealed partial class GamingViewModel : PageViewModel
         new("What is kept",
         [
             new DetailItem($"The results and one line for each second, about 150 KB for half an hour, in the history file on this PC. Single frames are not kept. After {Core.History.HistoryStore.SecondsRetention.Days} days only the results stay, about 2 KB, unless you keep a session in full. Settings can erase them."),
+            new DetailItem("The names of other apps, only if they were busy during a stutter. They go after 30 days with the other details. The part “Stutters and pauses” of each session lists them."),
             new DetailItem("Which games you played and when, also for games of which only the play time is recorded. Nothing leaves this PC."),
         ]),
     ];
@@ -582,6 +588,7 @@ public sealed partial class GamingViewModel : PageViewModel
         {
             _services.History.KeepSession(row.Id, !row.Session.IsKept);
             row.Session = row.Session with { IsKept = !row.Session.IsKept };
+            ShowGroups(Full(row));
         }
     }
 

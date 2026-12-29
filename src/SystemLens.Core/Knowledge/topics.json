@@ -314,7 +314,7 @@
       "title": "Stutter",
       "summary": "A stutter is one frame that takes much longer than the frames around it. The picture stands still for a moment and then jumps.",
       "normal": "A few in a new area or in the first minutes are common, because the game is loading or preparing effects. Stutter that keeps coming back in the same place is worth a look.",
-      "options": ["Play the same scene a second time. If the stutter is gone, the game was preparing something.", "Look at the memory of the graphics card and at free memory. When one is full, data has to be fetched again.", "Close apps that work in the background and compare two sessions."],
+      "options": ["Play the same scene a second time. If the stutter is gone, the game was preparing something.", "Look at the memory of the graphics card and at free memory. When one is full, data has to be fetched again.", "Open “Stutters and pauses” of a session. It says what else went on at the same time, such as another busy app. Close that app and compare two sessions."],
       "technical": "A frame counts as a stutter when it takes at least 1.75 times as long as most of the 30 frames around it, and at least 6 milliseconds longer. A slow but even scene is therefore not stutter. A gap of a second or more counts as a pause instead. These limits are a judgement made by SystemLens, not a standard.",
       "sources": [{ "title": "For best performance, use DXGI flip model", "url": "https://learn.microsoft.com/windows/win32/direct3ddxgi/for-best-performance--use-dxgi-flip-model" }],
       "related": ["frame-rate", "slowest-frames", "memory-pressure"]

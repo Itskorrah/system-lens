@@ -65,6 +65,14 @@ public partial class GamingPage : UserControl
         DetailPart.MaxHeight = isCrowded ? 0 : Math.Max(120, Math.Min(left, ActualHeight * (ActualHeight < 600 ? 0.42 : 0.56)));
     }
 
+    /// <summary>Goes to what else happened at the stutters of the session.</summary>
+    internal void ShowMeanwhile()
+    {
+        ShowGroup(MetricGroup.Stutters);
+        FrameworkElement part = TableKeys.Descendants<StackPanel>(this).First(p => p.Name == "MeanwhilePart" && p.IsVisible);
+        DetailScroll.ScrollToVerticalOffset(part.TranslatePoint(default, (UIElement)DetailScroll.Content).Y);
+    }
+
     /// <summary>Opens one group and closes the others.</summary>
     internal void ShowGroup(MetricGroup kind)
     {

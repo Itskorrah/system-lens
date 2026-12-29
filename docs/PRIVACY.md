@@ -4,7 +4,7 @@ SystemLens has no account, no telemetry and no advertising. Its developers recei
 
 **This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.**
 
-Last changed on 28 December 2026. The [history of this page](https://github.com/Itskorrah/system-lens/commits/main/docs/PRIVACY.md) shows every earlier version.
+Last changed on 29 December 2026. The [history of this page](https://github.com/Itskorrah/system-lens/commits/main/docs/PRIVACY.md) shows every earlier version.
 
 ## When it uses the internet
 
@@ -28,6 +28,7 @@ Everything SystemLens saves is in `%LOCALAPPDATA%\SystemLens`:
 - readings of how busy the PC was, and free space over time
 - the names and versions of your apps, your startup entries and a list of Windows settings, to show what changed. Changes are kept for 30 days.
 - game recordings that you started. After 30 days only their results stay, unless you keep one in full
+- with a recording, the names of other apps that were busy during a stutter, for 30 days or as long as you keep the session in full. The page lists them
 - if you switch on automatic recording: which games you play, when and for how long, and what you answered about a program
 - your choices in SystemLens
 
