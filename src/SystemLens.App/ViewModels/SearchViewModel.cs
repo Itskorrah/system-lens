@@ -121,7 +121,7 @@ public sealed partial class SearchViewModel : ObservableObject
             _isReading = false;
         }
 
-        Update();
+        Update(keep: true);
     }
 
     private (SearchIndex<SearchResult> Index, string? Problem) ReadOwn()
@@ -328,10 +328,10 @@ public sealed partial class SearchViewModel : ObservableObject
 
     partial void OnQueryChanged(string value) => Update();
 
-    private void Update()
+    /// <param name="keep">Keeps what someone has chosen with the arrow keys, because only the list grew and not the question changed.</param>
+    private void Update(bool keep = false)
     {
-        string? before = Selected?.Title;
-        bool same = Selected is not null && Selected != Results.FirstOrDefault();
+        string? before = keep && Selected != Results.FirstOrDefault() ? Selected?.Title : null;
         SearchResult[] found = [.. _index.Find(Query, _own)];
         var own = new Dictionary<SearchKind, int>();
         bool Fits(SearchResult result) => result.Kind < SearchKind.Game || (own[result.Kind] = own.GetValueOrDefault(result.Kind) + 1) <= MostOfOwn;
@@ -343,8 +343,7 @@ public sealed partial class SearchViewModel : ObservableObject
             Results.Add(result);
         }
 
-        // What arrives late must not take the choice away that someone has made with the arrow keys.
-        Selected = (same ? Results.FirstOrDefault(r => r.Title == before) : null) ?? Results.FirstOrDefault();
+        Selected = Results.FirstOrDefault(r => r.Title == before) ?? Results.FirstOrDefault();
         ShowNote();
     }
 

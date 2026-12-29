@@ -131,6 +131,9 @@ public class SearchTests
         string chosen = shell.Search.Selected!.Title;
         await shell.Search.ReadOwnAsync();
         Assert.Equal(chosen, shell.Search.Selected!.Title);
+        shell.Search.Query = "gamin"; // Typing on asks something new, so the best comes first again.
+        Assert.Same(shell.Search.Results[0], shell.Search.Selected);
+        shell.Search.Query = "game";
         Assert.All(new[] { SearchKind.App, SearchKind.Session, SearchKind.Game }, k => Assert.True(shell.Search.Results.Count(r => r.Kind == k) <= 3));
         Titles(shell, "zzzz");
         Assert.StartsWith("Nothing matches", shell.Search.Note, StringComparison.Ordinal);
