@@ -179,12 +179,33 @@ public sealed class ActionExecutor(IEnumerable<IStepHandler> handlers, IActionJo
             records[i] = records[i] with { Result = RunStep(run.Id, records[i], HandlerFor(step), progress, cancellation) };
             recordProblem = TryRecord(() => journal.RecordStep(run.Id, records[i]));
             progress?.Report(records[i]);
+            if (records[i].Result.Status == StepStatus.Succeeded)
+            {
+                recordProblem = Settle(run.Id, records, i) ?? recordProblem;
+            }
         }
 
         RunStatus status = Summarise(records, cancellation.IsCancellationRequested);
         DateTimeOffset finished = _time.GetUtcNow();
         recordProblem ??= TryRecord(() => journal.Finish(run.Id, status, finished));
         return run with { Steps = records, Status = status, FinishedAt = finished, RecordProblem = recordProblem };
+    }
+
+    /// <summary>An earlier step that this one took back has nothing left to undo.</summary>
+    private string? Settle(Guid runId, StepRecord[] records, int done)
+    {
+        string? problem = null;
+        for (int i = 0; i < done; i++)
+        {
+            if (records[i].Result.CanRestore && records[i].Step.IsTakenBackBy(records[done].Step))
+            {
+                records[i] = records[i] with { Result = records[i].Result with { RestoreData = null } };
+                StepRecord settled = records[i];
+                problem = TryRecord(() => journal.RecordStep(runId, settled)) ?? problem;
+            }
+        }
+
+        return problem;
     }
 
     private StepResult RunStep(Guid runId, StepRecord record, IStepHandler handler, IProgress<StepRecord>? progress, CancellationToken cancellation)

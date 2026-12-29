@@ -5,13 +5,15 @@ namespace SystemLens.Core.Services;
 /// <summary>Starts or stops one service until Windows restarts or something else changes it. How it starts with Windows stays as it is.</summary>
 public sealed record ServiceStep(string Name, string DisplayName, bool Run) : PlanStep
 {
-    /// <summary>The other half follows or came before, so there is nothing to put back.</summary>
+    /// <summary>It stops and starts again within one plan.</summary>
     public bool IsPartOfRestart { get; init; }
 
     public override string Title => Run ? "Start" : "Stop";
     public override string Target => $"{DisplayName} ({Name})";
     public override string ProposedState => Run ? "Running" : "Stopped";
     public override string RestoredText => Run ? "Stopped again." : "Started again.";
+
+    public override bool IsTakenBackBy(PlanStep later) => IsPartOfRestart && !Run && later is ServiceStep { Run: true } start && start.Name == Name;
 }
 
 public sealed class ServiceStepHandler(IServiceControl services, TimeSpan? patience = null) : IStepHandler
@@ -44,7 +46,8 @@ public sealed class ServiceStepHandler(IServiceControl services, TimeSpan? patie
             : services.Read() is { } all ? ServiceRules.WhyNotStop(now, all) : "Windows does not say what needs it.";
     }
 
-    public string? Prepare(PlanStep step) => ((ServiceStep)step).IsPartOfRestart ? null : step.Before.Token;
+    /// <summary>The start in a restart needs no undo: the service ran before.</summary>
+    public string? Prepare(PlanStep step) => step is ServiceStep { IsPartOfRestart: true, Run: true } ? null : step.Before.Token;
 
     public StepOutcome Execute(PlanStep step, IProgress<string> activity, CancellationToken cancellation)
     {

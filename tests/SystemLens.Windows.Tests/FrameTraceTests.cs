@@ -155,22 +155,34 @@ public partial class FrameTraceTests
         long start = Stopwatch.GetTimestamp();
         double Seconds() => Stopwatch.GetElapsedTime(start).TotalSeconds;
 
-        // Each time in front is far longer than the second that counts at least, because looks come late on a busy machine.
-        bool InFront() => Seconds() is < 4 or > 5;
+        // The pause lasts for four looks and not for a time, because looks come late on a busy machine and could miss it.
+        int away = 0;
+        nint Front()
+        {
+            if (Seconds() < 4 || Volatile.Read(ref away) == 4)
+            {
+                return presenter.Window;
+            }
+
+            Interlocked.Increment(ref away);
+            return 0;
+        }
+
         var app = new RunningApp("test.exe", [Environment.ProcessId], 0);
-        using IRecording recording = GameRecorder.Start(app, () => InFront() ? presenter.Window : 0);
-        while (Seconds() < 9)
+        using IRecording recording = GameRecorder.Start(app, Front);
+        while (Seconds() < 9 || Volatile.Read(ref away) < 4)
         {
             presenter.Present();
             await Task.Delay(5, TestContext.Current.CancellationToken);
         }
 
         RecordingProgress progress = recording.Progress;
+        double whole = Seconds();
         RawSession raw = recording.Stop();
         Assert.False(progress.AppHasEnded);
-        Assert.InRange(progress.InFrontSeconds, 5, 8.5);
+        Assert.InRange(progress.InFrontSeconds, 5, whole - 0.5);
         Assert.Equal(2, raw.InFront.Count);
-        Assert.InRange(raw.Load.Count, 5, 10);
+        Assert.InRange(raw.Load.Count, 5, (int)whole + 1);
         Assert.Null(raw.Load[0].ProcessorPercent); // A rate needs two readings, and the first has only one.
         Assert.All(raw.Load.Skip(1), l => Assert.InRange(l.ProcessorPercent!.Value, 0, 100));
         Assert.All(raw.Load.Skip(1), l => Assert.InRange(l.BusiestThreadPercent!.Value, 0, 100));
@@ -193,7 +205,7 @@ public partial class FrameTraceTests
         Assert.Null(context.GraphicsCard is null ? null : context.DriverVersion); // Nobody told the recorder about the machine.
 
         GameSession session = SessionBuilder.Build(raw);
-        Assert.InRange(session.CountedSeconds, 2, 6);
+        Assert.InRange(session.CountedSeconds, 2, whole - 3);
         Assert.Equal(FrameTrace.HasRight(), session.Frames is not null);
     }
 
