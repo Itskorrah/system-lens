@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-30
+
+### Added
+
+- The apps in Get apps show their real icons. They come with SystemLens, so nothing is downloaded while you look around. The 3 of 234 apps without a good icon show the sign of their category, as before.
+
 ## [1.2.0] - 2026-12-30
 
 Also contains what 1.2.0-alpha.1 brought: uninstalling apps on the page Apps.

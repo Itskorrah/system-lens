@@ -45,7 +45,7 @@ What each word means:
 | Checking for app updates | Verified | Real WinGet catalogue on one PC, read-only. Apps that WinGet does not know are not covered, and the page gives the count. |
 | Updating apps | Partly verified | CI installs an old version of one small tool and updates it for real. Large installers and ones that ask for approval have not been tried. Not run on a personal PC by the developers. |
 | Finding new apps | Verified | Real WinGet catalogue on one PC, read-only. Searches took 0.3 to 1.2 seconds once WinGet had its catalogue. |
-| Browsing apps by category, and starter sets | Verified | 234 apps with a description of our own. A weekly check on GitHub asks WinGet whether each still exists. |
+| Browsing apps by category, and starter sets | Verified | 234 apps with a description of our own, 231 of them with their real icon. A weekly check on GitHub asks WinGet whether each still exists. |
 | Installing and updating in one click | Partly verified | Off at first, and tested with made-up apps. It uses the same steps as with the review. Nobody has installed a long set with it. |
 | Accepting publishers' agreements | Partly verified | Off at first, and tested with made-up apps. Not tried with a real app that has an agreement. |
 | Installing new apps | Partly verified | CI finds and installs one small tool for real and reads its version back. Large installers, ones that ask for approval and ones that need other packages have not been tried. Not run on a personal PC by the developers. |

@@ -52,8 +52,11 @@
                   <CheckBox Style="{StaticResource CardBox}" IsChecked="{Binding IsChosen}" AutomationProperties.Name="{Binding Spoken}">
                     <StackPanel>
                       <DockPanel Margin="0,0,26,0">
-                        <TextBlock Text="{Binding Icon}" Style="{StaticResource Icon}" Margin="0,1,9,0" />
-                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <Grid Width="24" Height="24" Margin="0,0,9,0">
+                          <Image Source="{Binding Picture, Mode=OneTime}" RenderOptions.BitmapScalingMode="HighQuality" />
+                          <TextBlock Text="{Binding Icon}" Style="{StaticResource Icon}" HorizontalAlignment="Center" Visibility="{Binding Picture, Mode=OneTime, Converter={StaticResource Hidden}}" />
+                        </Grid>
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                       </DockPanel>
                       <TextBlock Text="{Binding What}" Style="{StaticResource Muted}" Margin="0,6,0,0" />
                       <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
@@ -65,7 +68,7 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <TextBlock Style="{StaticResource Muted}" Margin="0,16,0,0" MaxWidth="680" HorizontalAlignment="Left" Text="Looking through this list needs no internet. Being on it is no recommendation. Searching, updating and installing use the internet: WinGet, the package manager in Windows, downloads its catalogue from Microsoft and each app from its publisher." />
+            <TextBlock Style="{StaticResource Muted}" Margin="0,16,0,0" MaxWidth="680" HorizontalAlignment="Left" Text="Looking through this list needs no internet. Being on it is no recommendation, and the icons belong to the makers of the apps. Searching, updating and installing use the internet: WinGet, the package manager in Windows, downloads its catalogue from Microsoft and each app from its publisher." />
           </StackPanel>
         </StackPanel>
       </ScrollViewer>

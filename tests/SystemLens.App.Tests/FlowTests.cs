@@ -266,6 +266,29 @@ public class FlowTests
     });
 
     [Fact]
+    public Task Every_app_to_browse_shows_its_icon_or_the_sign_of_its_category() => Ui.WithDemo((shell, services) =>
+    {
+        const string Prefix = "apps/", Ending = ".png";
+        string[] inside = [.. typeof(AppIcons).Assembly.GetManifestResourceNames().Where(n => n.StartsWith(Prefix, StringComparison.Ordinal)).Select(n => n[Prefix.Length..^Ending.Length])];
+        string[] without = [.. services.Apps.Apps.Select(a => a.Id).Except(inside)];
+        Assert.Equal(["CodecGuide.K-LiteCodecPack.Standard", "JesseDuffield.lazygit", "Microsoft.VCRedist.2015+.x64"], without.Order(StringComparer.Ordinal));
+        Assert.Empty(inside.Except(services.Apps.Apps.Select(a => a.Id))); // An app that left the list, or a name with a mistake.
+        Assert.All(inside, id =>
+        {
+            var picture = Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(AppIcons.Of(id));
+            Assert.Equal((64, 64), (picture.PixelWidth, picture.PixelHeight));
+        });
+
+        FindAppsViewModel find = shell.Pages.OfType<AppsViewModel>().Single().Find;
+        find.Words = "lazygit";
+        Assert.Null(find.Cards[0].Picture);
+        Assert.NotEmpty(find.Cards[0].Icon);
+        find.Words = "firefox";
+        Assert.NotNull(find.Cards[0].Picture);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task Apps_are_browsed_ticked_installed_and_uninstalled_together() => Ui.WithDemo(async (shell, services) =>
     {
         AppsViewModel apps = shell.Pages.OfType<AppsViewModel>().Single();

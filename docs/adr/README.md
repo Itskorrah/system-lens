@@ -29,3 +29,4 @@ Each record explains one decision that would be costly to reverse. Add a new rec
 25. [Uninstall several apps, one after another](0025-uninstall-several-apps.md)
 26. [More settings, for the whole PC as well, and tweaks that say what they cost](0026-more-settings-and-tweaks.md)
 27. [Windows features, repairs and DNS servers, without commands](0027-features-repairs-and-name-servers.md)
+28. [Real icons for the apps to browse, inside SystemLens](0028-real-app-icons.md)

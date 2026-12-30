@@ -16,6 +16,8 @@ SystemLens includes these components in its release builds.
 
 The list of apps to browse started from the one in [WinUtil](https://github.com/ChrisTitusTech/winutil) (MIT, Copyright (c) 2022 CT Tech Group LLC). The choice, categories and descriptions are our own.
 
+The icons of the apps to browse belong to the makers of those apps, under their own terms, and may be trademarks. They are not covered by the licence of SystemLens, and only show which app is meant. [The list of sources](src/SystemLens.App/Assets/Apps/ICON_SOURCES.md) names where each came from. In a download it is `ICON_SOURCES.md`. Many came through [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons) (Apache-2.0), [UniGetUI](https://github.com/Devolutions/UniGetUI) (MIT) and [Devicon](https://github.com/devicons/devicon) (MIT, Copyright (c) 2015 konpa).
+
 Tests also use [xUnit.net](https://github.com/xunit/xunit) (Apache-2.0). It is not part of a release.
 
 The font file is an unchanged copy from the official release. In a download its licence is `GeistMono-LICENSE.txt`.

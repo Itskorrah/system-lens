@@ -2,7 +2,7 @@
 
 For whoever picks this up next. Update it when you stop.
 
-**Version:** 1.2.0 is [published](https://github.com/Itskorrah/system-lens/releases/tag/v1.2.0) as a normal release, unsigned. The owner tried it on one Windows 11 PC before that and it worked, but which parts was not written down.
+**Version:** 1.3.0 is [published](https://github.com/Itskorrah/system-lens/releases/tag/v1.3.0) as a normal release, unsigned. It adds real app icons to 1.2.0 and changes nothing else. The owner tried 1.2.0 on one Windows 11 PC before that and it worked, but which parts was not written down.
 
 The owner tried the main changes and their undo by hand with alpha.15, and all worked. [Before 1.0](BEFORE_1.0.md) says what is still untried.
 
@@ -26,6 +26,7 @@ Scheduled tasks have no place in this order yet.
 ## Good to know
 
 - `app-catalogue.json` holds the apps to browse. `SystemLens.Bench -- --catalogue` asks WinGet whether each ID still exists and fails when one is gone. GitHub does it every week and when the file changes.
+- An app in that list gets its icon from `Assets/Apps/<its ID>.png`. [ICON_SOURCES.md](../src/SystemLens.App/Assets/Apps/ICON_SOURCES.md) says how to add one, and [ADR 28](adr/0028-real-app-icons.md) which icons count. A test names the apps without one.
 - `SystemLens.Bench -- --uninstall` compares the desktop apps of a real PC with what WinGet could uninstall and prints counts only. Run it after touching `InstalledAppsReader` or `WinGetSource`. [ADR 23](adr/0023-uninstall-through-winget.md) says how uninstalling works.
 - Task Manager can also do a few things that SystemLens leaves out on purpose. [Known limits](KNOWN_LIMITS.md#compared-with-task-manager) lists them with the reasons.
 - `DemoMachine` fills its history inside one `HistoryStore.Batch`. A second batch inside it fails, and the program then stops with a message before its window opens.

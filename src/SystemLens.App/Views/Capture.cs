@@ -685,6 +685,8 @@ internal static class Capture
                 {
                     apps.Find.Open(apps.Find.Categories[1]);
                     await Shoot("find-ask" + suffix, 1280, 820);
+                    apps.Find.Words = "git"; // One of these apps has no icon of its own.
+                    await Shoot("find-words" + suffix, 1280, 820);
                     apps.Find.Open(apps.Find.Sets[0]);
                     await Shoot("find-set" + suffix, 1280, 820);
                     apps.Find.ClearChosen();

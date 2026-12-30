@@ -22,8 +22,8 @@ try {
     foreach ($name in 'Microsoft.Management.Deployment.dll', 'Microsoft.Management.Deployment.winmd') {
         if (-not (Test-Path (Join-Path $folder $name))) { throw "$name is missing, so app updates would not work." }
     }
-    # The licence of the fonts has to come with them. The fonts themselves are inside SystemLens.exe.
-    Copy-Item "$root/LICENSE", "$root/THIRD_PARTY_NOTICES.md", "$root/src/SystemLens.App/Theme/Fonts/*-LICENSE.txt" $folder
+    # The licence of the fonts and the sources of the app icons have to come with them. The files themselves are inside SystemLens.exe.
+    Copy-Item "$root/LICENSE", "$root/THIRD_PARTY_NOTICES.md", "$root/src/SystemLens.App/Theme/Fonts/*-LICENSE.txt", "$root/src/SystemLens.App/Assets/Apps/ICON_SOURCES.md" $folder
     $zip = Join-Path (Resolve-Path $Output) "SystemLens-$Version-win-x64.zip"
     Compress-Archive -Path $folder -DestinationPath $zip -Force
     $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
