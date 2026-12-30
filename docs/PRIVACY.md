@@ -4,7 +4,7 @@ SystemLens has no account, no telemetry and no advertising. Its developers recei
 
 **This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.**
 
-Last changed on 29 December 2026. The [history of this page](https://github.com/Itskorrah/system-lens/commits/main/docs/PRIVACY.md) shows every earlier version.
+Last changed on 30 December 2026. The [history of this page](https://github.com/Itskorrah/system-lens/commits/main/docs/PRIVACY.md) shows every earlier version.
 
 ## When it uses the internet
 
@@ -16,6 +16,9 @@ Only after you press the button for it. Nothing is repeated in the background, a
 | Install or update an app | The address that the publisher of the app gave to the catalogue | Your internet address, and that you download this app |
 | Put back a removed app | Nobody. Windows uses its own copy. | Nothing |
 | Test the connection | Your router, your name servers, Windows' own test page at Microsoft, and your proxy if one is set. Only if a step fails, also a public server of Cloudflare. | Your internet address and the time. The page lists every address and what it gets to see before you start. |
+| Choose DNS servers for a network adapter | The servers you chose. SystemLens asks them for one name of Microsoft to see whether they answer. From then on, Windows asks them for every name that your programs open, until you change it back. | Your internet address, and those names. The page says who runs each server. |
+| Turn on a Windows feature, or repair Windows files | Microsoft, if Windows needs files that are not on the PC. It downloads them from Windows Update. | Your internet address, and which files were asked for |
+| Reset the network | Your router, for a fresh address | That the PC asks for one |
 | Search online for a running program | Your browser opens DuckDuckGo | The name of the program |
 | Click a link | Your browser, Windows Settings or the Microsoft Store opens it | What they see on any visit |
 
@@ -25,7 +28,7 @@ These services have privacy policies of their own: the [Microsoft privacy statem
 
 Everything SystemLens saves is in `%LOCALAPPDATA%\SystemLens`:
 
-- each change it made, with the names and places of the items and what undo needs. That includes the tasks you ended
+- each change it made, with the names and places of the items and what undo needs. That includes the tasks you ended, which publishers' agreements were accepted for you, and the addresses, DNS servers and proxy switch from before a network reset
 - readings of how busy the PC was, and free space over time
 - the names and versions of your apps, your startup entries and a list of Windows settings, to show what changed. Changes are kept for 30 days.
 - if you switch on app history: the names of the apps that ran each day, with their processor time and how much they read and wrote, for 30 days. It is off until you want it
