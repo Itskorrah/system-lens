@@ -5,7 +5,7 @@ using SystemLens.Core.Machine;
 
 namespace SystemLens.Core.Apps;
 
-/// <param name="Icon">The number of a sign in the icon font of Windows. No company logos.</param>
+/// <param name="Icon">The number of a sign in the icon font of Windows. An app without an icon of its own shows it as well.</param>
 public sealed record AppCategory(string Id, string Name, string Icon);
 
 /// <summary>A few apps that go together, to start from.</summary>

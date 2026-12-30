@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
+using SystemLens.App.Services;
 using SystemLens.Core.Apps;
 using SystemLens.Core.Machine;
 
@@ -14,7 +16,13 @@ public sealed partial class AppCard(CatalogueApp app, string icon, Action<AppCar
     public CatalogueApp App { get; } = app;
     public string Name => App.Name;
     public string What => App.What;
+
+    /// <summary>The app's own icon, or null if there is no good one.</summary>
+    public ImageSource? Picture => AppIcons.Of(App.Id);
+
+    /// <summary>The sign of the category, for an app without a picture.</summary>
     public string Icon { get; } = icon;
+
     public bool IsOpen => App.Open;
     public bool IsHere => Here is not null;
 

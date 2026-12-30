@@ -30,6 +30,10 @@ Then everything that people open Task Manager for, on the Activity page. The own
 
 Browsing, installing and uninstalling several apps, more Windows settings, tweaks that say what they cost, Windows features, repairs and DNS servers. 1.2.0 came out on 30 December 2026, after the owner had tried it.
 
+## Version 1.3, done
+
+Real icons for the apps to browse. 1.3.0 came out on 30 December 2026.
+
 ## Without a place yet
 
 - Scheduled tasks: what each one is for and who added it. Shown and explained, not switched off.

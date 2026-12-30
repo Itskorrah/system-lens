@@ -22,6 +22,8 @@
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <Resource Include="Assets\SystemLens.ico" />
     <Resource Include="Theme\Fonts\*.ttf" />
+    <!-- Named by the ID of the app. Without WithCulture, an ID that ends like a language would go to a separate file. -->
+    <EmbeddedResource Include="Assets\Apps\*.png" LogicalName="apps/%(Filename).png" WithCulture="false" />
     <InternalsVisibleTo Include="SystemLens.App.Tests" />
     <PackageReference Include="Microsoft.WindowsPackageManager.ComInterop" />
   </ItemGroup>
