@@ -2,37 +2,22 @@
 
 For whoever picks this up next. Update it when you stop.
 
-**Version:** 1.1.0 is [published](https://github.com/Itskorrah/system-lens/releases/tag/v1.1.0) as a normal release, unsigned. No person had tried its new parts by then.
+**Version:** 1.2.0 is [published](https://github.com/Itskorrah/system-lens/releases/tag/v1.2.0) as a normal release, unsigned. The owner tried it on one Windows 11 PC before that and it worked, but which parts was not written down.
 
 The owner tried the main changes and their undo by hand with alpha.15, and all worked. [Before 1.0](BEFORE_1.0.md) says what is still untried.
 
-1.2.0-alpha.1 adds uninstalling apps on the page Apps. No person has tried it yet.
 
 ## Done
 
 The app, action pipeline, storage tools, findings, explanations, history, demo, tests, CI and release workflow. The [feature matrix](FEATURE_MATRIX.md) says what is verified.
 
-## In progress
-
-Taking over the useful parts of WinUtil, in one run, each part merged by itself. No release until the owner has looked at it.
-
-- [x] A1. Browse apps, starter sets, install, update and uninstall several
-- [x] A2. One click, and accepting agreements
-- [x] B3. Preferences
-- [x] B4. Tweaks, recommended and advanced
-- [x] C5. Windows features
-- [x] C6. Fixes on the page Maintenance
-- [x] C7. DNS on the page Connection
-
-Next in this work: the owner tries it by hand, above all on a PC with Wi-Fi, a VPN or a fixed address, and then decides about a release.
-
-All 34 Windows apps that WinUtil can remove were already on the list of preinstalled apps, so nothing was added there.
+Nothing is in progress. Version 1.2 took over the useful parts of WinUtil. [What is left out](TWEAKS.md) has the reasons.
 
 ## Next
 
 Do these one at a time and in this order. A feature is finished when it is merged with green checks, this file is up to date, and a small alpha release is out. The [roadmap](ROADMAP.md) says more about each.
 
-1. Have a person try what is new in 1.1, first of all recording a real game, automatic recording and ending tasks. The [feature matrix](FEATURE_MATRIX.md) says what is only tested by machines.
+1. Have people try what is new in 1.1 and 1.2: recording a real game, automatic recording and ending tasks, then DNS and the network reset with Wi-Fi, a VPN or a fixed address, and turning on WSL, Hyper-V or Windows Sandbox. The [feature matrix](FEATURE_MATRIX.md) says what is only tested by machines.
 2. Fix what testers find.
 3. Signing, once the project is better known and SignPath Foundation accepts it, and then the WinGet catalogue. The [code signing policy](CODE_SIGNING_POLICY.md) says how. They declined on 29 December 2026.
 

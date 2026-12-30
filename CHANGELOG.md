@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-30
+
+Also contains what 1.2.0-alpha.1 brought: uninstalling apps on the page Apps.
+
 ### Added
 
 - Browse 234 apps by category in Get apps, each with a short description, without searching and without internet. The search through the whole WinGet catalogue is still there.
