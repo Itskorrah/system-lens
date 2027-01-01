@@ -14,14 +14,38 @@ Understand. Control. Optimise. SystemLens 2.0 explains a whole Windows PC from e
 | C. Security and privacy | In progress | |
 | D. Developer Studio: overview, projects, environments, PATH, storage | In progress | |
 | E. Developer Studio: containers, WSL, ports, databases, local AI | In progress | |
-| F. Experiments | Not started | |
+| F. Experiments | Built, in this branch | Rules, page and demo tested. No real measurement was run yet |
 | G. Scheduled tasks and boot | Not started | |
-| H. Snapshots and moving to a new PC | Not started | |
-| I. Automation and own profiles | Not started | |
+| H. Snapshots and moving to a new PC | Built, in this branch (tabs of History) | Rules, page and demo tested. Putting back was not tried on a real PC |
+| I. Automation and own profiles | Core rules only, in this branch. No page, no background part yet | Rules tested with a made-up Windows |
 | J. Storage trends, battery, report export and other additions | Not started | |
 | Documents, version and release candidate | Not started | |
 
 "Verified" names what was really checked. Nothing is called verified on real hardware unless somebody ran it there.
+
+## Where work paused on 1 January 2027
+
+The user asked for a pause because usage was running out. Work goes on in the branch `systemlens-2.0`.
+
+Parts A to E were being built side by side and were stopped halfway. What exists is saved in one commit on each local branch, which is not pushed. None of it was built as a whole, reviewed or merged.
+
+| Branch | What is there | What is missing |
+|---|---|---|
+| `v2-hardware` | Core inventory, Advisor and rules, Windows readers, two test files | Page, demo, explanations |
+| `v2-recorder` | Core recorder, incidents and reports, Windows readers, background part, demo data, explanations, tests | Page |
+| `v2-security` | Core rules, signatures, scheduled task reader, most Windows readers | Setting entries to check, explanations, page, demo, tests |
+| `v2-developer` | Core and Windows code for projects, tools, the PATH, branches and storage, two test files | Page, demo, explanations |
+| `v2-runtime` | Core and Windows code for containers, WSL, ports, databases and local AI, one test file | Pages, demo, explanations |
+
+Next, in this order:
+
+1. Finish, review and merge each branch. `v2-security` and `v2-runtime` both add `Core/Network/Listener.cs` and `Windows/Network/Listeners.cs` in the same agreed shape, so keep one. The notes of `v2-runtime` have to reach the Developer overview.
+2. Part I: an editor for own profiles, rules with a review before the first use, the automation history on the page Profiles, and a call to `Automation.LookAsync` and `FinishAsync` from `BackgroundHost`. `v2-recorder` changes that file too, so merge it first. Write an ADR, because a rule skips the review after the first yes.
+3. Part G, on the scheduled task reader of `v2-security`. Add a boot measurement to the experiments.
+4. Part J, then the overview page.
+5. ADRs for experiments, snapshots and setup files. Then the documents, the version, demo pictures, one full test run and a pull request. No stable release before that.
+
+The page History keeps its name. Snapshots and Another PC are tabs there, and the search finds them under "recovery".
 
 ## Navigation
 
@@ -32,7 +56,7 @@ The sidebar has one list with headings. Every page stays visible, because a hidd
 | | Overview |
 | Watch | Activity, Incidents, What changed? |
 | This PC | Hardware, Storage, Apps, Startup, Connection |
-| Look after | Security, Maintenance, Recovery |
+| Look after | Security, Maintenance, History |
 | Improve | Windows settings, Profiles, Experiments |
 | Made for | Gaming, Developer |
 

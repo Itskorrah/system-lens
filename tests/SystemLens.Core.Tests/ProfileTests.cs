@@ -285,7 +285,7 @@ public sealed class ProfileTests : IDisposable
         Assert.Equal(3, change.Parts.Count);
     }
 
-    private sealed class FakeWindows : IWindowsSettings
+    internal sealed class FakeWindows : IWindowsSettings
     {
         private int _writes;
 

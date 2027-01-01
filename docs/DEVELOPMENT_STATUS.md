@@ -11,7 +11,7 @@ The owner tried the main changes and their undo by hand with alpha.15, and all w
 
 The app, action pipeline, storage tools, findings, explanations, history, demo, tests, CI and release workflow. The [feature matrix](FEATURE_MATRIX.md) says what is verified.
 
-Nothing is in progress. Version 1.2 took over the useful parts of WinUtil. [What is left out](TWEAKS.md) has the reasons.
+SystemLens 2.0 is in progress in the branch `systemlens-2.0` and is paused. The [2.0 plan](V2_PLAN.md) says exactly where it stopped and what comes next. Version 1.2 took over the useful parts of WinUtil. [What is left out](TWEAKS.md) has the reasons.
 
 ## Next
 
