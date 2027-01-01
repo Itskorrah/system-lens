@@ -170,16 +170,23 @@ public sealed partial class AppListsViewModel(ShellViewModel shell, AppServices 
 
         await ReadAsync("Reading the list. The first time can take a minute while WinGet gets its catalogue.", (stop, looked) =>
         {
-            AppList list = AppListFile.Load(path);
-            IReadOnlyList<ListedApp> apps = AppListCheck.Compare(list, services.AppSource, looked, stop, services.AppChoices.AcceptsAgreements);
-            return () =>
-            {
-                IsSaving = false;
-                _fileName = Path.GetFileName(path);
-                _unreadable = list.Unreadable;
-                Rows = [.. apps.Select(a => new ListRow(a, ReportChosen))];
-            };
+            return Compare(AppListFile.Load(path), Path.GetFileName(path), looked, stop);
         });
+    }
+
+    /// <summary>Uses the internet, like opening a list. The IDs come from the setup of a PC.</summary>
+    internal Task LookUpAsync(AppList list, string name) => ReadAsync("Looking up the apps. The first time can take a minute while WinGet gets its catalogue.", (stop, looked) => Compare(list, name, looked, stop));
+
+    private Action Compare(AppList list, string name, IProgress<LookedUp> looked, CancellationToken stop)
+    {
+        IReadOnlyList<ListedApp> apps = AppListCheck.Compare(list, services.AppSource, looked, stop, services.AppChoices.AcceptsAgreements);
+        return () =>
+        {
+            IsSaving = false;
+            _fileName = name;
+            _unreadable = list.Unreadable;
+            Rows = [.. apps.Select(a => new ListRow(a, ReportChosen))];
+        };
     }
 
     [RelayCommand]

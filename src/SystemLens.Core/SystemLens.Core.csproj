@@ -16,6 +16,7 @@
     <EmbeddedResource Include="Features\features.json" LogicalName="features.json" />
     <EmbeddedResource Include="Connection\name-servers.json" LogicalName="name-servers.json" />
     <EmbeddedResource Include="Profiles\profiles.json" LogicalName="profiles.json" />
+    <EmbeddedResource Include="Recovery\workstations.json" LogicalName="workstations.json" />
     <EmbeddedResource Include="Gaming\Automatic\games.json" LogicalName="games.json" />
   </ItemGroup>
 </Project>

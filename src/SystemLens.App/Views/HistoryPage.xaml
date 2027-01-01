@@ -5,6 +5,8 @@
     <Border Grid.Row="1" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Margin="0,14,0,0">
       <StackPanel Orientation="Horizontal">
         <RadioButton Content="Changes" Style="{StaticResource ViewTab}" GroupName="HistoryTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Changes}" />
+        <RadioButton Content="Snapshots" Style="{StaticResource ViewTab}" GroupName="HistoryTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Snapshots}" />
+        <RadioButton Content="Another PC" Style="{StaticResource ViewTab}" GroupName="HistoryTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Moving}" />
         <RadioButton Content="Problems" Style="{StaticResource ViewTab}" GroupName="HistoryTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Problems}" />
         <RadioButton Content="Free space" Style="{StaticResource ViewTab}" GroupName="HistoryTab" IsChecked="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Space}" />
       </StackPanel>
@@ -53,6 +55,8 @@
         </StackPanel>
       </ScrollViewer>
     </Grid>
+    <v:SnapshotsView Grid.Row="2" DataContext="{Binding Snapshots}" Visibility="{Binding DataContext.Tab, RelativeSource={RelativeSource AncestorType=Grid}, Converter={StaticResource Matches}, ConverterParameter=Snapshots}" />
+    <v:MovingView Grid.Row="2" DataContext="{Binding Moving}" Visibility="{Binding DataContext.Tab, RelativeSource={RelativeSource AncestorType=Grid}, Converter={StaticResource Matches}, ConverterParameter=Moving}" />
     <DockPanel Grid.Row="2" Visibility="{Binding Tab, Converter={StaticResource Matches}, ConverterParameter=Problems}" Margin="0,14,0,0">
       <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
         <Button DockPanel.Dock="Right" Content="What counts as normal?" Style="{StaticResource Term}" CommandParameter="app-crash" VerticalAlignment="Center" />

@@ -257,7 +257,7 @@ public sealed record StabilityRow(string When, string What, string Detail)
     public override string ToString() => $"{What}, {When}";
 }
 
-public enum HistoryTab { Changes, Problems, Space }
+public enum HistoryTab { Changes, Snapshots, Moving, Problems, Space }
 
 public sealed partial class HistoryViewModel : PageViewModel
 {
@@ -273,6 +273,8 @@ public sealed partial class HistoryViewModel : PageViewModel
         _services = services;
         _state = state;
         _shell = shell;
+        Snapshots = new SnapshotsViewModel(services, state, shell);
+        Moving = new MovingViewModel(services, state, shell);
         state.Changed += (_, _) =>
         {
             if (IsShown)
@@ -282,8 +284,42 @@ public sealed partial class HistoryViewModel : PageViewModel
         };
     }
 
+    public SnapshotsViewModel Snapshots { get; }
+    public MovingViewModel Moving { get; }
+
+    public override string SearchWords => "recovery recover restore undo back";
+
+    public override IEnumerable<PagePlace> Places =>
+    [
+        new("Snapshots", "configuration snapshot compare before after what is different restore point save settings recovery", () => Tab = HistoryTab.Snapshots),
+        new("Move to another PC", "new computer migrate migration transfer setup export import workstation template reinstall checklist", () => Tab = HistoryTab.Moving),
+    ];
+
+    internal override async Task WalkAsync(Func<string, Task> look)
+    {
+        Tab = HistoryTab.Snapshots;
+        await Snapshots.CompareAsync();
+        await look("snapshots");
+        Tab = HistoryTab.Moving;
+        await look("moving");
+        await Moving.MakeAsync();
+        await look("moving-make");
+        await Moving.OpenAsync();
+        await look("moving-open");
+        Moving.Back();
+        Tab = HistoryTab.Changes;
+    }
+
     [ObservableProperty]
     public partial HistoryTab Tab { get; set; }
+
+    partial void OnTabChanged(HistoryTab value)
+    {
+        if (value == HistoryTab.Snapshots)
+        {
+            Snapshots.Load();
+        }
+    }
 
     [ObservableProperty]
     public partial IReadOnlyList<RunViewModel> Runs { get; private set; } = [];

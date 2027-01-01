@@ -13,6 +13,7 @@ using SystemLens.Core.History;
 using SystemLens.Core.Machine;
 using SystemLens.Core.Repair;
 using SystemLens.Core.Settings;
+using SystemLens.Core.Recovery;
 using SystemLens.Core.Storage;
 using SystemLens.Core.Telemetry;
 
@@ -75,7 +76,7 @@ internal static class DemoMachine
         DemoTrials.Fill(history, DateTimeOffset.Now);
         DemoGameRecorder.Fill(history, DateTimeOffset.Now);
         DemoAppUse.Fill(history, DateOnly.FromDateTime(DateTime.Now));
-        return new AppServices
+        var made = new AppServices
         {
             IsDemo = true,
             DataFolder = folder,
@@ -107,6 +108,8 @@ internal static class DemoMachine
             Monitor = monitor,
             Auto = new AutoRecording(ownStartup, new DemoBackground(ownStartup), history, () => DemoGames.All, DemoGames.AntiCheatIn, _ => null),
         };
+        DemoSnapshots.Fill(made, DateTimeOffset.Now);
+        return made;
     }
 
     private static void FillHistory(HistoryStore history)
@@ -393,6 +396,13 @@ internal sealed class DemoApps(DemoStorePackages packages) : IAppSource, IDeskto
 internal sealed class DemoListPlaces(string folder) : IListPlaces
 {
     public string? ChooseNew(string suggestedName) => Path.Combine(folder, suggestedName);
+
+    public string? ChooseSetup()
+    {
+        string path = Path.Combine(folder, "My old PC.json");
+        File.WriteAllText(path, new Workstation("My old PC", ["Git.Git", "VideoLAN.VLC", "ExampleLab.NoteSync"], [new("explorer-extensions", 0), new("taskbar-search", 0), new("game-mode", 1), new("not-known-here", 1)], [new NotedTool("Python", "3.12")], ["Copy Documents and Pictures.", "Sign in to your accounts again."]).Write());
+        return path;
+    }
 
     public string? ChooseExisting()
     {

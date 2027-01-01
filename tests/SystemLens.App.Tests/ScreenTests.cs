@@ -212,6 +212,7 @@ public partial class ScreenTests
         "overview",
         "developer",
         "experiments",
+        "history",
     ];
 
     [Theory]

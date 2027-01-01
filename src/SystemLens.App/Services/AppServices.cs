@@ -70,11 +70,28 @@ public interface IListPlaces
 
     /// <summary>The program file of a game.</summary>
     string? ChooseProgram();
+
+    /// <summary>Where the setup of a PC goes.</summary>
+    string? ChooseNewSetup(string suggestedName) => ChooseNew(suggestedName);
+    string? ChooseSetup() => ChooseExisting();
 }
 
 internal sealed class ListDialogs : IListPlaces
 {
+    private const string Setups = "PC setup (*.json)|*.json";
     private const string Lists = "App list (*.json)|*.json";
+
+    public string? ChooseNewSetup(string suggestedName)
+    {
+        var dialog = new SaveFileDialog { Title = "Save the setup of this PC", FileName = suggestedName, DefaultExt = ".json", Filter = Setups };
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+
+    public string? ChooseSetup()
+    {
+        var dialog = new OpenFileDialog { Title = "Open a PC setup", Filter = Setups };
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
 
     public string? ChooseNew(string suggestedName)
     {

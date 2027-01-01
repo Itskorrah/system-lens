@@ -1,0 +1,37 @@
+[
+  {
+    "name": "Gaming PC",
+    "what": "Shops for games, voice chat and recording.",
+    "apps": ["Valve.Steam", "EpicGames.EpicGamesLauncher", "GOG.Galaxy", "Discord.Discord", "OBSProject.OBSStudio", "7zip.7zip"],
+    "settings": [{ "id": "game-mode", "value": 1 }, { "id": "input-pointer", "value": 0 }],
+    "checklist": ["Copy save games that no shop keeps online.", "Get the graphics driver from its maker.", "Set the highest refresh rate of the display in Windows."]
+  },
+  {
+    "name": "Study and office",
+    "what": "Documents, notes, mail and meetings.",
+    "apps": ["TheDocumentFoundation.LibreOffice", "SumatraPDF.SumatraPDF", "Mozilla.Thunderbird", "Zoom.Zoom", "Obsidian.Obsidian", "Bitwarden.Bitwarden", "7zip.7zip"],
+    "settings": [{ "id": "explorer-extensions", "value": 0 }],
+    "checklist": ["Copy Documents, Pictures and the Desktop.", "Check that the browser syncs bookmarks and passwords.", "Set up a backup on the new PC before you work on it."]
+  },
+  {
+    "name": "Software development",
+    "what": "An editor, Git, common languages and containers.",
+    "apps": ["Git.Git", "Microsoft.VisualStudioCode", "Microsoft.PowerShell", "Microsoft.WindowsTerminal", "OpenJS.NodeJS.LTS", "Python.Python.3.14", "Microsoft.DotNet.SDK.10", "Docker.DockerDesktop", "WinMerge.WinMerge"],
+    "settings": [{ "id": "explorer-extensions", "value": 0 }, { "id": "explorer-hidden-files", "value": 1 }, { "id": "pc-long-paths", "value": 1 }, { "id": "taskbar-end-task", "value": 1 }],
+    "checklist": ["Push every branch. The page Developer shows which commits exist only on this PC.", "Make new SSH and signing keys on the new PC.", "Write down which environment variables your projects need. Do not write down their secrets.", "Save databases and container volumes yourself."]
+  },
+  {
+    "name": "Data engineering",
+    "what": "Python with uv, a database tool, containers and large files.",
+    "apps": ["Git.Git", "Microsoft.VisualStudioCode", "Python.Python.3.14", "astral-sh.uv", "DBeaver.DBeaver.Community", "Docker.DockerDesktop", "Microsoft.PowerShell", "Microsoft.WindowsTerminal", "AntibodySoftware.WizTree"],
+    "settings": [{ "id": "explorer-extensions", "value": 0 }, { "id": "pc-long-paths", "value": 1 }],
+    "checklist": ["Save a lock file for every Python environment, and make the environments anew.", "Save local databases with their own backup tool.", "Sign in to cloud tools again. Their tokens are not part of this file."]
+  },
+  {
+    "name": "Local AI",
+    "what": "Python, Git and the tools to look at a graphics card.",
+    "apps": ["Git.Git", "Python.Python.3.14", "astral-sh.uv", "Microsoft.VisualStudioCode", "Docker.DockerDesktop", "TechPowerUp.GPU-Z"],
+    "settings": [{ "id": "explorer-extensions", "value": 0 }, { "id": "pc-long-paths", "value": 1 }],
+    "checklist": ["Models can be downloaded again. Copy only the ones you trained or changed.", "Check the graphics memory of the new PC before you choose models.", "Get the graphics driver from its maker."]
+  }
+]
