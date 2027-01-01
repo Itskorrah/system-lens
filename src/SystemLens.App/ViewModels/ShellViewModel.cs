@@ -117,6 +117,7 @@ public sealed partial class ShellViewModel : ObservableObject
             [
                 WindowsSettings,
                 Profiles,
+                new ExperimentsViewModel(services, State, this),
             ]),
             new("Made for",
             [

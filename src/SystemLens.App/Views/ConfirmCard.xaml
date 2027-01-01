@@ -3,7 +3,7 @@
     <StackPanel>
       <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}" FontSize="18" TextWrapping="Wrap" />
       <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Margin="0,8,0,0" />
-      <CheckBox Content="{Binding Option}" IsChecked="{Binding IsOptionOn}" Margin="0,16,0,0" ToolTip="You can change this in Settings" TabIndex="3" />
+      <CheckBox Content="{Binding Option}" IsChecked="{Binding IsOptionOn}" Margin="0,16,0,0" ToolTip="You can change this in Settings" TabIndex="3" Visibility="{Binding Option, Converter={StaticResource NotEmpty}}" />
       <DockPanel Margin="0,18,0,0" LastChildFill="False">
         <Button x:Name="AcceptButton" DockPanel.Dock="Right" Content="{Binding AcceptLabel}" Style="{StaticResource PrimaryButton}" Command="{Binding AcceptCommand}" IsDefault="True" TabIndex="1" MinWidth="84" Margin="8,0,0,0" />
         <Button DockPanel.Dock="Right" Content="{Binding CancelLabel}" Command="{Binding CancelCommand}" TabIndex="2" MinWidth="84" />

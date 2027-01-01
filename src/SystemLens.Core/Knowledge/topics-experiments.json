@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "topics": [
+    {
+      "id": "experiments",
+      "title": "Experiments",
+      "summary": "An experiment measures the same thing several times, then you change one thing, and then it measures again. SystemLens compares the two groups.",
+      "normal": "Runs are never quite the same. Windows works in the background, the PC warms up, and programs remember what they loaded. So one fast run proves nothing.",
+      "technical": "The difference of the two averages has to be larger than a two-sided t-test with pooled spread allows by chance once in twenty times, and once in a hundred for the values that do not decide. It also has to be larger than a fixed smallest amount that matters. Three runs on each side are the least.",
+      "options": ["Use more runs when you expect a small effect.", "Change only one thing at a time. Otherwise nobody can say which one it was."],
+      "sources": [{ "title": "Two-sample t-test for equal means, NIST", "url": "https://www.itl.nist.gov/div898/handbook/eda/section3/eda353.htm" }],
+      "related": ["tweaks", "windows-settings"]
+    }
+  ]
+}

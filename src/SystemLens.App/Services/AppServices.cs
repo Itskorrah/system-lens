@@ -7,6 +7,7 @@ using SystemLens.Core.Changes;
 using SystemLens.Core.Connection;
 using SystemLens.Core.Devices;
 using SystemLens.Core.Diagnostics;
+using SystemLens.Core.Experiments;
 using SystemLens.Core.Features;
 using SystemLens.Core.Gaming;
 using SystemLens.Core.History;
@@ -22,6 +23,7 @@ using SystemLens.Core.Telemetry;
 using SystemLens.Windows.Actions;
 using SystemLens.Windows.Apps;
 using SystemLens.Windows.Connection;
+using SystemLens.Windows.Experiments;
 using SystemLens.Windows.Gaming;
 using SystemLens.Windows.Machine;
 using SystemLens.Windows.Repair;
@@ -108,6 +110,7 @@ public sealed record AppServices : IDisposable
     public required IListPlaces ListPlaces { get; init; }
     public required IGameRecorder GameRecorder { get; init; }
     public required IConnectionProbe Connection { get; init; }
+    public required ITrialRunner Trials { get; init; }
     public required IReadOnlyDictionary<string, string> KnownFolders { get; init; }
     public required HistoryStore History { get; init; }
     public required ActionExecutor Executor { get; init; }
@@ -207,6 +210,7 @@ public sealed record AppServices : IDisposable
             ListPlaces = new ListDialogs(),
             GameRecorder = new GameRecorder(),
             Connection = new ConnectionProbe(),
+            Trials = new TrialRunner(new ConnectionProbe()),
             KnownFolders = Windows.Storage.KnownFolders.ForCatalog(),
             History = history,
             Executor = new ActionExecutor(handlers, history),

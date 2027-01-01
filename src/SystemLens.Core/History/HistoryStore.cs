@@ -321,7 +321,7 @@ public sealed partial class HistoryStore : IActionJournal, IDisposable
         Execute(sql, values);
     });
 
-    public void ClearMeasurements() => Execute("DELETE FROM minute; DELETE FROM volume; DELETE FROM folder; DELETE FROM app_use; DELETE FROM load;");
+    public void ClearMeasurements() => Execute("DELETE FROM minute; DELETE FROM volume; DELETE FROM folder; DELETE FROM app_use; DELETE FROM load; DELETE FROM experiment;");
 
     public void Begin(ActionRun run)
     {
@@ -483,6 +483,7 @@ public sealed partial class HistoryStore : IActionJournal, IDisposable
             """);
 
         Execute(LoadTable);
+        Execute(ExperimentTable);
 
         // The window and the automatic recorder can start at the same moment, so the look and the change belong together.
         Execute("BEGIN IMMEDIATE");

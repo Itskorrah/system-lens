@@ -72,6 +72,7 @@ internal static class DemoMachine
         }
 
         history.Batch(() => FillHistory(history));
+        DemoTrials.Fill(history, DateTimeOffset.Now);
         DemoGameRecorder.Fill(history, DateTimeOffset.Now);
         DemoAppUse.Fill(history, DateOnly.FromDateTime(DateTime.Now));
         return new AppServices
@@ -88,6 +89,7 @@ internal static class DemoMachine
             ListPlaces = new DemoListPlaces(folder),
             GameRecorder = new DemoGameRecorder(telemetry),
             Connection = new DemoConnection(),
+            Trials = new DemoTrials(),
             KnownFolders = PackageCaches.WithToolFolders(new Dictionary<string, string> { ["LocalAppData"] = DemoDisk.LocalAppData, ["UserProfile"] = DemoDisk.Profile, ["Windows"] = @"C:\Windows", ["SystemDrive"] = "C:" }, _ => null),
             History = history,
             Executor = new ActionExecutor(handlers, history),

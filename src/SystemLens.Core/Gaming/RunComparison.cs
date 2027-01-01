@@ -1,4 +1,5 @@
 using System.Globalization;
+using SystemLens.Core.Experiments;
 
 namespace SystemLens.Core.Gaming;
 
@@ -42,17 +43,13 @@ public sealed record ComparedMetric(Metric Metric, double Before, double After, 
 public sealed record RunComparison
 {
     /// <summary>Two values say almost nothing about how much runs differ.</summary>
-    public const int FewestRuns = 3;
+    public const int FewestRuns = GroupDifference.FewestRuns;
 
     /// <summary>These three decide. They are allowed to be wrong once in twenty times by chance, and all others once in a hundred, because there are so many.</summary>
     private static readonly string[] Main = ["average", "slowest1", "stutterrate"];
 
     /// <summary>They grow with the length of a session, so they cannot be set side by side.</summary>
     private static readonly HashSet<string> GrowWithTime = ["stutters", "longest", "stuttertime", "pauses", "pausetime"];
-
-    /// <summary>For 1 to 30 free values, the share of a standard deviation that chance exceeds once in twenty times.</summary>
-    private static readonly double[] OnceInTwenty = [12.71, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086];
-    private static readonly double[] OnceInHundred = [63.66, 9.925, 5.841, 4.604, 4.032, 3.707, 3.499, 3.355, 3.250, 3.169, 3.106, 3.055, 3.012, 2.977, 2.947, 2.921, 2.898, 2.878, 2.861, 2.845];
 
     /// <summary>The metrics that can be set side by side.</summary>
     public static IReadOnlyList<Metric> Comparable { get; } = [.. SessionMetrics.All.Where(m => !GrowWithTime.Contains(m.Key))];
@@ -98,27 +95,15 @@ public sealed record RunComparison
     {
         double[] a = [.. before.Select(metric.Value).OfType<double>()];
         double[] b = [.. after.Select(metric.Value).OfType<double>()];
-        if (a.Length < FewestRuns || b.Length == 0)
+        if (GroupDifference.Of(a, b, usual => Least(metric, usual), !Main.Contains(metric.Key)) is not { } found)
         {
             return null;
         }
 
-        int free = a.Length + b.Length - 2;
-        double spread = Math.Sqrt((Squares(a) + Squares(b)) / free);
-        double[] rare = Main.Contains(metric.Key) ? OnceInTwenty : OnceInHundred;
-        double chance = rare[Math.Min(free, rare.Length) - 1] * spread * Math.Sqrt((1.0 / a.Length) + (1.0 / b.Length));
-        double normal = Math.Max(chance, Least(metric, a.Average()));
-        double change = b.Average() - a.Average();
-        Verdict verdict = Math.Abs(change) <= normal ? Verdict.NoRealDifference
+        Verdict verdict = !found.IsReal ? Verdict.NoRealDifference
             : metric.Better == Better.Neither ? Verdict.Unknown
-            : change > 0 == (metric.Better == Better.Higher) ? Verdict.Better : Verdict.Worse;
-        return new ComparedMetric(metric, a.Average(), b.Average(), normal, a.Length, b.Length, verdict);
-    }
-
-    private static double Squares(double[] values)
-    {
-        double mean = values.Average();
-        return values.Sum(v => (v - mean) * (v - mean));
+            : found.Change > 0 == (metric.Better == Better.Higher) ? Verdict.Better : Verdict.Worse;
+        return new ComparedMetric(metric, found.Before, found.After, found.Normal, a.Length, b.Length, verdict);
     }
 
     /// <summary>Differences below this mean nothing, however alike the runs were.</summary>
