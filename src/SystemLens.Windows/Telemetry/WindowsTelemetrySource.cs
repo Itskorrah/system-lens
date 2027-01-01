@@ -18,6 +18,7 @@ public sealed class WindowsTelemetrySource : ITelemetrySource
     private readonly Dictionary<(long Id, long Created), long> _threadTotals = [];
     private double _threadSeconds;
     private readonly CoreLoad _cores = new();
+    private readonly CoreLoad _busiestCore = new(); // Its own, because each one answers for the time since it was last asked.
     private NetworkTrace? _network;
     private bool _hasAskedForNetwork;
     private Dictionary<int, long>? _previousTraffic;
@@ -48,6 +49,10 @@ public sealed class WindowsTelemetrySource : ITelemetrySource
             NetworkReceiveBytesPerSecond = received,
             NetworkSendBytesPerSecond = sent,
             GpuPercent = gpu,
+            BusiestCorePercent = _busiestCore.Read() is { Length: > 0 } cores ? cores.Max() : null,
+            CpuSpeedPercent = _counters.ProcessorSpeed(),
+            DiskMilliseconds = _counters.DiskMilliseconds(),
+            GpuMemoryBytes = _counters.CardMemory(),
             Processes = includeProcesses ? ReadProcesses(gpuByProcess) : [],
         };
     }
@@ -493,6 +498,10 @@ internal sealed class CounterQuery : CounterSet
     private readonly nint _diskRead;
     private readonly nint _diskWrite;
     private readonly nint _gpu;
+    private readonly nint _diskTime;
+    private readonly nint _diskCount;
+    private readonly nint _speed;
+    private readonly nint _cardMemory;
     private nint _pagesRead;
     private nint _videoMemory;
     private nint _sharedMemory;
@@ -509,12 +518,22 @@ internal sealed class CounterQuery : CounterSet
         _diskRead = Add(@"\PhysicalDisk(_Total)\Disk Read Bytes/sec");
         _diskWrite = Add(@"\PhysicalDisk(_Total)\Disk Write Bytes/sec");
         _gpu = Add(@"\GPU Engine(*)\Utilization Percentage");
+        _diskTime = Add(@"\PhysicalDisk(_Total)\Avg. Disk sec/Transfer");
+        _diskCount = Add(@"\PhysicalDisk(_Total)\Disk Transfers/sec");
+        _speed = Add(@"\Processor Information(_Total)\% Processor Performance");
+        _cardMemory = Add(@"\GPU Adapter Memory(*)\Dedicated Usage");
     }
 
     public double? DiskIdle() => Value(_diskIdle);
     public double? DiskRead() => Value(_diskRead);
     public double? DiskWrite() => Value(_diskWrite);
     public double? PagesRead() => Value(_pagesRead);
+    public double? ProcessorSpeed() => Value(_speed) is > 0 and var speed ? speed : null;
+
+    /// <summary>Without a request there is no time for one.</summary>
+    public double? DiskMilliseconds() => Value(_diskCount) > 0 ? Value(_diskTime) * 1000 : null;
+
+    public long? CardMemory() => ByName(_cardMemory) is { Count: > 0 } cards ? (long)cards.Values.Sum() : null;
 
     public void AddGameDetails()
     {

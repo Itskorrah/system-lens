@@ -7,7 +7,7 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" />
-    <EmbeddedResource Include="Knowledge\topics.json" LogicalName="topics.json" />
+    <EmbeddedResource Include="Knowledge\topics*.json" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="Storage\cleanup-catalog.json" LogicalName="cleanup-catalog.json" />
     <EmbeddedResource Include="Apps\preinstalled-apps.json" LogicalName="preinstalled-apps.json" />
     <EmbeddedResource Include="Apps\app-catalogue.json" LogicalName="app-catalogue.json" />

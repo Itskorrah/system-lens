@@ -46,7 +46,24 @@ internal static class DemoMachine
         var names = new DemoNameServers();
         var machine = new Data(disk, startup, apps, packages);
         apps.OnThisPc = machine.ReadApps;
-        IStepHandler[] handlers = [new DemoRecycleHandler(disk), new DemoMoveHandler(disk), new DemoDeleteHandler(disk), new Windows.Actions.StartupStepHandler(startup), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()), new UninstallStepHandler(apps, packages, PreinstalledCatalog.Load()), new SettingStepHandler(settings, SettingsCatalog.Load()), new AutoStartStepHandler(ownStartup), new Core.Services.ServiceStepHandler(services), new TuneStepHandler(tasks, tuner), new FeatureStepHandler(features, FeatureCatalog.Load()), new RepairStepHandler([.. Enum.GetValues<RepairKind>().Select(k => new DemoRepair(k))]), new NameServerStepHandler(names, NameServerCatalog.Load())];
+        IStepHandler[] handlers =
+        [
+            new DemoRecycleHandler(disk),
+            new DemoMoveHandler(disk),
+            new DemoDeleteHandler(disk),
+            new Windows.Actions.StartupStepHandler(startup),
+            new UpdateStepHandler(apps),
+            new InstallStepHandler(apps),
+            new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()),
+            new UninstallStepHandler(apps, packages, PreinstalledCatalog.Load()),
+            new SettingStepHandler(settings, SettingsCatalog.Load()),
+            new AutoStartStepHandler(ownStartup),
+            new Core.Services.ServiceStepHandler(services),
+            new TuneStepHandler(tasks, tuner),
+            new FeatureStepHandler(features, FeatureCatalog.Load()),
+            new RepairStepHandler([.. Enum.GetValues<RepairKind>().Select(k => new DemoRepair(k))]),
+            new NameServerStepHandler(names, NameServerCatalog.Load()),
+        ];
         IStepHandler[] ending = [new EndTaskStepHandler(tasks), new RestartExplorerStepHandler(tasks)];
         var monitor = new MonitorService(telemetry, history, dispatcher, tasks.Describe);
         foreach (SystemSample sample in telemetry.Past(150))
@@ -502,6 +519,10 @@ internal sealed class DemoTelemetry : ITelemetrySource
             NetworkReceiveBytesPerSecond = down,
             NetworkSendBytesPerSecond = down * 0.07,
             GpuPercent = Math.Clamp(9 + (4 * Math.Sin(_t / 7)) + (noise * 5), 0, 100),
+            BusiestCorePercent = Math.Clamp(cpu * 2.6, 0, 100),
+            CpuSpeedPercent = 118 + (6 * noise),
+            DiskMilliseconds = disk > 1 ? 0.2 + (disk / 60) : null,
+            GpuMemoryBytes = (long)((2.1 + (0.2 * Math.Sin(_t / 11))) * GB),
             Processes = processes ? Processes(cpu, disk) : [],
         };
     }

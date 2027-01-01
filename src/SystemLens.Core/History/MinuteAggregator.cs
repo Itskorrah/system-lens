@@ -8,6 +8,12 @@ public sealed class MinuteAggregator
     private readonly List<SystemSample> _pending = [];
     private DateTimeOffset _minute;
 
+    /// <summary>The same finished minute with more detail. Set whenever <see cref="Add"/> returns one.</summary>
+    public LoadRecord? Load { get; private set; }
+
+    /// <summary>How many seconds lie between two readings now.</summary>
+    public double SecondsApart { get; set; } = 1;
+
     /// <summary>Returns the finished minute when this sample starts a new one.</summary>
     public MinuteRecord? Add(SystemSample sample)
     {
@@ -24,10 +30,9 @@ public sealed class MinuteAggregator
         return finished;
     }
 
-    private MinuteRecord Summarise() => new(
-        _minute,
-        _pending.Average(s => s.CpuPercent),
-        _pending.Average(s => s.Memory.InUsePercent),
-        _pending.Average(s => s.DiskActivePercent),
-        _pending.Average(s => s.GpuPercent));
+    private MinuteRecord Summarise()
+    {
+        Load = LoadRecord.Of(_minute, _pending, (int)(60 / SecondsApart));
+        return new MinuteRecord(_minute, Load.CpuPercent, Load.MemoryPercent, Load.DiskPercent, Load.GpuPercent);
+    }
 }

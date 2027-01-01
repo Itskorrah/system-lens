@@ -94,7 +94,7 @@ internal sealed class ListDialogs : IListPlaces
 }
 
 /// <summary>Everything the interface needs, wired once at start-up.</summary>
-public sealed class AppServices : IDisposable
+public sealed record AppServices : IDisposable
 {
     public required bool IsDemo { get; init; }
     public required string DataFolder { get; init; }
@@ -151,42 +151,9 @@ public sealed class AppServices : IDisposable
     public StorageScanner CreateScanner() => new(Directories);
 
     /// <summary>The same services with other answers, so tests can make readings fail.</summary>
-    internal AppServices With(IMachineData machine) => With(machine, ListPlaces);
+    internal AppServices With(IMachineData machine) => this with { Machine = machine };
 
-    internal AppServices With(IListPlaces places) => With(Machine, places);
-
-    private AppServices With(IMachineData machine, IListPlaces places) => new()
-    {
-        IsDemo = IsDemo,
-        DataFolder = DataFolder,
-        Machine = machine,
-        Directories = Directories,
-        Content = Content,
-        Repositories = Repositories,
-        AppSource = AppSource,
-        StorePackages = StorePackages,
-        WindowsSettings = WindowsSettings,
-        ListPlaces = places,
-        GameRecorder = GameRecorder,
-        Connection = Connection,
-        KnownFolders = KnownFolders,
-        History = History,
-        Executor = Executor,
-        Quick = Quick,
-        Processes = Processes,
-        Performance = Performance,
-        ServiceControl = ServiceControl,
-        WindowsFeatures = WindowsFeatures,
-        NameServers = NameServers,
-        Tasks = Tasks,
-        Tuner = Tuner,
-        Users = Users,
-        Rights = Rights,
-        Plans = Plans,
-        Monitor = Monitor,
-        Auto = Auto,
-        OtherAccount = OtherAccount,
-    };
+    internal AppServices With(IListPlaces places) => this with { ListPlaces = places };
 
     /// <param name="mayStartAnew">Asked when the history file is damaged, with the name the old file would get.</param>
     public static AppServices CreateReal(Dispatcher dispatcher, Func<string, bool> mayStartAnew)
@@ -207,7 +174,24 @@ public sealed class AppServices : IDisposable
         var names = new NameServers();
         var tasks = new WindowsTasks();
         var tuner = new WindowsTuner();
-        IStepHandler[] handlers = [new RecycleStepHandler(RecycleStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new MoveStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders), new DeleteStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders, RecycleStepHandler.AsksForBin), new StartupStepHandler(approvals, isAdministrator: rights.Has), new UpdateStepHandler(apps), new InstallStepHandler(apps), new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()), new UninstallStepHandler(new DesktopApps(), packages, PreinstalledCatalog.Load()), new SettingStepHandler(settings, SettingsCatalog.Load()), new AutoStartStepHandler(ownStartup), new ServiceStepHandler(windowsServices), new TuneStepHandler(tasks, tuner), new FeatureStepHandler(features, FeatureCatalog.Load()), new RepairStepHandler([new NetworkRepair(names), new UpdateRepair(windowsServices), new FilesRepair(), new WinGetRepair(packages, WinGetSource.Ask)]), new NameServerStepHandler(names, NameServerCatalog.Load())];
+        IStepHandler[] handlers =
+        [
+            new RecycleStepHandler(RecycleStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders),
+            new MoveStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders),
+            new DeleteStepHandler(MoveStepHandler.CreateGuard(), InstalledAppsReader.ReadFolders, RecycleStepHandler.AsksForBin),
+            new StartupStepHandler(approvals, isAdministrator: rights.Has),
+            new UpdateStepHandler(apps),
+            new InstallStepHandler(apps),
+            new RemoveAppStepHandler(packages, PreinstalledCatalog.Load()),
+            new UninstallStepHandler(new DesktopApps(), packages, PreinstalledCatalog.Load()),
+            new SettingStepHandler(settings, SettingsCatalog.Load()),
+            new AutoStartStepHandler(ownStartup),
+            new ServiceStepHandler(windowsServices),
+            new TuneStepHandler(tasks, tuner),
+            new FeatureStepHandler(features, FeatureCatalog.Load()),
+            new RepairStepHandler([new NetworkRepair(names), new UpdateRepair(windowsServices), new FilesRepair(), new WinGetRepair(packages, WinGetSource.Ask)]),
+            new NameServerStepHandler(names, NameServerCatalog.Load()),
+        ];
         IStepHandler[] ending = [new EndTaskStepHandler(tasks), new RestartExplorerStepHandler(tasks)];
         return new AppServices
         {
@@ -362,6 +346,7 @@ public sealed class MonitorService(ITelemetrySource source, HistoryStore history
                 Samples.Add(sample);
                 _readFailure = null;
                 CountApps(sample);
+                _minutes.SecondsApart = (_inView ? ActiveInterval : BackgroundInterval).TotalSeconds;
                 if (_minutes.Add(sample) is { } minute)
                 {
                     Save(minute);
@@ -437,6 +422,10 @@ public sealed class MonitorService(ITelemetrySource source, HistoryStore history
             if (IsRecording)
             {
                 history.AddMinute(minute);
+                if (_minutes.Load is { } load)
+                {
+                    history.AddLoad(load);
+                }
             }
 
             if (_keepsApps)

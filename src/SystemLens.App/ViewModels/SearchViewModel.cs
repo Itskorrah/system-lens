@@ -206,7 +206,11 @@ public sealed partial class SearchViewModel : ObservableObject
 
         foreach (PageViewModel page in shell.Pages.Append(shell.Settings))
         {
-            Add(page.Title, "Page", page.Icon, SearchKind.Place, Words(page.Id), () => shell.SelectedPage = page, weight: 1.2);
+            Add(page.Title, "Page", page.Icon, SearchKind.Place, page.SearchWords + " " + Words(page.Id), () => shell.SelectedPage = page, weight: 1.2);
+            foreach (PagePlace place in page.Places)
+            {
+                Place(page, place.Title, place.Words, place.View);
+            }
         }
 
         ActivityViewModel activity = Page<ActivityViewModel>();
@@ -373,7 +377,8 @@ public sealed partial class SearchViewModel : ObservableObject
         "connection" => "internet network wifi router dns name lookup ping latency slow offline lag vpn proxy test cable ethernet speed web",
         "maintenance" => "drivers devices hardware system files repair",
         "changes" => "timeline before pc computer slow slowdown crash since when update driver installed recently happened problem",
-        _ => "systemlens options preferences theme privacy data",
+        "settings" => "systemlens options preferences theme privacy data",
+        _ => "", // A newer page names its own words in SearchWords.
     };
 
     partial void OnQueryChanged(string value) => Update();

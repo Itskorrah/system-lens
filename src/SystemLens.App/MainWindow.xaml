@@ -8,6 +8,9 @@
     <KeyBinding Key="OemComma" Modifiers="Ctrl" Command="{Binding OpenSettingsCommand}" />
   </Window.InputBindings>
   <Window.Resources>
+    <CollectionViewSource x:Key="Entries" Source="{Binding Navigation}">
+      <CollectionViewSource.GroupDescriptions><PropertyGroupDescription PropertyName="Section" /></CollectionViewSource.GroupDescriptions>
+    </CollectionViewSource>
     <DataTemplate x:Key="PageLabel">
       <StackPanel Orientation="Horizontal">
         <TextBlock Text="{Binding Icon}" Style="{StaticResource Icon}" />
@@ -48,7 +51,17 @@
           </Border>
           <ListBox ItemsSource="{Binding FooterPages}" SelectedItem="{Binding SelectedFooter}" ItemContainerStyle="{StaticResource NavItem}" ItemTemplate="{StaticResource PageLabel}" AutomationProperties.Name="Settings" />
         </StackPanel>
-        <ListBox x:Name="Navigation" ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedMain}" ItemContainerStyle="{StaticResource NavItem}" ItemTemplate="{StaticResource PageLabel}" AutomationProperties.Name="Pages" />
+        <ListBox x:Name="Navigation" ItemsSource="{Binding Source={StaticResource Entries}}" IsSynchronizedWithCurrentItem="False" SelectedItem="{Binding SelectedEntry}" ItemContainerStyle="{StaticResource NavItem}" ItemTemplate="{StaticResource PageLabel}" AutomationProperties.Name="Pages">
+          <ListBox.GroupStyle>
+            <GroupStyle>
+              <GroupStyle.HeaderTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding Name}" Style="{StaticResource Small}" FontSize="11" FontWeight="SemiBold" Margin="12,10,0,3" Visibility="{Binding Name, Converter={StaticResource NotEmpty}}" />
+                </DataTemplate>
+              </GroupStyle.HeaderTemplate>
+            </GroupStyle>
+          </ListBox.GroupStyle>
+        </ListBox>
       </DockPanel>
 
       <Border Grid.Column="1" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1,1,0,0" CornerRadius="8,0,0,0">

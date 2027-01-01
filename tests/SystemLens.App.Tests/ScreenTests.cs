@@ -206,6 +206,19 @@ public partial class ScreenTests
     [Fact]
     public Task Every_gaming_screen_loads_without_binding_errors_and_names_its_controls_in_a_contrast_theme() => LoadGaming(ThemeChoice.Dark, ContrastColors.Known["desert"]);
 
+    /// <summary>Pages that describe their own states. The older ones are walked through in the tests above.</summary>
+    public static TheoryData<string> PagesThatWalk => ["overview"];
+
+    [Theory]
+    [MemberData(nameof(PagesThatWalk))]
+    public Task Every_state_of_a_page_loads_without_binding_errors_and_names_its_controls(string id) => Load(ThemeChoice.Dark, null, null, async (shell, _, _, check) =>
+    {
+        PageViewModel page = shell.Pages.Single(p => p.Id == id);
+        shell.SelectedPage = page;
+        await check(id);
+        await page.WalkAsync(name => check(id + ", " + name));
+    });
+
     private static Task LoadGaming(ThemeChoice theme, ContrastColors? contrast = null, CustomLook? look = null) => Load(theme, contrast, look, async (shell, _, window, Check) =>
     {
         GamingViewModel gaming = shell.Gaming;

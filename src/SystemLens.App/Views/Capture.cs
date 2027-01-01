@@ -19,6 +19,7 @@ namespace SystemLens.App.Views;
 /// Draws each screen to a PNG for design review and documentation. Only the --capture argument starts it.
 /// Followed by light, dark, custom, small, large, highdpi or contrast it draws only those pictures, so that several copies can share the work.
 /// A word after a colon, as in small:find, draws only the pictures with that word in their name.
+/// The word page with the id of a page, as in page:security, draws only that page and its states, in a few looks and sizes. It takes seconds.
 /// The window is placed off screen, so what is captured never includes anything else on the desktop.
 /// </summary>
 internal static class Capture
@@ -40,6 +41,12 @@ internal static class Capture
 
         await shell.State.RefreshAsync();
         await Task.Delay(services.IsDemo ? 200 : 6000);
+
+        if (only == "page")
+        {
+            await ShootPage(window, shell, services.IsDemo, folder, word);
+            return;
+        }
 
         StorageViewModel storage = shell.Storage;
         string root = services.IsDemo ? @"C:\" : Path.GetDirectoryName(Environment.ProcessPath)!;
@@ -559,6 +566,10 @@ internal static class Capture
                 shell.SelectedPage = page;
                 await Task.Delay(120);
                 await Shoot(page.Id + suffix, 1280, 820);
+                if (services.IsDemo)
+                {
+                    await page.WalkAsync(name => Shoot(page.Id + "-" + name + suffix, 1280, 820));
+                }
             }
 
             if (storage.Phase == StoragePhase.Choose)
@@ -749,6 +760,10 @@ internal static class Capture
             {
                 shell.SelectedPage = page;
                 await Shoot(label + "-" + page.Id, width, height, scale);
+                if (services.IsDemo)
+                {
+                    await page.WalkAsync(name => Shoot(label + "-" + page.Id + "-" + name, width, height, scale));
+                }
             }
 
             await ShootChanges(label + "-", "", width, height, scale);
@@ -847,6 +862,28 @@ internal static class Capture
         where T : DependencyObject =>
         Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(parent)).Select(i => VisualTreeHelper.GetChild(parent, i))
             .SelectMany(c => c is T match ? Under<T>(c).Prepend(match) : Under<T>(c));
+
+    private static async Task ShootPage(MainWindow window, ShellViewModel shell, bool isDemo, string folder, string id)
+    {
+        PageViewModel page = shell.Pages.Append(shell.Settings).Single(p => p.Id == id);
+        foreach ((string look, ThemeChoice theme, double width, double height) in new[] { ("dark", ThemeChoice.Dark, 1280.0, 820.0), ("light", ThemeChoice.Light, 1280, 820), ("small", ThemeChoice.Dark, 820, 560), ("large", ThemeChoice.Light, 1900, 1000) })
+        {
+            ((App)Application.Current).ApplyTheme(theme, null);
+            shell.SelectedPage = page;
+            await Task.Delay(120);
+            await Draw("");
+            if (isDemo)
+            {
+                await page.WalkAsync(name => Draw("-" + name));
+            }
+
+            async Task Draw(string state)
+            {
+                await Settle(window);
+                Save(window.Root, Path.Combine(folder, $"{id}{state}-{look}.png"), width, height, 1);
+            }
+        }
+    }
 
     private static async Task Settle(Window window)
     {

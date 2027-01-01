@@ -13,6 +13,18 @@ public abstract class PageViewModel(string id, string title, string icon) : Obse
     public string Title { get; } = title;
     public string Icon { get; } = icon;
 
+    /// <summary>Everyday words that lead to this page in the search.</summary>
+    public virtual string SearchWords => "";
+
+    /// <summary>The parts of this page that the search leads to. Every tab needs one.</summary>
+    public virtual IEnumerable<PagePlace> Places => [];
+
+    /// <summary>
+    /// Shows each state of the page that is worth a look, one after the other, and calls <paramref name="look"/> with a short name for it.
+    /// The screen tests and --capture both use it, so what is drawn is also what is checked. Runs on the demo PC only.
+    /// </summary>
+    internal virtual Task WalkAsync(Func<string, Task> look) => Task.CompletedTask;
+
     /// <summary>True while this page is on screen. Pages skip live updates when it is not.</summary>
     public bool IsShown { get; private set; }
 
@@ -35,6 +47,23 @@ public abstract class PageViewModel(string id, string title, string icon) : Obse
     protected virtual void OnHidden()
     {
     }
+}
+
+/// <param name="Words">Everyday words for it, also wrong ones that people use.</param>
+/// <param name="View">Shows that part. The page itself is opened first.</param>
+public sealed record PagePlace(string Title, string Words, Action View);
+
+/// <summary>Pages that belong together, under one heading at the left.</summary>
+public sealed record NavSection(string Title, IReadOnlyList<PageViewModel> Pages);
+
+/// <param name="Section">The heading above it. Empty for Overview, which stands alone.</param>
+public sealed record NavEntry(PageViewModel Page, string Section)
+{
+    public string Title => Page.Title;
+    public string Icon => Page.Icon;
+
+    /// <summary>What a screen reader calls the row.</summary>
+    public override string ToString() => Title;
 }
 
 public sealed partial class ShellViewModel : ObservableObject
@@ -62,22 +91,39 @@ public sealed partial class ShellViewModel : ObservableObject
             OnPropertyChanged(nameof(ProfileMarkerDetail));
             OnPropertyChanged(nameof(ProfileMarkerName));
         };
-        Pages =
+        Sections =
         [
-            new OverviewViewModel(services, State, this),
-            new ActivityViewModel(services, State, this),
-            Storage,
-            new StartupViewModel(services, State, this),
-            new AppsViewModel(this, services),
-            WindowsSettings,
-            new MachineViewModel(State),
-            new HistoryViewModel(services, State, this),
-            new ChangesViewModel(Changes, this),
-            Gaming,
-            Profiles,
-            Connection, // New pages come last, so that the keys of the others stay as they are.
-            Maintenance,
+            new("", [new OverviewViewModel(services, State, this)]),
+            new("Watch",
+            [
+                new ActivityViewModel(services, State, this),
+                new ChangesViewModel(Changes, this),
+            ]),
+            new("This PC",
+            [
+                new MachineViewModel(State),
+                Storage,
+                new AppsViewModel(this, services),
+                new StartupViewModel(services, State, this),
+                Connection,
+            ]),
+            new("Look after",
+            [
+                Maintenance,
+                new HistoryViewModel(services, State, this),
+            ]),
+            new("Improve",
+            [
+                WindowsSettings,
+                Profiles,
+            ]),
+            new("Made for",
+            [
+                Gaming,
+            ]),
         ];
+        Pages = [.. Sections.SelectMany(s => s.Pages)];
+        Navigation = [.. Sections.SelectMany(s => s.Pages.Select(p => new NavEntry(p, s.Title)))];
         Settings = new SettingsViewModel(services, this);
         Search = new SearchViewModel(this, services);
         SelectedPage = Pages[0];
@@ -100,7 +146,11 @@ public sealed partial class ShellViewModel : ObservableObject
     public string? ProfileMarker => ProfileOn.Active is not { } active ? null : active.IsPartlyEnded ? active.Name + " is partly on" : active.Name + " is on";
     public string ProfileMarkerDetail => ProfileOn.Active is { } active ? "since " + When.Short(active.Since) : "";
     public string ProfileMarkerName => $"{ProfileMarker} {ProfileMarkerDetail}. Open Profiles";
+    public IReadOnlyList<NavSection> Sections { get; }
+
+    /// <summary>All pages in the order of the list at the left. Ctrl and a number opens one of the first ten.</summary>
     public IReadOnlyList<PageViewModel> Pages { get; }
+    public IReadOnlyList<NavEntry> Navigation { get; }
     public SettingsViewModel Settings { get; }
     public SearchViewModel Search { get; }
     public bool IsDemo => _services.IsDemo;
@@ -117,7 +167,7 @@ public sealed partial class ShellViewModel : ObservableObject
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SelectedMain), nameof(SelectedFooter))]
+    [NotifyPropertyChangedFor(nameof(SelectedMain), nameof(SelectedEntry), nameof(SelectedFooter))]
     public partial PageViewModel? SelectedPage { get; set; }
 
     /// <summary>What the main list has selected. Null while Settings is open, because that is in the list below.</summary>
@@ -125,6 +175,13 @@ public sealed partial class ShellViewModel : ObservableObject
     {
         get => Pages.Contains(SelectedPage) ? SelectedPage : null;
         set => SelectedPage = value ?? SelectedPage;
+    }
+
+    /// <inheritdoc cref="SelectedMain" />
+    public NavEntry? SelectedEntry
+    {
+        get => Navigation?.FirstOrDefault(e => e.Page == SelectedPage);
+        set => SelectedPage = value?.Page ?? SelectedPage;
     }
 
     public PageViewModel? SelectedFooter

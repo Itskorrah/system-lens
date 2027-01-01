@@ -12,6 +12,18 @@ public sealed record SystemSample
     public double? NetworkReceiveBytesPerSecond { get; init; }
     public double? NetworkSendBytesPerSecond { get; init; }
     public double? GpuPercent { get; init; }
+
+    /// <summary>The processor thread that was busiest since the last reading.</summary>
+    public double? BusiestCorePercent { get; init; }
+
+    /// <summary>The speed of the processor as a share of its base speed. Above 100 while it boosts.</summary>
+    public double? CpuSpeedPercent { get; init; }
+
+    /// <summary>How long one request to a drive took on average. Null when there was none.</summary>
+    public double? DiskMilliseconds { get; init; }
+
+    /// <summary>What is in use of the memory of the graphics cards, by all programs together.</summary>
+    public long? GpuMemoryBytes { get; init; }
     public IReadOnlyList<ProcessReading> Processes { get; init; } = [];
 }
 

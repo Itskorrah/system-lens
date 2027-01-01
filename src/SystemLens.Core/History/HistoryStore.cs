@@ -16,7 +16,7 @@ public sealed record VolumeRecord(DateOnly Day, string Root, long TotalBytes, lo
 public sealed record FolderRecord(DateTimeOffset ScannedAt, string Path, long Bytes);
 
 /// <summary>Everything SystemLens remembers, in one SQLite file in the user's profile. Nothing leaves the PC.</summary>
-public sealed class HistoryStore : IActionJournal, IDisposable
+public sealed partial class HistoryStore : IActionJournal, IDisposable
 {
     public static readonly TimeSpan MinuteRetention = TimeSpan.FromDays(30);
     public static readonly TimeSpan VolumeRetention = TimeSpan.FromDays(730);
@@ -197,6 +197,7 @@ public sealed class HistoryStore : IActionJournal, IDisposable
     public void Prune(DateTimeOffset now)
     {
         Execute("DELETE FROM minute WHERE at < $a", (now - MinuteRetention).ToUnixTimeSeconds());
+        Execute("DELETE FROM load WHERE at < $a", (now - LoadRetention).ToUnixTimeSeconds());
         Execute("DELETE FROM app_use WHERE day <= $a", Day(DateOnly.FromDateTime((now - MinuteRetention).LocalDateTime)));
         Execute("DELETE FROM volume WHERE day < $a", Day(DateOnly.FromDateTime((now - VolumeRetention).UtcDateTime)));
         Execute("DELETE FROM noticed WHERE at < $a", (now - NoticedRetention).ToUnixTimeSeconds());
@@ -320,7 +321,7 @@ public sealed class HistoryStore : IActionJournal, IDisposable
         Execute(sql, values);
     });
 
-    public void ClearMeasurements() => Execute("DELETE FROM minute; DELETE FROM volume; DELETE FROM folder; DELETE FROM app_use;");
+    public void ClearMeasurements() => Execute("DELETE FROM minute; DELETE FROM volume; DELETE FROM folder; DELETE FROM app_use; DELETE FROM load;");
 
     public void Begin(ActionRun run)
     {
@@ -480,6 +481,8 @@ public sealed class HistoryStore : IActionJournal, IDisposable
             CREATE TABLE IF NOT EXISTS app_use(day TEXT NOT NULL, program TEXT NOT NULL COLLATE NOCASE, title TEXT, ticks INTEGER NOT NULL, bytes INTEGER NOT NULL, PRIMARY KEY(day, program)) WITHOUT ROWID;
             CREATE TABLE IF NOT EXISTS game(place TEXT PRIMARY KEY, name TEXT NOT NULL, mode TEXT) WITHOUT ROWID;
             """);
+
+        Execute(LoadTable);
 
         // The window and the automatic recorder can start at the same moment, so the look and the change belong together.
         Execute("BEGIN IMMEDIATE");

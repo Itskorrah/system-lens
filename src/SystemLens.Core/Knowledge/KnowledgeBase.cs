@@ -43,13 +43,16 @@ public sealed partial class KnowledgeBase
     /// <summary>Goes by name only, so it says what a process with this name normally is, not that this one is genuine.</summary>
     public Topic? ForProcess(string name) => _byProcess.GetValueOrDefault(name);
 
+    /// <summary>Each area keeps its topics in a file of its own, such as topics-hardware.json. They are one knowledge base.</summary>
     public static KnowledgeBase Load()
     {
-        using Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("topics.json")
-            ?? throw new InvalidOperationException("The knowledge base is missing from the build.");
-        KnowledgeFile file = JsonSerializer.Deserialize<KnowledgeFile>(stream, JsonSerializerOptions.Web)
-            ?? throw new InvalidOperationException("The knowledge base is empty.");
-        return new KnowledgeBase(file.Version, file.Topics);
+        var assembly = Assembly.GetExecutingAssembly();
+        KnowledgeFile[] files = [.. assembly.GetManifestResourceNames().Where(n => n.StartsWith("topics", StringComparison.Ordinal)).Order(StringComparer.Ordinal).Select(name =>
+        {
+            using Stream stream = assembly.GetManifestResourceStream(name)!;
+            return JsonSerializer.Deserialize<KnowledgeFile>(stream, JsonSerializerOptions.Web) ?? throw new InvalidOperationException($"The knowledge base {name} is empty.");
+        })];
+        return files.Length == 0 ? throw new InvalidOperationException("The knowledge base is missing from the build.") : new KnowledgeBase(files.Max(f => f.Version), files.SelectMany(f => f.Topics));
     }
 
     /// <summary>Fills in the sentences whose every placeholder has a value.</summary>

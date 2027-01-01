@@ -302,7 +302,7 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="ListBoxItem">
-          <Border x:Name="Frame" Height="36" Margin="0,1" CornerRadius="8" Background="Transparent" BorderBrush="Transparent" BorderThickness="0,1">
+          <Border x:Name="Frame" Height="31" Margin="0,0,0,1" CornerRadius="7" Background="Transparent" BorderBrush="Transparent" BorderThickness="0,1">
             <Grid>
               <Rectangle x:Name="Marker" Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" HorizontalAlignment="Left" Fill="{DynamicResource Accent}" Visibility="Hidden" />
               <ContentPresenter Margin="12,0,8,0" VerticalAlignment="Center" />
@@ -371,6 +371,41 @@
               <Setter Property="Foreground" Value="{DynamicResource Ink}" />
               <Setter TargetName="Frame" Property="Background" Value="{DynamicResource AccentSoft}" />
               <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource SelectedLine}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- A node of a RelationGraph. -->
+  <Style x:Key="GraphNode" TargetType="ToggleButton">
+    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ToggleButton">
+          <Grid>
+            <Rectangle x:Name="Frame" RadiusX="6" RadiusY="6" Fill="{DynamicResource Raised}" Stroke="{DynamicResource ButtonLine}" StrokeThickness="1" />
+            <DockPanel Margin="10,0">
+              <Ellipse x:Name="Mark" DockPanel.Dock="Left" Width="7" Height="7" Margin="0,0,8,0" Fill="{TemplateBinding Tag}" />
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{Binding Content.Title, RelativeSource={RelativeSource TemplatedParent}}" TextTrimming="CharacterEllipsis" FontSize="12.5" LineHeight="16" />
+                <TextBlock x:Name="Detail" Style="{StaticResource Small}" Text="{Binding Content.Detail, RelativeSource={RelativeSource TemplatedParent}}" TextTrimming="CharacterEllipsis" FontSize="11" LineHeight="14" />
+              </StackPanel>
+            </DockPanel>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <DataTrigger Binding="{Binding Content.Brush, RelativeSource={RelativeSource Self}}" Value="{x:Null}"><Setter TargetName="Mark" Property="Visibility" Value="Collapsed" /></DataTrigger>
+            <DataTrigger Binding="{Binding Content.Detail, RelativeSource={RelativeSource Self}}" Value="{x:Null}"><Setter TargetName="Detail" Property="Visibility" Value="Collapsed" /></DataTrigger>
+            <DataTrigger Binding="{Binding Content.IsMissing, RelativeSource={RelativeSource Self}}" Value="True">
+              <Setter TargetName="Frame" Property="StrokeDashArray" Value="3 2" />
+              <Setter TargetName="Frame" Property="Stroke" Value="{DynamicResource ControlLine}" />
+            </DataTrigger>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="Fill" Value="{DynamicResource Hover}" /></Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Frame" Property="Fill" Value="{DynamicResource AccentSoft}" />
+              <Setter TargetName="Frame" Property="Stroke" Value="{DynamicResource AccentInk}" />
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
