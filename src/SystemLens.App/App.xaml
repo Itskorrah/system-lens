@@ -45,6 +45,7 @@
       <DataTemplate DataType="{x:Type vm:ProfilesViewModel}"><v:ProfilesPage /></DataTemplate>
       <DataTemplate DataType="{x:Type vm:ConnectionViewModel}"><v:ConnectionPage /></DataTemplate>
       <DataTemplate DataType="{x:Type vm:MaintenanceViewModel}"><v:MaintenancePage /></DataTemplate>
+      <DataTemplate DataType="{x:Type vm:DeveloperViewModel}"><v:DeveloperPage /></DataTemplate>
       <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><v:SettingsPage /></DataTemplate>
     </ResourceDictionary>
   </Application.Resources>

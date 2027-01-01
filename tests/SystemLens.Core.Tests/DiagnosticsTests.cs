@@ -219,6 +219,6 @@ public partial class KnowledgeTests
         Assert.Null(_knowledge.ForProcess("svchost"));
     }
 
-    [GeneratedRegex(@"^https://((learn|support|devblogs)\.microsoft\.com|git-scm\.com/docs|docs\.nvidia\.com|github\.com/GPUOpen-LibrariesAndSDKs|www\.itl\.nist\.gov/div898/handbook)/")]
+    [GeneratedRegex(@"^https://((learn|support|devblogs)\.microsoft\.com|git-scm\.com/docs|docs\.nvidia\.com|github\.com/GPUOpen-LibrariesAndSDKs|www\.itl\.nist\.gov/div898/handbook|docs\.(docker|python|astral|ollama|conda|npmjs)\.(com|org|sh|io)|nodejs\.org|doc\.rust-lang\.org|go\.dev/doc|pip\.pypa\.io|python-poetry\.org/docs|pnpm\.io|docs\.gradle\.org|maven\.apache\.org|www\.postgresql\.org/docs|dev\.mysql\.com/doc|www\.mongodb\.com/docs|redis\.io/docs|www\.sqlite\.org|huggingface\.co/docs|pytorch\.org/docs|github\.com/ggml-org)/")]
     private static partial Regex OfficialSource();
 }

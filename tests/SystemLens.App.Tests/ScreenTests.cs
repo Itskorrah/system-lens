@@ -207,7 +207,11 @@ public partial class ScreenTests
     public Task Every_gaming_screen_loads_without_binding_errors_and_names_its_controls_in_a_contrast_theme() => LoadGaming(ThemeChoice.Dark, ContrastColors.Known["desert"]);
 
     /// <summary>Pages that describe their own states. The older ones are walked through in the tests above.</summary>
-    public static TheoryData<string> PagesThatWalk => ["overview"];
+    public static TheoryData<string> PagesThatWalk =>
+    [
+        "overview",
+        "developer",
+    ];
 
     [Theory]
     [MemberData(nameof(PagesThatWalk))]

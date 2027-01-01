@@ -85,6 +85,7 @@ public sealed partial class ShellViewModel : ObservableObject
         Profiles = new ProfilesViewModel(services, ProfileOn, this);
         Connection = new ConnectionViewModel(services, this);
         Maintenance = new MaintenanceViewModel(services, State, this);
+        Developer = new DeveloperViewModel(services, State, this);
         ProfileOn.Changed += (_, _) =>
         {
             OnPropertyChanged(nameof(ProfileMarker));
@@ -120,6 +121,7 @@ public sealed partial class ShellViewModel : ObservableObject
             new("Made for",
             [
                 Gaming,
+                Developer,
             ]),
         ];
         Pages = [.. Sections.SelectMany(s => s.Pages)];
@@ -141,6 +143,7 @@ public sealed partial class ShellViewModel : ObservableObject
     public ProfilesViewModel Profiles { get; }
     public ConnectionViewModel Connection { get; }
     public MaintenanceViewModel Maintenance { get; }
+    public DeveloperViewModel Developer { get; }
 
     /// <summary>Says beside every page that a profile is on. Null when none is.</summary>
     public string? ProfileMarker => ProfileOn.Active is not { } active ? null : active.IsPartlyEnded ? active.Name + " is partly on" : active.Name + " is on";

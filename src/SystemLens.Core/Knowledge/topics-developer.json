@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "topics": [
+    {
+      "id": "developer",
+      "title": "Developer",
+      "summary": "This page shows what you use to write software on this PC: your projects, the languages and tools they need, containers, Linux, services and models. It shows how they belong together and what they use.",
+      "normal": "Several versions of the same language are common, because projects need different ones.",
+      "technical": "Git repositories are read from their files. SystemLens never starts Git, a hook or any other program that belongs to a project.",
+      "sources": [{ "title": "Set up your development environment on Windows", "url": "https://learn.microsoft.com/windows/dev-environment/" }],
+      "related": ["git-repositories"]
+    }
+  ]
+}
